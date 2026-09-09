@@ -1,0 +1,19 @@
+{
+  "tasks": [
+    {
+      "label": "Install dependencies",
+      "type": "shell",
+      "command": "npm install",
+      "inAgents": true,
+      "runOptions": {
+        "runOn": "worktreeCreated"
+      }
+    },
+    {
+      "label": "Start Expo app",
+      "type": "shell",
+      "command": "npm start",
+      "inAgents": true
+    }
+  ]
+}
