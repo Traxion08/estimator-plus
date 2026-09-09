@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Accessory Estimator",
+    "slug": "accessory-estimator",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "accessoryestimator",
+    "plugins": [
+      "expo-router",
+      "expo-sharing"
+    ],
+    "android": {
+      "package": "com.company.accessoryestimator"
+    }
+  }
+}
