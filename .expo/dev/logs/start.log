@@ -1,0 +1,7 @@
+{"_e":"root:init","_t":1789382753141,"format":"v0-jsonl","version":"57.0.22"}
+{"_e":"env:mode","_t":1789382753142,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1789382753144,"mode":"development","files":[],"env":{}}
+{"_e":"devserver:start","_t":1789382753474,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\app","serverComponents":false,"serverActions":false,"serverRendering":false,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1789382753904,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":false,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"expo:dev-tools-plugin:load","_t":1789382754771,"plugins":[]}
+{"_e":"metro:instantiate","_t":1789382766087,"atlas":false,"workers":8,"host":"::1","port":8081}
