@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { router } from "expo-router";
 import {
   View,
@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
-import { AppUser, authenticate, loadUsers } from "../data/store";
+import { authenticate } from "../data/store";
 import { BrandLogo } from "../lib/BrandLogo";
 import { PasswordEye } from "../lib/PasswordEye";
 import { useTheme } from "../lib/Theme";
@@ -23,16 +23,10 @@ export default function Login() {
   const { width } = useWindowDimensions();
   const isTablet = width >= 640;
 
-  const [email, setEmail] = useState("admin@accessory.local");
-  const [password, setPassword] = useState("admin123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [accounts, setAccounts] = useState<AppUser[]>([]);
-  const [showAccounts, setShowAccounts] = useState(false);
-
-  useEffect(() => {
-    loadUsers().then(setAccounts);
-  }, []);
 
   const submit = async () => {
     if (!email.trim() || !password) {
@@ -46,7 +40,7 @@ export default function Login() {
       if (!user) {
         Alert.alert(
           "Authentication failed",
-          "Invalid email or password. Please check your credentials or pick a demo account below."
+          "Invalid email or password. Please check your credentials."
         );
         return;
       }
@@ -55,12 +49,6 @@ export default function Login() {
       setBusy(false);
       Alert.alert("Error", "Unable to sign in. Please try again.");
     }
-  };
-
-  const selectAccount = (account: AppUser) => {
-    setEmail(account.email);
-    setPassword(account.password);
-    setShowAccounts(false);
   };
 
   return (
@@ -98,7 +86,7 @@ export default function Login() {
               <Ionicons name="mail-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
-                placeholder="staff@autobahn.local"
+                placeholder="admin@accessory.local"
                 placeholderTextColor="#64748B"
                 autoCapitalize="none"
                 keyboardType="email-address"
@@ -145,76 +133,11 @@ export default function Login() {
                 </>
               )}
             </Pressable>
-
-            {/* Demo Quick Switcher Button */}
-            <Pressable
-              style={styles.demoToggle}
-              onPress={() => setShowAccounts(v => !v)}
-            >
-              <Ionicons
-                name={showAccounts ? "chevron-up" : "people-outline"}
-                size={16}
-                color="#DC2626"
-              />
-              <Text style={styles.demoToggleText}>
-                {showAccounts ? "Hide Demo Accounts" : "Quick Demo Account Selector"}
-              </Text>
-            </Pressable>
-
-            {/* Demo Accounts List */}
-            {showAccounts && (
-              <View style={styles.accountTray}>
-                <Text style={styles.trayHeading}>Select a role to test permissions:</Text>
-                {accounts
-                  .filter(a => a.active)
-                  .map(acc => {
-                    const isSelected = acc.email.toLowerCase() === email.toLowerCase();
-                    return (
-                      <Pressable
-                        key={acc.id}
-                        style={[
-                          styles.accountCard,
-                          isSelected && styles.accountCardSelected
-                        ]}
-                        onPress={() => selectAccount(acc)}
-                      >
-                        <View style={styles.accAvatar}>
-                          <Text style={styles.accAvatarText}>
-                            {acc.name.slice(0, 2).toUpperCase()}
-                          </Text>
-                        </View>
-                        <View style={styles.accDetails}>
-                          <Text style={styles.accName}>{acc.name}</Text>
-                          <Text style={styles.accEmail}>{acc.email}</Text>
-                        </View>
-                        <View
-                          style={[
-                            styles.rolePill,
-                            acc.role === "super_admin"
-                              ? styles.roleSuper
-                              : acc.role === "admin"
-                              ? styles.roleManager
-                              : styles.roleUser
-                          ]}
-                        >
-                          <Text style={styles.rolePillText}>
-                            {acc.role === "super_admin"
-                              ? "Super Admin"
-                              : acc.role === "admin"
-                              ? "Manager"
-                              : "Sales Rep"}
-                          </Text>
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-              </View>
-            )}
           </View>
 
           {/* Footer */}
           <Text style={styles.footerText}>
-            Autobahn Mahindra Genuine Accessories Portal • v2.0 Enterprise
+            Autobahn Mahindra Genuine Accessories Portal • Enterprise Edition
           </Text>
         </View>
       </ScrollView>
@@ -339,93 +262,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
     letterSpacing: 0.3
-  },
-  demoToggle: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 14,
-    marginTop: 10
-  },
-  demoToggleText: {
-    color: "#DC2626",
-    fontSize: 13,
-    fontWeight: "700"
-  },
-  accountTray: {
-    marginTop: 6,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: "#1E293B",
-    gap: 8
-  },
-  trayHeading: {
-    fontSize: 11,
-    color: "#64748B",
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-    marginBottom: 4
-  },
-  accountCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#0A0F1D",
-    borderColor: "#1E293B",
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-    gap: 10
-  },
-  accountCardSelected: {
-    borderColor: "#DC2626",
-    backgroundColor: "#1C141E"
-  },
-  accAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#334155",
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  accAvatarText: {
-    color: "#F8FAFC",
-    fontSize: 11,
-    fontWeight: "800"
-  },
-  accDetails: {
-    flex: 1
-  },
-  accName: {
-    color: "#F8FAFC",
-    fontSize: 13,
-    fontWeight: "700"
-  },
-  accEmail: {
-    color: "#64748B",
-    fontSize: 11,
-    marginTop: 1
-  },
-  rolePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6
-  },
-  roleSuper: {
-    backgroundColor: "#3B1417"
-  },
-  roleManager: {
-    backgroundColor: "#172554"
-  },
-  roleUser: {
-    backgroundColor: "#064E3B"
-  },
-  rolePillText: {
-    color: "#CBD5E1",
-    fontSize: 10,
-    fontWeight: "800"
   },
   footerText: {
     fontSize: 11,
