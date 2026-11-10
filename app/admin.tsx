@@ -282,6 +282,29 @@ export default function Admin() {
               </View>
             </Pressable>
           )}
+
+          {/* Mobile App Distribution (APK) */}
+          <Pressable
+            style={({ pressed }) => [
+              styles.moduleCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+              pressed && { transform: [{ translateY: -2 }] }
+            ]}
+            onPress={() => router.push("/download")}
+          >
+            <View style={[styles.iconBox, { backgroundColor: "rgba(16, 185, 129, 0.12)" }]}>
+              <Ionicons name="logo-android" size={24} color="#10B981" />
+            </View>
+            <View style={styles.cardInfo}>
+              <Text style={[styles.moduleTitle, { color: colors.ink }]}>Mobile App (.APK)</Text>
+              <Text style={[styles.moduleDesc, { color: colors.muted }]}>
+                Distribute Android APK download link and QR code to dealership sales executives
+              </Text>
+            </View>
+            <View style={styles.countTag}>
+              <Text style={[styles.countTagText, { color: "#10B981" }]}>Direct Install</Text>
+            </View>
+          </Pressable>
         </View>
       </ScrollView>
 

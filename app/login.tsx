@@ -133,6 +133,17 @@ export default function Login() {
                 </>
               )}
             </Pressable>
+            {/* Download Mobile App Link */}
+            <Pressable
+              style={styles.downloadAppRow}
+              onPress={() => router.push("/download")}
+            >
+              <Ionicons name="logo-android" size={16} color="#10B981" />
+              <Text style={styles.downloadAppText}>
+                Need the mobile app? Download Android APK
+              </Text>
+              <Ionicons name="chevron-forward" size={14} color="#94A3B8" />
+            </Pressable>
           </View>
 
           {/* Footer */}
@@ -262,6 +273,24 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
     letterSpacing: 0.3
+  },
+  downloadAppRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 18,
+    paddingVertical: 11,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: "rgba(16, 185, 129, 0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(16, 185, 129, 0.25)"
+  },
+  downloadAppText: {
+    color: "#CBD5E1",
+    fontSize: 12,
+    fontWeight: "700"
   },
   footerText: {
     fontSize: 11,

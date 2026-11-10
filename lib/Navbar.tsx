@@ -135,6 +135,22 @@ export function Navbar({
         <View style={styles.rightSection}>
           {rightAction}
 
+          {/* Download Android App Button */}
+          <Pressable
+            onPress={() => router.push("/download")}
+            style={({ pressed }) => [
+              styles.appPillBtn,
+              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+              pressed && { opacity: 0.7 }
+            ]}
+            accessibilityLabel="Download Android App"
+          >
+            <Ionicons name="logo-android" size={16} color="#10B981" />
+            {isTablet && (
+              <Text style={[styles.appPillText, { color: colors.ink }]}>Get App</Text>
+            )}
+          </Pressable>
+
           {/* Theme Switcher Button */}
           <Pressable
             onPress={toggle}
@@ -260,6 +276,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10
+  },
+  appPillBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 11,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  appPillText: {
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.2
   },
   iconBtn: {
     width: 38,
