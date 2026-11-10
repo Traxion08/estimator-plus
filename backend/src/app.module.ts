@@ -40,7 +40,7 @@ import { HealthController } from './health/health.controller';
     }),
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'dev-secret-key',
-      signOptions: { expiresIn: process.env.JWT_EXPIRES_IN || '24h' },
+      signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN || '24h') as any },
       global: true,
     }),
     PassportModule.register({ defaultStrategy: 'jwt' }),
