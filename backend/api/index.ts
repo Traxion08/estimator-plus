@@ -15,6 +15,7 @@ async function bootstrap(): Promise<void> {
     credentials: true,
   });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
+  app.setGlobalPrefix('api');
   await app.init();
   isReady = true;
 }
