@@ -3,6 +3,7 @@
   "services": {
     "app": {
       "root": ".",
+      "framework": null,
       "buildCommand": "npx expo export -p web",
       "outputDirectory": "dist"
     },
