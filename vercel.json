@@ -19,12 +19,6 @@
       }
     },
     {
-      "source": "/downloads/:path*",
-      "destination": {
-        "service": "app"
-      }
-    },
-    {
       "source": "/(.*)",
       "destination": {
         "service": "app"
