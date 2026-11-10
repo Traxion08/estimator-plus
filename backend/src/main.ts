@@ -7,14 +7,14 @@ async function bootstrap() {
 
   // Enable CORS for mobile/web clients
   app.enableCors({
-    origin: process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:8080', 'http://localhost:3000'],
+    origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : true,
     credentials: true,
   });
 
   // Global validation pipe
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
 
-  const port = process.env.API_PORT || 3000;
+  const port = process.env.PORT || process.env.API_PORT || 3000;
   await app.listen(port, '0.0.0.0');
   console.log(`✓ API running on http://0.0.0.0:${port}`);
 }
