@@ -2,10 +2,10 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
-import { AppModule } from './app.module';
-import { User } from './user/user.entity';
-import { Vehicle } from './vehicle/vehicle.entity';
-import { Accessory } from './accessory/accessory.entity';
+import { AppModule } from '../app.module';
+import { User } from '../user/user.entity';
+import { Vehicle } from '../vehicle/vehicle.entity';
+import { Accessory } from '../accessory/accessory.entity';
 
 async function seed() {
   const app = await NestFactory.createApplicationContext(AppModule);

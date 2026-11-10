@@ -1,40 +1,430 @@
 import { router } from "expo-router";
-import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
-import { vehicles, accessories, loadAccessories, loadSession, AppUser, loadEnquiries, loadStock } from "../data/store";
-import { colors, common, shadow } from "../lib/ui";
+import { View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions } from "react-native";
 import { useEffect, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import {
+  loadAccessories,
+  loadSession,
+  AppUser,
+  loadEnquiries,
+  loadStock,
+  loadVehicles,
+  loadUsers,
+  loadBranches
+} from "../data/store";
 import { useTheme } from "../lib/Theme";
+import { Navbar } from "../lib/Navbar";
+import { BottomBar } from "../lib/BottomBar";
+import { formatINR } from "../lib/QuotationPdf";
 
 export default function Admin() {
- const [user, setUser] = useState<AppUser | null>(null);
- const [enquiryCount, setEnquiryCount] = useState(0);
- const [stockCount, setStockCount] = useState(0);
-  const { colors: themeColors } = useTheme();
- useEffect(() => {
-   loadSession().then(session => {
-     setUser(session);
-     const canOpen = session && (session.role !== "user" || session.canViewEnquiries || session.canViewReports || session.canViewUsers || session.canManageAccessoryPrices || session.canManageStock);
-     if (!canOpen) router.replace("/");
-   });
-   loadAccessories();
-   loadEnquiries().then(items => setEnquiryCount(items.length));
-   loadStock().then(items => setStockCount(items.reduce((total, item) => total + item.quantity, 0)));
- }, []);
- return <ScrollView style={[common.page,{backgroundColor:themeColors.background}]} contentContainerStyle={common.content}>
-  <Pressable onPress={()=>router.canGoBack() ? router.back() : router.replace("/")}><Text style={common.back}>‹  Back</Text></Pressable>
-  <Text style={[common.title,{color:themeColors.ink}]}>{user?.role === "super_admin" ? "Admin Console" : "Admin Workspace"}</Text>
-  <Text style={[common.subtitle,{color:themeColors.muted}]}>Master data and system control</Text>
-  <Text style={[s.section,{color:themeColors.muted}]}>Workspace</Text>
-  <View style={s.grid}>
-   {user?.role !== "user" && <AdminCard icon="🚗" title="Vehicles" count={vehicles.length} onPress={()=>router.push("/admin-vehicles")} colors={themeColors} />}
-   {(user?.role === "super_admin" || user?.canManageAccessoryPrices) && <AdminCard icon="🧩" title="Accessories" count={accessories.length} onPress={()=>router.push("/admin-accessories")} colors={themeColors} />}
-   {(user?.role === "super_admin" || user?.canManageStock) && <AdminCard icon="📦" title="Stock" count={stockCount} onPress={()=>router.push("/admin-stock")} colors={themeColors} />}
-   {(user?.role === "super_admin" || user?.canViewUsers) && <AdminCard icon="👥" title="Users" count={0} onPress={()=>router.push("/admin-users")} colors={themeColors} />}
-   {user?.role === "super_admin" && <AdminCard icon="🏢" title="Branches" count={0} onPress={()=>router.push("/admin-branches")} colors={themeColors} />}
-   {(user?.role === "super_admin" || user?.canViewEnquiries) && <AdminCard icon="🧾" title="Enquiries" count={enquiryCount} onPress={()=>router.push("/enquiries")} colors={themeColors} />}
-   {(user?.role === "super_admin" || user?.canViewReports) && <AdminCard icon="📊" title="Reports" count={enquiryCount} onPress={()=>router.push("/admin-reports")} colors={themeColors} />}
-  </View>
- </ScrollView>
+  const { colors, mode } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [enquiryCount, setEnquiryCount] = useState(0);
+  const [stockCount, setStockCount] = useState(0);
+  const [vehicleCount, setVehicleCount] = useState(0);
+  const [accessoryCount, setAccessoryCount] = useState(0);
+  const [userCount, setUserCount] = useState(0);
+  const [branchCount, setBranchCount] = useState(0);
+  const [pipelineTotal, setPipelineTotal] = useState(0);
+
+  useEffect(() => {
+    loadSession().then(session => {
+      setUser(session);
+      const canOpen =
+        session &&
+        (session.role !== "user" ||
+          session.canViewEnquiries ||
+          session.canViewReports ||
+          session.canViewUsers ||
+          session.canManageAccessoryPrices ||
+          session.canManageStock);
+      if (!canOpen) router.replace("/");
+    });
+
+    loadVehicles().then(items => setVehicleCount(items.length));
+    loadAccessories().then(items => setAccessoryCount(items.length));
+    loadEnquiries().then(items => {
+      setEnquiryCount(items.length);
+      setPipelineTotal(items.reduce((s, i) => s + i.total, 0));
+    });
+    loadStock().then(items => setStockCount(items.reduce((tot, item) => tot + item.quantity, 0)));
+    loadUsers().then(items => setUserCount(items.length));
+    loadBranches().then(items => setBranchCount(items.length));
+  }, []);
+
+  const isSuperAdmin = user?.role === "super_admin";
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Navbar user={user} title={isSuperAdmin ? "Super Admin Console" : "Manager Workspace"} showBack />
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContainer,
+          isDesktop && styles.desktopContainer
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Dealership Admin Header Card */}
+        <View style={[styles.adminBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.bannerLeft}>
+            <View style={styles.badgeRow}>
+              <View style={[styles.roleBadge, { backgroundColor: colors.primaryLight }]}>
+                <Ionicons name="shield-checkmark" size={13} color={colors.primary} />
+                <Text style={[styles.roleBadgeText, { color: colors.primary }]}>
+                  {isSuperAdmin ? "SUPER ADMIN ACCESS" : "BRANCH MANAGEMENT"}
+                </Text>
+              </View>
+              <Text style={[styles.staffEmail, { color: colors.muted }]}>{user?.email}</Text>
+            </View>
+            <Text style={[styles.bannerTitle, { color: colors.ink }]}>
+              Master Configuration & Controls
+            </Text>
+            <Text style={[styles.bannerSub, { color: colors.muted }]}>
+              Manage genuine vehicle compatibility, pricing structures, warehouse inventory, staff roles, and quotation reporting.
+            </Text>
+          </View>
+
+          <View style={[styles.pipelineBox, { backgroundColor: colors.surfaceSubtle }]}>
+            <Text style={[styles.pipeLabel, { color: colors.muted }]}>ESTIMATED PIPELINE</Text>
+            <Text style={[styles.pipeValue, { color: colors.primary }]}>{formatINR(pipelineTotal)}</Text>
+            <Text style={[styles.pipeSub, { color: colors.muted }]}>{enquiryCount} Customer Enquiries</Text>
+          </View>
+        </View>
+
+        {/* Master Workspaces Grid */}
+        <Text style={[styles.sectionHeading, { color: colors.muted }]}>MASTER DATA & MODULES</Text>
+
+        <View style={styles.grid}>
+          {/* Vehicles Master */}
+          {user?.role !== "user" && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.moduleCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && { transform: [{ translateY: -2 }] }
+              ]}
+              onPress={() => router.push("/admin-vehicles")}
+            >
+              <View style={[styles.iconBox, { backgroundColor: colors.infoLight }]}>
+                <Ionicons name="car-sport" size={24} color={colors.info} />
+              </View>
+              <View style={styles.cardInfo}>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Vehicle Master</Text>
+                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
+                  Manage Mahindra models, variants, fuel, and transmission compatibility
+                </Text>
+              </View>
+              <View style={styles.countTag}>
+                <Text style={[styles.countTagText, { color: colors.info }]}>{vehicleCount} Models</Text>
+              </View>
+            </Pressable>
+          )}
+
+          {/* Accessories Master */}
+          {(isSuperAdmin || user?.canManageAccessoryPrices) && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.moduleCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && { transform: [{ translateY: -2 }] }
+              ]}
+              onPress={() => router.push("/admin-accessories")}
+            >
+              <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
+                <Ionicons name="construct-outline" size={24} color={colors.primary} />
+              </View>
+              <View style={styles.cardInfo}>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Accessory Master</Text>
+                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
+                  Edit selling prices, fitment charges, GST %, and category tags
+                </Text>
+              </View>
+              <View style={styles.countTag}>
+                <Text style={[styles.countTagText, { color: colors.primary }]}>
+                  {accessoryCount} Items
+                </Text>
+              </View>
+            </Pressable>
+          )}
+
+          {/* Stock & Inventory */}
+          {(isSuperAdmin || user?.canManageStock) && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.moduleCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && { transform: [{ translateY: -2 }] }
+              ]}
+              onPress={() => router.push("/admin-stock")}
+            >
+              <View style={[styles.iconBox, { backgroundColor: colors.warningLight }]}>
+                <Ionicons name="cube-outline" size={24} color={colors.warning} />
+              </View>
+              <View style={styles.cardInfo}>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Stock & Inventory</Text>
+                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
+                  Log received supplier shipments, track stock levels, and CSV inward
+                </Text>
+              </View>
+              <View style={styles.countTag}>
+                <Text style={[styles.countTagText, { color: colors.warning }]}>
+                  {stockCount} Units
+                </Text>
+              </View>
+            </Pressable>
+          )}
+
+          {/* Customer Enquiries */}
+          {(isSuperAdmin || user?.canViewEnquiries) && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.moduleCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && { transform: [{ translateY: -2 }] }
+              ]}
+              onPress={() => router.push("/enquiries")}
+            >
+              <View style={[styles.iconBox, { backgroundColor: colors.successLight }]}>
+                <Ionicons name="document-text-outline" size={24} color={colors.success} />
+              </View>
+              <View style={styles.cardInfo}>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Customer Enquiries</Text>
+                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
+                  Review quotations, follow-up calls, print invoices, and WhatsApp quotes
+                </Text>
+              </View>
+              <View style={styles.countTag}>
+                <Text style={[styles.countTagText, { color: colors.success }]}>
+                  {enquiryCount} Quotes
+                </Text>
+              </View>
+            </Pressable>
+          )}
+
+          {/* Users & Permissions */}
+          {(isSuperAdmin || user?.canViewUsers) && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.moduleCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && { transform: [{ translateY: -2 }] }
+              ]}
+              onPress={() => router.push("/admin-users")}
+            >
+              <View style={[styles.iconBox, { backgroundColor: "#F3E8FF" }]}>
+                <Ionicons name="people-outline" size={24} color="#7C3AED" />
+              </View>
+              <View style={styles.cardInfo}>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Users & Permissions</Text>
+                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
+                  Configure staff logins, password reset, role matrix, and module access
+                </Text>
+              </View>
+              <View style={styles.countTag}>
+                <Text style={[styles.countTagText, { color: "#7C3AED" }]}>{userCount} Accounts</Text>
+              </View>
+            </Pressable>
+          )}
+
+          {/* Dealership Branches */}
+          {isSuperAdmin && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.moduleCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && { transform: [{ translateY: -2 }] }
+              ]}
+              onPress={() => router.push("/admin-branches")}
+            >
+              <View style={[styles.iconBox, { backgroundColor: "#E0F2FE" }]}>
+                <Ionicons name="business-outline" size={24} color="#0284C7" />
+              </View>
+              <View style={styles.cardInfo}>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Dealership Branches</Text>
+                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
+                  Configure showroom locations, service centres, and phone numbers
+                </Text>
+              </View>
+              <View style={styles.countTag}>
+                <Text style={[styles.countTagText, { color: "#0284C7" }]}>
+                  {branchCount} Branches
+                </Text>
+              </View>
+            </Pressable>
+          )}
+
+          {/* Reports & Analytics */}
+          {(isSuperAdmin || user?.canViewReports) && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.moduleCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && { transform: [{ translateY: -2 }] }
+              ]}
+              onPress={() => router.push("/admin-reports")}
+            >
+              <View style={[styles.iconBox, { backgroundColor: "#FCE7F3" }]}>
+                <Ionicons name="bar-chart-outline" size={24} color="#DB2777" />
+              </View>
+              <View style={styles.cardInfo}>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Analytics & Reports</Text>
+                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
+                  Sales representative performance, pipeline metrics, and conversion rates
+                </Text>
+              </View>
+              <View style={styles.countTag}>
+                <Text style={[styles.countTagText, { color: "#DB2777" }]}>Analytics</Text>
+              </View>
+            </Pressable>
+          )}
+        </View>
+      </ScrollView>
+
+      <BottomBar user={user} />
+    </View>
+  );
 }
-function AdminCard(p:any){return <Pressable style={[s.card,{backgroundColor:p.colors.surface,borderColor:p.colors.border}]} onPress={p.onPress}><Text style={s.icon}>{p.icon}</Text><Text style={[s.title,{color:p.colors.ink}]}>{p.title}</Text><Text style={[s.count,{color:p.colors.primary}]}>{p.count}</Text></Pressable>}
-const s=StyleSheet.create({section:{fontSize:13,textTransform:"uppercase",letterSpacing:1,color:colors.muted,fontWeight:"800",marginBottom:12},grid:{flexDirection:"row",flexWrap:"wrap",gap:12},card:{width:"47%",minWidth:145,backgroundColor:colors.surface,padding:16,borderRadius:16,borderWidth:1,borderColor:colors.border,...shadow},icon:{fontSize:26},title:{fontSize:16,fontWeight:"800",marginTop:12,color:colors.ink},count:{fontSize:24,fontWeight:"800",marginTop:5,color:colors.primary}});
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1
+  },
+  scrollContainer: {
+    padding: 16,
+    paddingBottom: 60
+  },
+  desktopContainer: {
+    maxWidth: 1200,
+    width: "100%",
+    alignSelf: "center",
+    padding: 24
+  },
+  adminBanner: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 24,
+    marginBottom: 24,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 16
+  },
+  bannerLeft: {
+    flex: 1,
+    minWidth: 280
+  },
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 8,
+    flexWrap: "wrap"
+  },
+  roleBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6
+  },
+  roleBadgeText: {
+    fontSize: 10.5,
+    fontWeight: "900",
+    letterSpacing: 0.5
+  },
+  staffEmail: {
+    fontSize: 12
+  },
+  bannerTitle: {
+    fontSize: 22,
+    fontWeight: "900",
+    letterSpacing: -0.4
+  },
+  bannerSub: {
+    fontSize: 13,
+    marginTop: 4,
+    lineHeight: 19,
+    maxWidth: 540
+  },
+  pipelineBox: {
+    padding: 16,
+    borderRadius: 14,
+    minWidth: 180,
+    alignItems: "flex-end"
+  },
+  pipeLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.8
+  },
+  pipeValue: {
+    fontSize: 24,
+    fontWeight: "900",
+    marginTop: 2
+  },
+  pipeSub: {
+    fontSize: 11,
+    marginTop: 2
+  },
+  sectionHeading: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    letterSpacing: 1,
+    marginBottom: 14
+  },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 16
+  },
+  moduleCard: {
+    flex: 1,
+    minWidth: 320,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2
+  },
+  iconBox: {
+    width: 50,
+    height: 50,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  cardInfo: {
+    flex: 1
+  },
+  moduleTitle: {
+    fontSize: 16,
+    fontWeight: "800"
+  },
+  moduleDesc: {
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 3
+  },
+  countTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: "transparent"
+  },
+  countTagText: {
+    fontSize: 12,
+    fontWeight: "800"
+  }
+});

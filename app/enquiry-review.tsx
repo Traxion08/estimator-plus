@@ -1,39 +1,773 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useLocalSearchParams, router } from "expo-router";
-import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, Alert } from "react-native";
-import { accessories, CustomerEnquiry, loadEnquiries, loadSession, saveEnquiry, vehicles } from "../data/store";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+  TextInput,
+  Alert,
+  useWindowDimensions
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import {
+  Accessory,
+  CustomerEnquiry,
+  loadAccessories,
+  loadEnquiries,
+  loadSession,
+  loadVehicles,
+  saveEnquiry,
+  Vehicle,
+  AppUser
+} from "../data/store";
 import { scheduleFollowUpNotification } from "../lib/followUpNotifications";
 import { useTheme } from "../lib/Theme";
+import { Navbar } from "../lib/Navbar";
+import { BottomBar } from "../lib/BottomBar";
+import { formatINR, printQuotation } from "../lib/QuotationPdf";
+import * as Linking from "expo-linking";
 
 export default function EnquiryReview() {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+
   const { id } = useLocalSearchParams<{ id?: string }>();
+  const [user, setUser] = useState<AppUser | null>(null);
   const [item, setItem] = useState<CustomerEnquiry | null>(null);
+  const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
+  const [accessoriesList, setAccessoriesList] = useState<Accessory[]>([]);
   const [allowed, setAllowed] = useState(false);
+
   const [followUpAt, setFollowUpAt] = useState("");
   const [followUpNotes, setFollowUpNotes] = useState("");
-  useEffect(() => { Promise.all([loadEnquiries(), loadSession()]).then(([items, user]) => { if (user?.role !== "super_admin" && !user?.canViewEnquiries) { router.replace("/"); return; } setAllowed(true); const found = items.find(entry => entry.id === id); if (found) { setItem(found); setFollowUpAt(found.followUpAt ? found.followUpAt.slice(0, 10) : ""); setFollowUpNotes(found.followUpNotes); } }); }, [id]);
-  if (!allowed) return <View style={[s.page,{backgroundColor:colors.background}]} />;
-  if (!item) return <View style={[s.page,{backgroundColor:colors.background}]}><Text style={[s.empty,{color:colors.ink}]}>Enquiry not found.</Text></View>;
-  const vehicle = vehicles.find(v => v.id === item.vehicleId);
-  const selected = accessories.filter(a => item.accessoryIds.includes(a.id));
-  const update = async (status: CustomerEnquiry["status"]) => {
-    if (status === "follow_up" && !followUpAt) { Alert.alert("Follow-up date required", "Enter the date for the next call."); return; }
-    const scheduledAt = status === "follow_up" ? new Date(followUpAt).toISOString() : item.followUpAt;
-    const next = { ...item, status, followUpAt: scheduledAt, followUpNotes };
-    await saveEnquiry(next);
-    if (status === "follow_up" && scheduledAt) await scheduleFollowUpNotification(item.customerName, scheduledAt, followUpNotes);
-    setItem(next);
-    Alert.alert("Enquiry updated", status === "follow_up" ? "The follow-up call was scheduled and notifications were enabled." : "The enquiry was updated.");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    Promise.all([loadEnquiries(), loadSession(), loadVehicles(), loadAccessories()]).then(
+      ([items, session, loadedVehicles, loadedAccessories]) => {
+        if (session?.role !== "super_admin" && !session?.canViewEnquiries) {
+          router.replace("/");
+          return;
+        }
+        setUser(session);
+        setAllowed(true);
+        setVehiclesList(loadedVehicles);
+        setAccessoriesList(loadedAccessories);
+
+        const found = items.find(entry => entry.id === id);
+        if (found) {
+          setItem(found);
+          setFollowUpAt(found.followUpAt ? found.followUpAt.slice(0, 10) : "");
+          setFollowUpNotes(found.followUpNotes || "");
+        }
+      }
+    );
+  }, [id]);
+
+  const vehicle = useMemo(
+    () => vehiclesList.find(v => v.id === item?.vehicleId),
+    [vehiclesList, item]
+  );
+
+  const selectedAccessories = useMemo(
+    () => accessoriesList.filter(a => item?.accessoryIds.includes(a.id)),
+    [accessoriesList, item]
+  );
+
+  if (!allowed) return <View style={[styles.screen, { backgroundColor: colors.background }]} />;
+
+  if (!item) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <Navbar user={user} showBack />
+        <View style={styles.notFoundBox}>
+          <Ionicons name="alert-circle-outline" size={48} color={colors.muted} />
+          <Text style={[styles.notFoundTitle, { color: colors.ink }]}>Enquiry Record Not Found</Text>
+          <Pressable
+            style={[styles.backBtn, { backgroundColor: colors.primary }]}
+            onPress={() => router.replace("/enquiries")}
+          >
+            <Text style={styles.backBtnText}>Return to Enquiries List</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  const setDatePreset = (daysFromNow: number) => {
+    const d = new Date(Date.now() + daysFromNow * 86400000);
+    setFollowUpAt(d.toISOString().slice(0, 10));
   };
-  return <ScrollView style={[s.page,{backgroundColor:colors.background}]} contentContainerStyle={s.content}>
-    <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace("/enquiries")}><Text style={[s.back,{color:colors.primary}]}>‹ Back to enquiries</Text></Pressable>
-    <Text style={[s.h1,{color:colors.ink}]}>Review Enquiry</Text><Text style={[s.sub,{color:colors.muted}]}>Open the customer record and schedule the next call.</Text>
-    <View style={[s.card,{backgroundColor:colors.surface}]}><Text style={[s.name,{color:colors.ink}]}>{item.customerName}</Text><Text style={[s.meta,{color:colors.muted}]}>{item.phone}{item.email ? ` • ${item.email}` : ""}</Text><Text style={[s.meta,{color:colors.muted}]}>{vehicle?.model} {vehicle?.variant}</Text><Text style={[s.notes,{color:colors.ink}]}>{item.notes || "No additional notes."}</Text><Text style={[s.section,{color:colors.ink}]}>Selected accessories</Text>{selected.map(accessory => <Text style={[s.line,{color:colors.ink}]} key={accessory.id}>• {accessory.name} — ₹{(accessory.price + accessory.install).toLocaleString()}</Text>)}<Text style={[s.total,{color:colors.ink}]}>Total: ₹{Math.round(item.total).toLocaleString()}</Text></View>
-    <Text style={[s.section,{color:colors.ink}]}>Follow-up call</Text>
-    <TextInput style={[s.input,{backgroundColor:colors.surface,borderColor:colors.border,color:colors.ink}]} placeholder="Call date (YYYY-MM-DD)" placeholderTextColor={colors.muted} value={followUpAt} onChangeText={setFollowUpAt} />
-    <TextInput style={[s.input, s.multiline,{backgroundColor:colors.surface,borderColor:colors.border,color:colors.ink}]} placeholder="Follow-up notes" placeholderTextColor={colors.muted} multiline value={followUpNotes} onChangeText={setFollowUpNotes} />
-    <View style={s.statuses}>{(["new", "follow_up", "contacted", "closed"] as const).map(status => <Pressable key={status} style={[s.statusButton,{backgroundColor:colors.surface,borderColor:colors.border}, item.status === status && {backgroundColor:colors.softPrimary,borderColor:colors.primary}]} onPress={() => update(status)}><Text style={[s.statusText,{color:colors.ink}]}>{status === "follow_up" ? "Schedule follow-up" : status[0].toUpperCase() + status.slice(1)}</Text></Pressable>)}</View>
-  </ScrollView>;
+
+  const updateStatus = async (status: CustomerEnquiry["status"]) => {
+    if (status === "follow_up" && !followUpAt) {
+      Alert.alert("Follow-up date required", "Please set a follow-up date for the reminder.");
+      return;
+    }
+
+    setSaving(true);
+    const scheduledAt = status === "follow_up" ? new Date(followUpAt).toISOString() : item.followUpAt;
+    const updated: CustomerEnquiry = {
+      ...item,
+      status,
+      followUpAt: scheduledAt,
+      followUpNotes
+    };
+
+    await saveEnquiry(updated);
+    setItem(updated);
+
+    if (status === "follow_up" && scheduledAt) {
+      try {
+        await scheduleFollowUpNotification(item.customerName, scheduledAt, followUpNotes);
+      } catch (e) {
+        // notification permissions handled gracefully
+      }
+    }
+
+    setSaving(false);
+    Alert.alert(
+      "Enquiry Updated",
+      status === "follow_up"
+        ? "Follow-up has been scheduled with reminder notifications enabled."
+        : `Enquiry status updated to ${status.toUpperCase()}.`
+    );
+  };
+
+  const handlePrint = async () => {
+    if (!vehicle) return;
+    const partsSub = selectedAccessories.reduce((s, a) => s + a.price, 0);
+    const labourSub = selectedAccessories.reduce((s, a) => s + a.install, 0);
+
+    await printQuotation({
+      customerName: item.customerName,
+      phone: item.phone,
+      email: item.email,
+      vehicle,
+      selectedAccessories,
+      subtotal: partsSub,
+      labourTotal: labourSub,
+      gstTotal: item.gst,
+      grandTotal: item.total,
+      quoteId: item.id,
+      dateString: new Date(item.createdAt).toLocaleDateString("en-IN"),
+      salesRepName: item.createdByName,
+      branchName: item.branchName || "Autobahn Mahindra Central Flagship",
+      notes: item.notes
+    });
+  };
+
+  const handleCall = () => {
+    Linking.openURL(`tel:${item.phone}`);
+  };
+
+  const handleWhatsApp = () => {
+    const message = `Hello ${item.customerName}, following up regarding your accessories quote for ${vehicle?.model} (${formatINR(item.total)}). When would you like to confirm fitment?`;
+    const cleanPhone = item.phone.replace(/[^0-9]/g, "");
+    const url = cleanPhone.length >= 10
+      ? `https://wa.me/${cleanPhone.startsWith("91") ? cleanPhone : "91" + cleanPhone}?text=${encodeURIComponent(message)}`
+      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+    Linking.openURL(url);
+  };
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Navbar user={user} title="Review Quotation" showBack />
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContainer,
+          isDesktop && styles.desktopContainer
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.mainLayout, isDesktop && styles.desktopLayout]}>
+          {/* Left Column: Customer & Quotation Summary */}
+          <View style={[styles.leftCol, isDesktop && styles.desktopLeftCol]}>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {/* Header with status badge */}
+              <View style={styles.quoteHeader}>
+                <View>
+                  <Text style={[styles.quoteId, { color: colors.muted }]}>#{item.id}</Text>
+                  <Text style={[styles.customerName, { color: colors.ink }]}>{item.customerName}</Text>
+                  <View style={styles.contactRow}>
+                    <Pressable onPress={handleCall} style={styles.phoneLink}>
+                      <Ionicons name="call" size={14} color={colors.primary} />
+                      <Text style={[styles.phoneLinkText, { color: colors.primary }]}>{item.phone}</Text>
+                    </Pressable>
+                    {item.email ? (
+                      <Text style={[styles.contactEmail, { color: colors.muted }]}>• {item.email}</Text>
+                    ) : null}
+                  </View>
+                </View>
+
+                <View
+                  style={[
+                    styles.statusPill,
+                    item.status === "follow_up"
+                      ? { backgroundColor: colors.warningLight }
+                      : item.status === "contacted"
+                      ? { backgroundColor: colors.infoLight }
+                      : item.status === "closed"
+                      ? { backgroundColor: colors.successLight }
+                      : { backgroundColor: colors.softPrimary }
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.statusPillText,
+                      item.status === "follow_up"
+                        ? { color: colors.warning }
+                        : item.status === "contacted"
+                        ? { color: colors.info }
+                        : item.status === "closed"
+                        ? { color: colors.success }
+                        : { color: colors.primary }
+                    ]}
+                  >
+                    {item.status.replace("_", " ").toUpperCase()}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Vehicle Specs */}
+              <View style={[styles.vehicleBox, { backgroundColor: colors.surfaceSubtle }]}>
+                <Ionicons name="car-sport" size={22} color={colors.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.vehicleModel, { color: colors.ink }]}>
+                    {vehicle?.model} {vehicle?.variant}
+                  </Text>
+                  <Text style={[styles.vehicleSub, { color: colors.muted }]}>
+                    Model Year: {vehicle?.year} • Quoted by: {item.createdByName}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Special Notes */}
+              {item.notes ? (
+                <View style={[styles.notesBox, { backgroundColor: colors.surfaceSubtle }]}>
+                  <Text style={[styles.notesLabel, { color: colors.muted }]}>CUSTOMER REQUIREMENTS</Text>
+                  <Text style={[styles.notesText, { color: colors.ink }]}>{item.notes}</Text>
+                </View>
+              ) : null}
+
+              {/* Itemized Accessories Table */}
+              <Text style={[styles.tableHeading, { color: colors.muted }]}>
+                ITEMIZED ACCESSORIES ({selectedAccessories.length})
+              </Text>
+
+              <View style={styles.itemsTable}>
+                {selectedAccessories.map((acc, index) => (
+                  <View key={acc.id} style={[styles.tableRow, { borderBottomColor: colors.border }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.itemName, { color: colors.ink }]}>{acc.name}</Text>
+                      <Text style={[styles.itemCode, { color: colors.muted }]}>
+                        SKU: {acc.code} • {acc.category}
+                      </Text>
+                    </View>
+                    <Text style={[styles.itemPrice, { color: colors.ink }]}>
+                      {formatINR(acc.price + acc.install)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* Totals Summary */}
+              <View style={[styles.totalsArea, { borderTopColor: colors.border }]}>
+                <View style={styles.totLine}>
+                  <Text style={[styles.totLabel, { color: colors.muted }]}>Subtotal (Parts & Labour):</Text>
+                  <Text style={[styles.totVal, { color: colors.ink }]}>{formatINR(item.subtotal)}</Text>
+                </View>
+                <View style={styles.totLine}>
+                  <Text style={[styles.totLabel, { color: colors.muted }]}>GST (18% Total):</Text>
+                  <Text style={[styles.totVal, { color: colors.ink }]}>{formatINR(item.gst)}</Text>
+                </View>
+                <View style={[styles.grandLine, { borderTopColor: colors.border }]}>
+                  <Text style={[styles.grandLabel, { color: colors.ink }]}>Grand Total:</Text>
+                  <Text style={[styles.grandVal, { color: colors.primary }]}>{formatINR(item.total)}</Text>
+                </View>
+              </View>
+
+              {/* Direct Communication Action Buttons */}
+              <View style={styles.directActionsRow}>
+                <Pressable
+                  style={[styles.commBtn, { backgroundColor: colors.primary }]}
+                  onPress={handleCall}
+                >
+                  <Ionicons name="call" size={16} color="#FFFFFF" />
+                  <Text style={styles.commBtnText}>Call Customer</Text>
+                </Pressable>
+
+                <Pressable
+                  style={[styles.commBtn, { backgroundColor: "#059669" }]}
+                  onPress={handleWhatsApp}
+                >
+                  <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
+                  <Text style={styles.commBtnText}>WhatsApp</Text>
+                </Pressable>
+
+                <Pressable
+                  style={[styles.commBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, borderWidth: 1 }]}
+                  onPress={handlePrint}
+                >
+                  <Ionicons name="print-outline" size={16} color={colors.ink} />
+                  <Text style={[styles.commBtnText, { color: colors.ink }]}>Print Quote</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+
+          {/* Right Column: CRM Follow-Up Scheduler & Status Workflow */}
+          <View style={[styles.rightCol, isDesktop && styles.desktopRightCol]}>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="calendar" size={24} color={colors.primary} />
+                <View>
+                  <Text style={[styles.cardTitle, { color: colors.ink }]}>Follow-up Management</Text>
+                  <Text style={[styles.cardSub, { color: colors.muted }]}>
+                    Set schedule date & update deal progression
+                  </Text>
+                </View>
+              </View>
+
+              {/* Date Presets */}
+              <Text style={[styles.inputLabel, { color: colors.muted }]}>QUICK DATE PRESETS</Text>
+              <View style={styles.presetRow}>
+                <Pressable
+                  style={[styles.presetDateBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                  onPress={() => setDatePreset(0)}
+                >
+                  <Text style={[styles.presetDateText, { color: colors.ink }]}>Today</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.presetDateBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                  onPress={() => setDatePreset(1)}
+                >
+                  <Text style={[styles.presetDateText, { color: colors.ink }]}>Tomorrow</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.presetDateBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                  onPress={() => setDatePreset(3)}
+                >
+                  <Text style={[styles.presetDateText, { color: colors.ink }]}>In 3 Days</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.presetDateBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                  onPress={() => setDatePreset(7)}
+                >
+                  <Text style={[styles.presetDateText, { color: colors.ink }]}>Next Week</Text>
+                </Pressable>
+              </View>
+
+              {/* Date Input */}
+              <Text style={[styles.inputLabel, { color: colors.muted, marginTop: 14 }]}>
+                SCHEDULED FOLLOW-UP DATE (YYYY-MM-DD)
+              </Text>
+              <View style={[styles.dateInputBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                <Ionicons name="calendar-outline" size={18} color={colors.muted} />
+                <TextInput
+                  style={[styles.dateInput, { color: colors.ink }]}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor={colors.muted}
+                  value={followUpAt}
+                  onChangeText={setFollowUpAt}
+                />
+              </View>
+
+              {/* Follow-up Notes */}
+              <Text style={[styles.inputLabel, { color: colors.muted, marginTop: 14 }]}>
+                FOLLOW-UP NOTES & REMARKS
+              </Text>
+              <TextInput
+                style={[
+                  styles.followUpArea,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }
+                ]}
+                placeholder="Log discussion points, customer feedback, discount agreed..."
+                placeholderTextColor={colors.muted}
+                multiline
+                numberOfLines={4}
+                value={followUpNotes}
+                onChangeText={setFollowUpNotes}
+              />
+
+              {/* Status Update Buttons */}
+              <Text style={[styles.inputLabel, { color: colors.muted, marginTop: 20 }]}>
+                UPDATE ENQUIRY STATUS
+              </Text>
+
+              <View style={styles.statusButtonGroup}>
+                <Pressable
+                  style={[
+                    styles.statusActionBtn,
+                    { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                    item.status === "follow_up" && { backgroundColor: colors.warningLight, borderColor: colors.warning }
+                  ]}
+                  onPress={() => updateStatus("follow_up")}
+                >
+                  <Ionicons
+                    name="alarm-outline"
+                    size={18}
+                    color={item.status === "follow_up" ? colors.warning : colors.ink}
+                  />
+                  <Text
+                    style={[
+                      styles.statusActionBtnText,
+                      { color: item.status === "follow_up" ? colors.warning : colors.ink }
+                    ]}
+                  >
+                    Schedule Follow-up Call
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={[
+                    styles.statusActionBtn,
+                    { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                    item.status === "contacted" && { backgroundColor: colors.infoLight, borderColor: colors.info }
+                  ]}
+                  onPress={() => updateStatus("contacted")}
+                >
+                  <Ionicons
+                    name="chatbubble-ellipses-outline"
+                    size={18}
+                    color={item.status === "contacted" ? colors.info : colors.ink}
+                  />
+                  <Text
+                    style={[
+                      styles.statusActionBtnText,
+                      { color: item.status === "contacted" ? colors.info : colors.ink }
+                    ]}
+                  >
+                    Mark as Contacted
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={[
+                    styles.statusActionBtn,
+                    { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                    item.status === "closed" && { backgroundColor: colors.successLight, borderColor: colors.success }
+                  ]}
+                  onPress={() => updateStatus("closed")}
+                >
+                  <Ionicons
+                    name="checkmark-circle-outline"
+                    size={18}
+                    color={item.status === "closed" ? colors.success : colors.ink}
+                  />
+                  <Text
+                    style={[
+                      styles.statusActionBtnText,
+                      { color: item.status === "closed" ? colors.success : colors.ink }
+                    ]}
+                  >
+                    Mark as Closed / Won Deal
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+
+      <BottomBar user={user} />
+    </View>
+  );
 }
-const s = StyleSheet.create({page:{flex:1,backgroundColor:"#f6f6f4"},content:{padding:22},back:{fontSize:17,color:"#b5121b",marginBottom:20},h1:{fontSize:30,fontWeight:"800",color:"#3b2024"},sub:{color:"#6f4b50",marginBottom:20},card:{backgroundColor:"#fff",padding:18,borderRadius:16},name:{fontSize:22,fontWeight:"800",color:"#3b2024"},meta:{color:"#6f4b50",marginTop:6},notes:{marginTop:16,lineHeight:21,color:"#3b2024"},section:{fontSize:18,fontWeight:"800",marginTop:20,marginBottom:10,color:"#3b2024"},line:{marginBottom:7,color:"#3b2024"},total:{fontSize:19,fontWeight:"800",marginTop:18,color:"#3b2024"},input:{backgroundColor:"#fff",borderWidth:1,borderColor:"#e2dfe0",borderRadius:12,padding:14,marginBottom:10,fontSize:16,color:"#3b2024"},multiline:{minHeight:90,textAlignVertical:"top"},statuses:{gap:10,marginTop:8},statusButton:{backgroundColor:"#fff",borderWidth:1,borderColor:"#e2dfe0",borderRadius:11,padding:14,alignItems:"center"},active:{backgroundColor:"#3b2024",borderColor:"#3b2024"},statusText:{fontWeight:"800",color:"#3b2024"},activeText:{color:"#fff"},empty:{padding:22,color:"#3b2024"}});
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1
+  },
+  scrollContainer: {
+    padding: 16,
+    paddingBottom: 60
+  },
+  desktopContainer: {
+    maxWidth: 1200,
+    width: "100%",
+    alignSelf: "center",
+    padding: 24
+  },
+  mainLayout: {
+    flexDirection: "column",
+    gap: 20
+  },
+  desktopLayout: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 24
+  },
+  leftCol: {
+    flex: 1.2
+  },
+  desktopLeftCol: {
+    flex: 1.3
+  },
+  rightCol: {
+    flex: 1
+  },
+  desktopRightCol: {
+    flex: 1
+  },
+  card: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 22,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 2
+  },
+  quoteHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 12,
+    marginBottom: 16
+  },
+  quoteId: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  customerName: {
+    fontSize: 20,
+    fontWeight: "900",
+    marginTop: 2
+  },
+  contactRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 4,
+    flexWrap: "wrap"
+  },
+  phoneLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4
+  },
+  phoneLinkText: {
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  contactEmail: {
+    fontSize: 12
+  },
+  statusPill: {
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6
+  },
+  statusPillText: {
+    fontSize: 11,
+    fontWeight: "800"
+  },
+  vehicleBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+    marginBottom: 14
+  },
+  vehicleModel: {
+    fontSize: 15,
+    fontWeight: "800"
+  },
+  vehicleSub: {
+    fontSize: 12,
+    marginTop: 2
+  },
+  notesBox: {
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 16
+  },
+  notesLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    marginBottom: 4
+  },
+  notesText: {
+    fontSize: 13,
+    lineHeight: 18
+  },
+  tableHeading: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    marginBottom: 8
+  },
+  itemsTable: {
+    marginBottom: 16
+  },
+  tableRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 10,
+    borderBottomWidth: 1
+  },
+  itemName: {
+    fontSize: 13.5,
+    fontWeight: "700"
+  },
+  itemCode: {
+    fontSize: 11,
+    marginTop: 2
+  },
+  itemPrice: {
+    fontSize: 14,
+    fontWeight: "800"
+  },
+  totalsArea: {
+    borderTopWidth: 1,
+    paddingTop: 14,
+    gap: 6
+  },
+  totLine: {
+    flexDirection: "row",
+    justifyContent: "space-between"
+  },
+  totLabel: {
+    fontSize: 13
+  },
+  totVal: {
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  grandLine: {
+    borderTopWidth: 2,
+    paddingTop: 10,
+    marginTop: 6,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center"
+  },
+  grandLabel: {
+    fontSize: 16,
+    fontWeight: "900"
+  },
+  grandVal: {
+    fontSize: 22,
+    fontWeight: "900"
+  },
+  directActionsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 20
+  },
+  commBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 10
+  },
+  commBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12.5,
+    fontWeight: "800"
+  },
+  cardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 16
+  },
+  cardTitle: {
+    fontSize: 17,
+    fontWeight: "800"
+  },
+  cardSub: {
+    fontSize: 12,
+    marginTop: 2
+  },
+  inputLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    marginBottom: 6
+  },
+  presetRow: {
+    flexDirection: "row",
+    gap: 8,
+    flexWrap: "wrap"
+  },
+  presetDateBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  presetDateText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  dateInputBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  dateInput: {
+    flex: 1,
+    paddingVertical: 10,
+    fontSize: 14
+  },
+  followUpArea: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 14,
+    minHeight: 80,
+    textAlignVertical: "top"
+  },
+  statusButtonGroup: {
+    gap: 10,
+    marginTop: 6
+  },
+  statusActionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  statusActionBtnText: {
+    fontSize: 13.5,
+    fontWeight: "700"
+  },
+  notFoundBox: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 40
+  },
+  notFoundTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    marginTop: 12,
+    marginBottom: 20
+  },
+  backBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 10
+  },
+  backBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800"
+  }
+});

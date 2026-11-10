@@ -1,66 +1,537 @@
 import { useLocalSearchParams, router } from "expo-router";
-import { useState } from "react";
-import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, Alert } from "react-native";
-import { accessories, saveEnquiry, vehicles, CustomerEnquiry, loadSession } from "../data/store";
+import { useEffect, useState, useMemo } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+  TextInput,
+  Alert,
+  useWindowDimensions
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import {
+  Accessory,
+  Vehicle,
+  CustomerEnquiry,
+  loadAccessories,
+  loadSession,
+  loadVehicles,
+  saveEnquiry,
+  AppUser
+} from "../data/store";
 import { useTheme } from "../lib/Theme";
+import { Navbar } from "../lib/Navbar";
+import { BottomBar } from "../lib/BottomBar";
+import { formatINR } from "../lib/QuotationPdf";
 
 export default function Enquiry() {
-  const { colors } = useTheme();
-  const params = useLocalSearchParams<{ vehicle?: string; accessories?: string }>();
-  const initialVehicle = Number(params.vehicle) || 1;
-  const initialAccessories = (params.accessories || "").split(",").filter(Boolean).map(Number);
+  const { colors, mode } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+
+  const params = useLocalSearchParams<{
+    vehicle?: string;
+    accessories?: string;
+    discount?: string;
+  }>();
+
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
+  const [accessoriesList, setAccessoriesList] = useState<Accessory[]>([]);
+
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
-  const [vehicleId, setVehicleId] = useState(initialVehicle);
-  const [selected, setSelected] = useState<number[]>(initialAccessories);
-  const available = accessories.filter(a => a.vehicleIds.includes(vehicleId));
-  const chosen = available.filter(a => selected.includes(a.id));
-  const subtotal = chosen.reduce((sum, a) => sum + a.price + a.install, 0);
-  const gst = chosen.reduce((sum, a) => sum + (a.price + a.install) * a.gst / 100, 0);
+  const [vehicleId, setVehicleId] = useState<number>(Number(params.vehicle) || 1);
+  const [selectedIds, setSelectedIds] = useState<number[]>(
+    (params.accessories || "").split(",").filter(Boolean).map(Number)
+  );
+  const [discountVal, setDiscountVal] = useState<number>(Number(params.discount) || 0);
+
+  useEffect(() => {
+    loadSession().then(setUser);
+    loadVehicles().then(items => {
+      setVehiclesList(items);
+      if (params.vehicle) setVehicleId(Number(params.vehicle));
+      else if (items.length > 0) setVehicleId(items[0].id);
+    });
+    loadAccessories().then(setAccessoriesList);
+  }, [params.vehicle]);
+
+  const vehicle = useMemo(
+    () => vehiclesList.find(v => v.id === vehicleId) || vehiclesList[0],
+    [vehiclesList, vehicleId]
+  );
+
+  const availableAccessories = useMemo(() => {
+    return accessoriesList.filter(
+      a => !a.vehicleIds || a.vehicleIds.length === 0 || a.vehicleIds.includes(vehicleId)
+    );
+  }, [accessoriesList, vehicleId]);
+
+  const chosenAccessories = useMemo(() => {
+    return availableAccessories.filter(a => selectedIds.includes(a.id));
+  }, [availableAccessories, selectedIds]);
+
+  const partsSubtotal = chosenAccessories.reduce((sum, a) => sum + a.price, 0);
+  const labourSubtotal = chosenAccessories.reduce((sum, a) => sum + a.install, 0);
+  const taxable = Math.max(0, partsSubtotal + labourSubtotal - discountVal);
+  const gst = chosenAccessories.reduce((sum, a) => {
+    return sum + ((a.price + a.install) * (a.gst || 18)) / 100;
+  }, 0);
+  const grandTotal = Math.round(taxable + gst);
+
+  const toggleAccessory = (id: number) => {
+    setSelectedIds(ids =>
+      ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]
+    );
+  };
 
   const submit = async () => {
     if (!customerName.trim() || !phone.trim()) {
-      Alert.alert("Customer details required", "Enter the customer name and phone number.");
+      Alert.alert("Required Information", "Please enter the customer name and phone number.");
       return;
     }
+
     const session = await loadSession();
     const enquiry: CustomerEnquiry = {
-      id: Date.now().toString(), customerName: customerName.trim(), phone: phone.trim(),
-      email: email.trim(), notes: notes.trim(), vehicleId, accessoryIds: selected,
-      subtotal, gst, total: subtotal + gst, createdAt: new Date().toISOString(),
-      status: "new", followUpAt: null, followUpNotes: "",
-      createdByUserId: session?.id || "unknown", createdByName: session?.name || "Unknown user"
+      id: `ENQ-${Date.now().toString().slice(-6)}`,
+      customerName: customerName.trim(),
+      phone: phone.trim(),
+      email: email.trim(),
+      notes: notes.trim(),
+      vehicleId,
+      accessoryIds: selectedIds,
+      subtotal: partsSubtotal + labourSubtotal,
+      gst,
+      total: grandTotal,
+      discount: discountVal,
+      createdAt: new Date().toISOString(),
+      status: "new",
+      followUpAt: new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10),
+      followUpNotes: "Initial quote follow-up scheduled.",
+      createdByUserId: session?.id || "unknown",
+      createdByName: session?.name || "Dealership Executive",
+      branchName: session?.branchId === "b2" ? "Autobahn West Premium Hub" : "Autobahn Central Flagship"
     };
+
     await saveEnquiry(enquiry);
-    router.replace(session?.role === "super_admin" || session?.canViewEnquiries ? "/enquiries" : "/");
+    Alert.alert("Enquiry Saved", `Customer enquiry for ${customerName} has been recorded successfully.`, [
+      {
+        text: "View All Enquiries",
+        onPress: () => router.replace("/enquiries")
+      },
+      {
+        text: "Back to Estimator",
+        onPress: () => router.replace("/estimate")
+      }
+    ]);
   };
 
-  return <ScrollView style={[s.page,{backgroundColor:colors.background}]} contentContainerStyle={s.content}>
-    <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace("/")}><Text style={[s.back,{color:colors.primary}]}>‹ Back</Text></Pressable>
-    <Text style={[s.h1,{color:colors.ink}]}>Customer Enquiry</Text>
-    <Text style={[s.sub,{color:colors.muted}]}>Save customer requirements for follow-up or printing.</Text>
-    <TextInput style={[s.input,{backgroundColor:colors.surface,borderColor:colors.border,color:colors.ink}]} placeholder="Customer name *" placeholderTextColor={colors.muted} value={customerName} onChangeText={setCustomerName} />
-    <TextInput style={[s.input,{backgroundColor:colors.surface,borderColor:colors.border,color:colors.ink}]} placeholder="Phone number *" placeholderTextColor={colors.muted} keyboardType="phone-pad" value={phone} onChangeText={setPhone} />
-    <TextInput style={[s.input,{backgroundColor:colors.surface,borderColor:colors.border,color:colors.ink}]} placeholder="Email (optional)" placeholderTextColor={colors.muted} keyboardType="email-address" value={email} onChangeText={setEmail} />
-    <Text style={[s.section,{color:colors.ink}]}>Vehicle</Text>
-    {vehicles.map(v => <Pressable key={v.id} style={[s.option,{backgroundColor:colors.surface,borderColor:colors.border}, vehicleId === v.id && {backgroundColor:colors.softPrimary,borderColor:colors.primary}]} onPress={() => { setVehicleId(v.id); setSelected([]); }}>
-      <Text style={[s.name,{color:colors.ink}]}>{v.model}</Text><Text style={[s.meta,{color:colors.muted}]}>{v.variant}</Text>
-    </Pressable>)}
-    <Text style={[s.section,{color:colors.ink}]}>Accessories</Text>
-    {available.map(a => <Pressable key={a.id} style={[s.option,{backgroundColor:colors.surface,borderColor:colors.border}, selected.includes(a.id) && {backgroundColor:colors.softPrimary,borderColor:colors.primary}]} onPress={() => setSelected(ids => ids.includes(a.id) ? ids.filter(id => id !== a.id) : [...ids, a.id])}>
-      <View><Text style={[s.name,{color:colors.ink}]}>{a.name}</Text><Text style={[s.meta,{color:colors.muted}]}>{a.code} • {a.category}</Text></View>
-      <Text style={[s.price,{color:colors.ink}]}>₹{(a.price + a.install).toLocaleString()}</Text>
-    </Pressable>)}
-    <TextInput style={[s.input, s.notes,{backgroundColor:colors.surface,borderColor:colors.border,color:colors.ink}]} placeholder="Notes or special requirements" placeholderTextColor={colors.muted} multiline value={notes} onChangeText={setNotes} />
-    <View style={[s.total,{backgroundColor:colors.surface}]}><Text style={{color:colors.ink}}>Subtotal: ₹{subtotal.toLocaleString()}</Text><Text style={{color:colors.ink}}>GST: ₹{Math.round(gst).toLocaleString()}</Text><Text style={[s.grand,{color:colors.ink}]}>Total: ₹{Math.round(subtotal + gst).toLocaleString()}</Text></View>
-    <Pressable style={[s.button,{backgroundColor:colors.primary}]} onPress={submit}><Text style={s.buttonText}>Save Enquiry</Text></Pressable>
-  </ScrollView>;
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Navbar user={user} title="New Customer Enquiry" showBack />
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContainer,
+          isDesktop && styles.desktopContainer
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.formLayout, isDesktop && styles.desktopFormLayout]}>
+          {/* Left: Customer Input Form */}
+          <View style={[styles.leftCol, isDesktop && styles.desktopLeftCol]}>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="person-circle-outline" size={24} color={colors.primary} />
+                <View>
+                  <Text style={[styles.cardTitle, { color: colors.ink }]}>Customer Information</Text>
+                  <Text style={[styles.cardSub, { color: colors.muted }]}>
+                    Details for quotation follow-up and CRM tracking
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: colors.ink }]}>Customer Full Name *</Text>
+                <View style={[styles.inputBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                  <Ionicons name="person-outline" size={18} color={colors.muted} />
+                  <TextInput
+                    style={[styles.input, { color: colors.ink }]}
+                    placeholder="e.g. Ramesh Patel"
+                    placeholderTextColor={colors.muted}
+                    value={customerName}
+                    onChangeText={setCustomerName}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: colors.ink }]}>Phone Number (10 digits) *</Text>
+                <View style={[styles.inputBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                  <Ionicons name="call-outline" size={18} color={colors.muted} />
+                  <TextInput
+                    style={[styles.input, { color: colors.ink }]}
+                    placeholder="e.g. +91 98200 12345"
+                    placeholderTextColor={colors.muted}
+                    keyboardType="phone-pad"
+                    value={phone}
+                    onChangeText={setPhone}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: colors.ink }]}>Email Address (Optional)</Text>
+                <View style={[styles.inputBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                  <Ionicons name="mail-outline" size={18} color={colors.muted} />
+                  <TextInput
+                    style={[styles.input, { color: colors.ink }]}
+                    placeholder="e.g. ramesh.patel@gmail.com"
+                    placeholderTextColor={colors.muted}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    value={email}
+                    onChangeText={setEmail}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: colors.ink }]}>Customer Requirements & Notes</Text>
+                <TextInput
+                  style={[
+                    styles.textArea,
+                    { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }
+                  ]}
+                  placeholder="Expected delivery date, color preferences, custom fitment requests..."
+                  placeholderTextColor={colors.muted}
+                  multiline
+                  numberOfLines={4}
+                  value={notes}
+                  onChangeText={setNotes}
+                />
+              </View>
+            </View>
+
+            {/* Vehicle Selector Section */}
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.sectionTitle, { color: colors.ink }]}>Selected Vehicle</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vScroll}>
+                {vehiclesList.map(v => {
+                  const isSelected = v.id === vehicleId;
+                  return (
+                    <Pressable
+                      key={v.id}
+                      style={[
+                        styles.vOption,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                        isSelected && {
+                          borderColor: colors.primary,
+                          backgroundColor: colors.softPrimary,
+                          borderWidth: 2
+                        }
+                      ]}
+                      onPress={() => {
+                        setVehicleId(v.id);
+                        setSelectedIds([]);
+                      }}
+                    >
+                      <Text style={[styles.vModel, { color: isSelected ? colors.primary : colors.ink }]}>
+                        {v.model}
+                      </Text>
+                      <Text style={[styles.vVariant, { color: colors.muted }]}>{v.variant}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          </View>
+
+          {/* Right: Quotation & Accessories Review */}
+          <View style={[styles.rightCol, isDesktop && styles.desktopRightCol]}>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="receipt-outline" size={24} color={colors.primary} />
+                <View>
+                  <Text style={[styles.cardTitle, { color: colors.ink }]}>Quotation Summary</Text>
+                  <Text style={[styles.cardSub, { color: colors.muted }]}>
+                    {chosenAccessories.length} items included for {vehicle?.model}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Items List */}
+              <View style={styles.accList}>
+                {availableAccessories.map(a => {
+                  const isChecked = selectedIds.includes(a.id);
+                  return (
+                    <Pressable
+                      key={a.id}
+                      style={[
+                        styles.accRow,
+                        { borderColor: colors.border },
+                        isChecked && { backgroundColor: colors.softPrimary, borderColor: colors.primary }
+                      ]}
+                      onPress={() => toggleAccessory(a.id)}
+                    >
+                      <View style={styles.checkIcon}>
+                        <Ionicons
+                          name={isChecked ? "checkbox" : "square-outline"}
+                          size={20}
+                          color={isChecked ? colors.primary : colors.muted}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.accItemName, { color: colors.ink }]}>{a.name}</Text>
+                        <Text style={[styles.accItemMeta, { color: colors.muted }]}>
+                          {a.code} • {a.category}
+                        </Text>
+                      </View>
+                      <Text style={[styles.accItemPrice, { color: colors.ink }]}>
+                        {formatINR(a.price + a.install)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Financial Breakdown */}
+              <View style={[styles.financials, { borderTopColor: colors.border }]}>
+                <View style={styles.finRow}>
+                  <Text style={[styles.finLabel, { color: colors.muted }]}>Parts Subtotal:</Text>
+                  <Text style={[styles.finVal, { color: colors.ink }]}>{formatINR(partsSubtotal)}</Text>
+                </View>
+                <View style={styles.finRow}>
+                  <Text style={[styles.finLabel, { color: colors.muted }]}>Fitment / Labour:</Text>
+                  <Text style={[styles.finVal, { color: colors.ink }]}>{formatINR(labourSubtotal)}</Text>
+                </View>
+                <View style={styles.finRow}>
+                  <Text style={[styles.finLabel, { color: colors.muted }]}>GST (18% Total):</Text>
+                  <Text style={[styles.finVal, { color: colors.ink }]}>{formatINR(gst)}</Text>
+                </View>
+                <View style={[styles.finGrandRow, { borderTopColor: colors.border }]}>
+                  <Text style={[styles.finGrandLabel, { color: colors.ink }]}>Grand Total:</Text>
+                  <Text style={[styles.finGrandVal, { color: colors.primary }]}>{formatINR(grandTotal)}</Text>
+                </View>
+              </View>
+
+              {/* Save Button */}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.saveBtn,
+                  { backgroundColor: colors.primary },
+                  pressed && { opacity: 0.9 }
+                ]}
+                onPress={submit}
+              >
+                <Ionicons name="checkmark-done" size={20} color="#FFFFFF" />
+                <Text style={styles.saveBtnText}>Save Customer Record</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+
+      <BottomBar user={user} />
+    </View>
+  );
 }
 
-const s = StyleSheet.create({
-  page:{flex:1,backgroundColor:"#f6f6f4"},content:{padding:22},back:{fontSize:17,color:"#b5121b",marginBottom:20},
-  h1:{fontSize:30,fontWeight:"800",color:"#3b2024"},sub:{color:"#6f4b50",marginBottom:20},input:{backgroundColor:"#fff",borderWidth:1,borderColor:"#e2dfe0",borderRadius:12,padding:14,marginBottom:10,fontSize:16,color:"#3b2024"},
-  notes:{minHeight:80,textAlignVertical:"top"},section:{fontSize:20,fontWeight:"800",marginTop:18,marginBottom:10,color:"#3b2024"},option:{backgroundColor:"#fff",padding:15,borderRadius:14,marginBottom:9,borderWidth:1,borderColor:"#e2dfe0",flexDirection:"row",justifyContent:"space-between"},active:{borderColor:"#b5121b",borderWidth:2},name:{fontSize:16,fontWeight:"700",color:"#3b2024"},meta:{color:"#6f4b50",marginTop:3},price:{fontWeight:"800",color:"#3b2024"},total:{backgroundColor:"#fff",padding:16,borderRadius:14,marginTop:10,gap:7},grand:{fontSize:19,fontWeight:"800",color:"#3b2024"},button:{backgroundColor:"#3b2024",padding:16,borderRadius:13,alignItems:"center",marginTop:16},buttonText:{color:"#fff",fontWeight:"800",fontSize:16}
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1
+  },
+  scrollContainer: {
+    padding: 16,
+    paddingBottom: 60
+  },
+  desktopContainer: {
+    maxWidth: 1200,
+    width: "100%",
+    alignSelf: "center",
+    padding: 24
+  },
+  formLayout: {
+    flexDirection: "column",
+    gap: 20
+  },
+  desktopFormLayout: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 24
+  },
+  leftCol: {
+    flex: 1,
+    gap: 20
+  },
+  desktopLeftCol: {
+    flex: 1.1
+  },
+  rightCol: {
+    flex: 1
+  },
+  desktopRightCol: {
+    flex: 1
+  },
+  card: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 22,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 2
+  },
+  cardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 20
+  },
+  cardTitle: {
+    fontSize: 17,
+    fontWeight: "800"
+  },
+  cardSub: {
+    fontSize: 12,
+    marginTop: 2
+  },
+  inputGroup: {
+    marginBottom: 16
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: "700",
+    marginBottom: 6
+  },
+  inputBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12
+  },
+  input: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    fontSize: 14
+  },
+  textArea: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 14,
+    minHeight: 90,
+    textAlignVertical: "top"
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 12
+  },
+  vScroll: {
+    gap: 10,
+    paddingVertical: 4
+  },
+  vOption: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    minWidth: 140
+  },
+  vModel: {
+    fontSize: 14,
+    fontWeight: "800"
+  },
+  vVariant: {
+    fontSize: 11,
+    marginTop: 2
+  },
+  accList: {
+    gap: 8,
+    maxHeight: 280,
+    overflow: "hidden",
+    marginBottom: 16
+  },
+  accRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 10
+  },
+  checkIcon: {
+    paddingLeft: 2
+  },
+  accItemName: {
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  accItemMeta: {
+    fontSize: 11,
+    marginTop: 2
+  },
+  accItemPrice: {
+    fontSize: 13,
+    fontWeight: "800"
+  },
+  financials: {
+    borderTopWidth: 1,
+    paddingTop: 14,
+    gap: 8
+  },
+  finRow: {
+    flexDirection: "row",
+    justifyContent: "space-between"
+  },
+  finLabel: {
+    fontSize: 13,
+    fontWeight: "600"
+  },
+  finVal: {
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  finGrandRow: {
+    borderTopWidth: 2,
+    paddingTop: 12,
+    marginTop: 6,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center"
+  },
+  finGrandLabel: {
+    fontSize: 16,
+    fontWeight: "900"
+  },
+  finGrandVal: {
+    fontSize: 22,
+    fontWeight: "900"
+  },
+  saveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginTop: 20,
+    shadowColor: "#DC2626",
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3
+  },
+  saveBtnText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "800"
+  }
 });

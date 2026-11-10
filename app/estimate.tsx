@@ -1,24 +1,1229 @@
-import { useEffect, useState } from "react";
-import { View,Text,StyleSheet,Pressable,ScrollView } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+  TextInput,
+  useWindowDimensions,
+  Platform,
+  Alert
+} from "react-native";
 import { router } from "expo-router";
-import { vehicles, accessories, Accessory, loadAccessories } from "../data/store";
-import { colors, common, shadow } from "../lib/ui";
+import { Ionicons } from "@expo/vector-icons";
+import {
+  Accessory,
+  Vehicle,
+  loadAccessories,
+  loadVehicles,
+  loadSession,
+  AppUser
+} from "../data/store";
 import { useTheme } from "../lib/Theme";
-export default function Estimate(){
-  const { colors: themeColors } = useTheme();
- const [availableAccessories, setAvailableAccessories] = useState<Accessory[]>(accessories);
- useEffect(() => { loadAccessories().then(items => setAvailableAccessories([...items])); }, []);
- const [vehicle,setVehicle]=useState(1); const [selected,setSelected]=useState<number[]>([]);
- const avail=availableAccessories.filter(a=>a.vehicleIds.includes(vehicle));
- const toggle=(id:number)=>setSelected(x=>x.includes(id)?x.filter(i=>i!==id):[...x,id]);
- const subtotal=avail.filter(a=>selected.includes(a.id)).reduce((n,a)=>n+a.price+a.install,0);
- const gst=avail.filter(a=>selected.includes(a.id)).reduce((n,a)=>n+(a.price+a.install)*a.gst/100,0);
- return <ScrollView style={[common.page,{backgroundColor:themeColors.background}]} contentContainerStyle={common.content}><Text style={[common.back,{color:themeColors.primary}]} onPress={()=>router.canGoBack() ? router.back() : router.replace("/")}>‹  Back</Text><Text style={[common.title,{color:themeColors.ink}]}>New Estimate</Text><Text style={[common.subtitle,{color:themeColors.muted}]}>Choose a vehicle, then select the accessories your customer needs.</Text><Text style={[s.section,{color:themeColors.muted}]}>1  Vehicle</Text>
- {vehicles.map(v=><Pressable key={v.id} style={[s.vehicle,{backgroundColor:themeColors.surface,borderColor:themeColors.border},vehicle===v.id&&s.active]} onPress={()=>{setVehicle(v.id);setSelected([])}}><View style={s.radio}>{vehicle===v.id&&<View style={s.radioDot}/>}</View><View><Text style={[s.vname,{color:themeColors.ink}]}>{v.model}</Text><Text style={[s.meta,{color:themeColors.muted}]}>{v.variant}  •  {v.year}</Text></View></Pressable>)}
- <View style={s.accessoryHeading}><Text style={[s.section,{color:themeColors.muted}]}>2  Accessories</Text><Text style={[s.count,{color:themeColors.primary}]}>{selected.length} selected</Text></View>
- {avail.map(a=><Pressable key={a.id} style={[s.acc,{backgroundColor:themeColors.surface,borderColor:themeColors.border},selected.includes(a.id)&&s.active]} onPress={()=>toggle(a.id)}><View><Text style={[s.vname,{color:themeColors.ink}]}>{a.name}</Text><Text style={[s.meta,{color:themeColors.muted}]}>{a.code} • {a.category}</Text></View><Text style={[s.price,{color:themeColors.ink}]}>₹{(a.price+a.install).toLocaleString()}</Text></Pressable>)}
- <View style={[s.total,{backgroundColor:themeColors.surface,borderColor:themeColors.border}]}><View style={s.totalRow}><Text style={[s.totalLabel,{color:themeColors.muted}]}>Subtotal</Text><Text style={[s.totalValue,{color:themeColors.ink}]}>₹{subtotal.toLocaleString()}</Text></View><View style={s.totalRow}><Text style={[s.totalLabel,{color:themeColors.muted}]}>GST</Text><Text style={[s.totalValue,{color:themeColors.ink}]}>₹{Math.round(gst).toLocaleString()}</Text></View><View style={s.divider}/><View style={s.totalRow}><Text style={[s.grand,{color:themeColors.ink}]}>Grand total</Text><Text style={[s.grand,{color:themeColors.ink}]}>₹{Math.round(subtotal+gst).toLocaleString()}</Text></View></View>
- <Pressable style={[s.button,{backgroundColor:themeColors.primary}]} onPress={()=>router.push({pathname:"/enquiry",params:{vehicle:String(vehicle),accessories:selected.join(",")}})}><Text style={s.buttonText}>Save as Customer Enquiry</Text></Pressable>
- </ScrollView>
+import { Navbar } from "../lib/Navbar";
+import { BottomBar } from "../lib/BottomBar";
+import { formatINR, printQuotation } from "../lib/QuotationPdf";
+import * as Linking from "expo-linking";
+
+export default function Estimate() {
+  const { colors, mode } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
+  const isTablet = width >= 768;
+
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
+  const [accessoryList, setAccessoryList] = useState<Accessory[]>([]);
+
+  const [selectedVehicleId, setSelectedVehicleId] = useState<number>(1);
+  const [selectedItems, setSelectedItems] = useState<Record<number, number>>({});
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [vehicleSearch, setVehicleSearch] = useState("");
+  const [discountAmount, setDiscountAmount] = useState<string>("0");
+
+  useEffect(() => {
+    loadSession().then(setUser);
+    loadVehicles().then(items => {
+      setVehiclesList(items);
+      if (items.length > 0 && !items.some(v => v.id === selectedVehicleId)) {
+        setSelectedVehicleId(items[0].id);
+      }
+    });
+    loadAccessories().then(setAccessoryList);
+  }, []);
+
+  const selectedVehicle = useMemo(
+    () => vehiclesList.find(v => v.id === selectedVehicleId) || vehiclesList[0],
+    [vehiclesList, selectedVehicleId]
+  );
+
+  // Compatible accessories for selected vehicle
+  const compatibleAccessories = useMemo(() => {
+    return accessoryList.filter(
+      a => !a.vehicleIds || a.vehicleIds.length === 0 || a.vehicleIds.includes(selectedVehicleId)
+    );
+  }, [accessoryList, selectedVehicleId]);
+
+  // Categories list
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    compatibleAccessories.forEach(a => {
+      if (a.category) set.add(a.category);
+    });
+    return ["all", ...Array.from(set).sort()];
+  }, [compatibleAccessories]);
+
+  // Filtered accessories
+  const filteredAccessories = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return compatibleAccessories.filter(a => {
+      const matchesSearch =
+        !q ||
+        a.name.toLowerCase().includes(q) ||
+        a.code.toLowerCase().includes(q) ||
+        (a.category && a.category.toLowerCase().includes(q));
+      const matchesCat = activeCategory === "all" || a.category === activeCategory;
+      return matchesSearch && matchesCat;
+    });
+  }, [compatibleAccessories, searchQuery, activeCategory]);
+
+  // Filtered vehicles
+  const filteredVehicles = useMemo(() => {
+    const q = vehicleSearch.trim().toLowerCase();
+    if (!q) return vehiclesList;
+    return vehiclesList.filter(
+      v =>
+        v.model.toLowerCase().includes(q) ||
+        v.variant.toLowerCase().includes(q) ||
+        (v.category && v.category.toLowerCase().includes(q))
+    );
+  }, [vehiclesList, vehicleSearch]);
+
+  // Toggle accessory
+  const toggleItem = (id: number) => {
+    setSelectedItems(prev => {
+      const next = { ...prev };
+      if (next[id]) {
+        delete next[id];
+      } else {
+        next[id] = 1;
+      }
+      return next;
+    });
+  };
+
+  const updateQuantity = (id: number, delta: number) => {
+    setSelectedItems(prev => {
+      const current = prev[id] || 0;
+      const nextQty = current + delta;
+      const next = { ...prev };
+      if (nextQty <= 0) {
+        delete next[id];
+      } else {
+        next[id] = nextQty;
+      }
+      return next;
+    });
+  };
+
+  // Calculations
+  const selectedList = useMemo(() => {
+    return Object.keys(selectedItems)
+      .map(idStr => {
+        const id = Number(idStr);
+        const accessory = accessoryList.find(a => a.id === id);
+        if (!accessory) return null;
+        return {
+          accessory,
+          quantity: selectedItems[id] || 1
+        };
+      })
+      .filter(Boolean) as { accessory: Accessory; quantity: number }[];
+  }, [selectedItems, accessoryList]);
+
+  const partsSubtotal = selectedList.reduce(
+    (sum, item) => sum + item.accessory.price * item.quantity,
+    0
+  );
+
+  const labourSubtotal = selectedList.reduce(
+    (sum, item) => sum + item.accessory.install * item.quantity,
+    0
+  );
+
+  const discount = Math.max(0, Number(discountAmount) || 0);
+
+  const taxableAmount = Math.max(0, partsSubtotal + labourSubtotal - discount);
+  const gstTotal = selectedList.reduce((sum, item) => {
+    const base = (item.accessory.price + item.accessory.install) * item.quantity;
+    return sum + (base * (item.accessory.gst || 18)) / 100;
+  }, 0);
+
+  const grandTotal = Math.round(taxableAmount + gstTotal);
+
+  // Bundle Presets
+  const applyPreset = (presetName: string) => {
+    const newItems: Record<number, number> = { ...selectedItems };
+    if (presetName === "protection") {
+      compatibleAccessories.forEach(a => {
+        if (
+          a.category === "Protection" ||
+          a.name.includes("Mat") ||
+          a.name.includes("Mud") ||
+          a.name.includes("Cover")
+        ) {
+          newItems[a.id] = 1;
+        }
+      });
+    } else if (presetName === "tech") {
+      compatibleAccessories.forEach(a => {
+        if (a.category === "Electronics" || a.name.includes("Camera") || a.name.includes("Charg")) {
+          newItems[a.id] = 1;
+        }
+      });
+    } else if (presetName === "styling") {
+      compatibleAccessories.forEach(a => {
+        if (a.category === "Styling" || a.name.includes("Visor") || a.name.includes("Scuff")) {
+          newItems[a.id] = 1;
+        }
+      });
+    }
+    setSelectedItems(newItems);
+  };
+
+  const handlePrint = async () => {
+    if (!selectedVehicle || selectedList.length === 0) {
+      Alert.alert("Quotation empty", "Please select at least one accessory before printing.");
+      return;
+    }
+    await printQuotation({
+      customerName: "Valued Customer",
+      phone: "+91 (Showroom Enquiry)",
+      vehicle: selectedVehicle,
+      selectedAccessories: selectedList.map(item => item.accessory),
+      subtotal: partsSubtotal,
+      labourTotal: labourSubtotal,
+      gstTotal,
+      grandTotal,
+      quoteId: `EST-${Date.now().toString().slice(-6)}`,
+      dateString: new Date().toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      }),
+      salesRepName: user?.name || "Dealership Consultant",
+      branchName: "Autobahn Mahindra Central Flagship"
+    });
+  };
+
+  const handleShareWhatsApp = () => {
+    if (!selectedVehicle || selectedList.length === 0) {
+      Alert.alert("Quotation empty", "Please select at least one accessory to share.");
+      return;
+    }
+    const lines = [
+      `*AUTOBAHN MAHINDRA - ACCESSORIES ESTIMATE*`,
+      `Vehicle: *${selectedVehicle.model} ${selectedVehicle.variant}* (${selectedVehicle.year})`,
+      `---------------------------------`,
+      ...selectedList.map(
+        item =>
+          `• ${item.accessory.name} x${item.quantity}: ${formatINR(
+            (item.accessory.price + item.accessory.install) * item.quantity
+          )}`
+      ),
+      `---------------------------------`,
+      `Parts Subtotal: ${formatINR(partsSubtotal)}`,
+      `Fitment Charges: ${formatINR(labourSubtotal)}`,
+      `GST (18%): ${formatINR(gstTotal)}`,
+      `*GRAND TOTAL: ${formatINR(grandTotal)}*`,
+      `\nOfficial Genuine Accessories with 1-Year Warranty.`
+    ];
+    const message = lines.join("\n");
+    const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    Linking.openURL(url);
+  };
+
+  const handleSaveEnquiry = () => {
+    const accessoryIds = Object.keys(selectedItems).join(",");
+    router.push({
+      pathname: "/enquiry",
+      params: {
+        vehicle: String(selectedVehicleId),
+        accessories: accessoryIds,
+        discount: String(discount)
+      }
+    });
+  };
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Navbar user={user} title="Accessories Estimator" showBack />
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContainer,
+          isDesktop && styles.desktopContainer
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.mainLayout, isDesktop && styles.desktopLayout]}>
+          {/* Left Column: Vehicle & Accessories Selection */}
+          <View style={[styles.leftColumn, isDesktop && styles.desktopLeftCol]}>
+            {/* Step 1: Vehicle Selection */}
+            <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={styles.sectionHeader}>
+                <View style={[styles.stepNum, { backgroundColor: colors.primary }]}>
+                  <Text style={styles.stepNumText}>1</Text>
+                </View>
+                <View style={styles.stepHeaderCopy}>
+                  <Text style={[styles.stepTitle, { color: colors.ink }]}>Choose Vehicle Model</Text>
+                  <Text style={[styles.stepSub, { color: colors.muted }]}>
+                    Pricing & fitment is automatically verified for compatible parts
+                  </Text>
+                </View>
+              </View>
+
+              {/* Vehicle Search */}
+              <View style={[styles.searchBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                <Ionicons name="search" size={16} color={colors.muted} />
+                <TextInput
+                  style={[styles.searchInput, { color: colors.ink }]}
+                  placeholder="Filter models (e.g. Scorpio, Thar, 3XO)..."
+                  placeholderTextColor={colors.muted}
+                  value={vehicleSearch}
+                  onChangeText={setVehicleSearch}
+                />
+              </View>
+
+              {/* Vehicle Cards Grid */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.vehicleScroll}
+              >
+                {filteredVehicles.map(v => {
+                  const isSelected = selectedVehicleId === v.id;
+                  return (
+                    <Pressable
+                      key={v.id}
+                      style={[
+                        styles.vehicleCard,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                        isSelected && {
+                          borderColor: colors.primary,
+                          backgroundColor: colors.softPrimary,
+                          borderWidth: 2
+                        }
+                      ]}
+                      onPress={() => {
+                        setSelectedVehicleId(v.id);
+                      }}
+                    >
+                      <View style={styles.vehicleCardTop}>
+                        <Ionicons
+                          name="car-sport"
+                          size={20}
+                          color={isSelected ? colors.primary : colors.muted}
+                        />
+                        {isSelected && (
+                          <View style={[styles.checkedBadge, { backgroundColor: colors.primary }]}>
+                            <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                          </View>
+                        )}
+                      </View>
+                      <Text
+                        style={[
+                          styles.vehicleModelName,
+                          { color: isSelected ? colors.primary : colors.ink }
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {v.model}
+                      </Text>
+                      <Text style={[styles.vehicleVariant, { color: colors.muted }]} numberOfLines={1}>
+                        {v.variant}
+                      </Text>
+                      <View style={styles.tagRow}>
+                        <View style={[styles.pillTag, { backgroundColor: colors.surface }]}>
+                          <Text style={[styles.pillTagText, { color: colors.inkSecondary }]}>
+                            {v.year}
+                          </Text>
+                        </View>
+                        {v.fuel && (
+                          <View style={[styles.pillTag, { backgroundColor: colors.surface }]}>
+                            <Text style={[styles.pillTagText, { color: colors.inkSecondary }]}>
+                              {v.fuel}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            {/* Step 2: Accessory Catalog */}
+            <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={styles.sectionHeader}>
+                <View style={[styles.stepNum, { backgroundColor: colors.primary }]}>
+                  <Text style={styles.stepNumText}>2</Text>
+                </View>
+                <View style={styles.stepHeaderCopy}>
+                  <View style={styles.stepTitleRow}>
+                    <Text style={[styles.stepTitle, { color: colors.ink }]}>Select Genuine Accessories</Text>
+                    <View style={[styles.countBadge, { backgroundColor: colors.primaryLight }]}>
+                      <Text style={[styles.countBadgeText, { color: colors.primary }]}>
+                        {Object.keys(selectedItems).length} Selected
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.stepSub, { color: colors.muted }]}>
+                    Compatible accessories for {selectedVehicle?.model} {selectedVehicle?.variant}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Quick Preset Packs */}
+              <View style={styles.presetRow}>
+                <Text style={[styles.presetLabel, { color: colors.muted }]}>Quick Packs:</Text>
+                <Pressable
+                  style={[styles.presetBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                  onPress={() => applyPreset("protection")}
+                >
+                  <Ionicons name="shield-outline" size={14} color={colors.primary} />
+                  <Text style={[styles.presetBtnText, { color: colors.ink }]}>Protection Pack</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.presetBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                  onPress={() => applyPreset("tech")}
+                >
+                  <Ionicons name="hardware-chip-outline" size={14} color={colors.info} />
+                  <Text style={[styles.presetBtnText, { color: colors.ink }]}>Tech Pack</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.presetBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                  onPress={() => applyPreset("styling")}
+                >
+                  <Ionicons name="sparkles-outline" size={14} color={colors.warning} />
+                  <Text style={[styles.presetBtnText, { color: colors.ink }]}>Styling Pack</Text>
+                </Pressable>
+              </View>
+
+              {/* Search & Category Filter */}
+              <View style={styles.filterArea}>
+                <View style={[styles.searchBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                  <Ionicons name="search" size={16} color={colors.muted} />
+                  <TextInput
+                    style={[styles.searchInput, { color: colors.ink }]}
+                    placeholder="Search accessories by name, SKU or category..."
+                    placeholderTextColor={colors.muted}
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                  />
+                  {searchQuery.length > 0 && (
+                    <Pressable onPress={() => setSearchQuery("")}>
+                      <Ionicons name="close-circle" size={16} color={colors.muted} />
+                    </Pressable>
+                  )}
+                </View>
+
+                {/* Categories Tab Bar */}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.categoryScroll}
+                >
+                  {categories.map(cat => {
+                    const isActive = activeCategory === cat;
+                    return (
+                      <Pressable
+                        key={cat}
+                        style={[
+                          styles.categoryTab,
+                          { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+                          isActive && {
+                            backgroundColor: colors.primary,
+                            borderColor: colors.primary
+                          }
+                        ]}
+                        onPress={() => setActiveCategory(cat)}
+                      >
+                        <Text
+                          style={[
+                            styles.categoryTabText,
+                            { color: isActive ? "#FFFFFF" : colors.inkSecondary }
+                          ]}
+                        >
+                          {cat === "all" ? "All Categories" : cat}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+
+              {/* Accessories Cards List */}
+              <View style={styles.accessoryGrid}>
+                {filteredAccessories.length === 0 ? (
+                  <View style={[styles.emptyBox, { backgroundColor: colors.surfaceSubtle }]}>
+                    <Ionicons name="cube-outline" size={32} color={colors.muted} />
+                    <Text style={[styles.emptyText, { color: colors.muted }]}>
+                      No accessories found matching your filter.
+                    </Text>
+                  </View>
+                ) : (
+                  filteredAccessories.map(item => {
+                    const quantity = selectedItems[item.id] || 0;
+                    const isSelected = quantity > 0;
+                    const totalLinePrice = (item.price + item.install) * (quantity || 1);
+
+                    return (
+                      <View
+                        key={item.id}
+                        style={[
+                          styles.accCard,
+                          { backgroundColor: colors.surface, borderColor: colors.border },
+                          isSelected && {
+                            borderColor: colors.primary,
+                            backgroundColor: colors.softPrimary
+                          }
+                        ]}
+                      >
+                        <View style={styles.accCardMain}>
+                          <View style={styles.accBadgeRow}>
+                            <View style={[styles.categoryBadge, { backgroundColor: colors.surfaceSubtle }]}>
+                              <Text style={[styles.categoryBadgeText, { color: colors.inkSecondary }]}>
+                                {item.category}
+                              </Text>
+                            </View>
+                            <Text style={[styles.skuText, { color: colors.muted }]}>{item.code}</Text>
+                          </View>
+
+                          <Text style={[styles.accName, { color: colors.ink }]}>{item.name}</Text>
+                          {item.description && (
+                            <Text style={[styles.accDesc, { color: colors.muted }]} numberOfLines={2}>
+                              {item.description}
+                            </Text>
+                          )}
+
+                          <View style={styles.priceBreakdownRow}>
+                            <Text style={[styles.partPrice, { color: colors.muted }]}>
+                              Part: {formatINR(item.price)}
+                            </Text>
+                            <Text style={[styles.installPrice, { color: colors.muted }]}>
+                              Fitment: {item.install > 0 ? formatINR(item.install) : "Free"}
+                            </Text>
+                            <Text style={[styles.gstTag, { color: colors.muted }]}>GST {item.gst}%</Text>
+                          </View>
+                        </View>
+
+                        {/* Action: Quantity Stepper or Add Button */}
+                        <View style={styles.accCardRight}>
+                          <Text style={[styles.accPriceHighlight, { color: colors.primary }]}>
+                            {formatINR(totalLinePrice)}
+                          </Text>
+
+                          {isSelected ? (
+                            <View style={[styles.stepperWrap, { borderColor: colors.primary }]}>
+                              <Pressable
+                                style={styles.stepperBtn}
+                                onPress={() => updateQuantity(item.id, -1)}
+                              >
+                                <Ionicons name="remove" size={16} color={colors.primary} />
+                              </Pressable>
+                              <Text style={[styles.stepperQty, { color: colors.ink }]}>
+                                {quantity}
+                              </Text>
+                              <Pressable
+                                style={styles.stepperBtn}
+                                onPress={() => updateQuantity(item.id, 1)}
+                              >
+                                <Ionicons name="add" size={16} color={colors.primary} />
+                              </Pressable>
+                            </View>
+                          ) : (
+                            <Pressable
+                              style={({ pressed }) => [
+                                styles.addBtn,
+                                { backgroundColor: colors.primary },
+                                pressed && { opacity: 0.85 }
+                              ]}
+                              onPress={() => toggleItem(item.id)}
+                            >
+                              <Ionicons name="add" size={16} color="#FFFFFF" />
+                              <Text style={styles.addBtnText}>Add</Text>
+                            </Pressable>
+                          )}
+                        </View>
+                      </View>
+                    );
+                  })
+                )}
+              </View>
+            </View>
+          </View>
+
+          {/* Right Column: Live Quotation Summary */}
+          <View style={[styles.rightColumn, isDesktop && styles.desktopRightCol]}>
+            <View
+              style={[
+                styles.summaryCard,
+                { backgroundColor: colors.surface, borderColor: colors.border }
+              ]}
+            >
+              <View style={styles.summaryHeader}>
+                <Ionicons name="receipt-outline" size={20} color={colors.primary} />
+                <Text style={[styles.summaryTitle, { color: colors.ink }]}>Estimate Summary</Text>
+              </View>
+
+              {/* Selected Vehicle Info */}
+              <View style={[styles.vehicleSummaryBox, { backgroundColor: colors.surfaceSubtle }]}>
+                <Ionicons name="car-sport" size={18} color={colors.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.vehicleSummaryName, { color: colors.ink }]}>
+                    {selectedVehicle?.model}
+                  </Text>
+                  <Text style={[styles.vehicleSummaryVariant, { color: colors.muted }]}>
+                    {selectedVehicle?.variant} • {selectedVehicle?.year}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Selected Accessories Items List */}
+              <Text style={[styles.selectedHeading, { color: colors.muted }]}>
+                SELECTED ITEMS ({selectedList.length})
+              </Text>
+
+              {selectedList.length === 0 ? (
+                <View style={styles.emptySelectedBox}>
+                  <Text style={[styles.emptySelectedText, { color: colors.muted }]}>
+                    No accessories selected yet. Choose items from the catalog to build this quotation.
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.selectedItemsList}>
+                  {selectedList.map(item => (
+                    <View key={item.accessory.id} style={styles.selectedRow}>
+                      <View style={{ flex: 1, paddingRight: 8 }}>
+                        <Text style={[styles.selectedItemName, { color: colors.ink }]} numberOfLines={1}>
+                          {item.accessory.name}
+                        </Text>
+                        <Text style={[styles.selectedItemQty, { color: colors.muted }]}>
+                          Qty: {item.quantity} • @ {formatINR(item.accessory.price + item.accessory.install)}
+                        </Text>
+                      </View>
+                      <Text style={[styles.selectedItemPrice, { color: colors.ink }]}>
+                        {formatINR(
+                          (item.accessory.price + item.accessory.install) * item.quantity
+                        )}
+                      </Text>
+                      <Pressable
+                        onPress={() => updateQuantity(item.accessory.id, -item.quantity)}
+                        style={styles.removeItemBtn}
+                      >
+                        <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {/* Calculations Box */}
+              <View style={[styles.calcBox, { borderTopColor: colors.border }]}>
+                <View style={styles.calcRow}>
+                  <Text style={[styles.calcLabel, { color: colors.muted }]}>Parts Subtotal</Text>
+                  <Text style={[styles.calcValue, { color: colors.ink }]}>
+                    {formatINR(partsSubtotal)}
+                  </Text>
+                </View>
+                <View style={styles.calcRow}>
+                  <Text style={[styles.calcLabel, { color: colors.muted }]}>Labour & Fitment</Text>
+                  <Text style={[styles.calcValue, { color: colors.ink }]}>
+                    {formatINR(labourSubtotal)}
+                  </Text>
+                </View>
+                <View style={styles.calcRow}>
+                  <Text style={[styles.calcLabel, { color: colors.muted }]}>GST (18% Total)</Text>
+                  <Text style={[styles.calcValue, { color: colors.ink }]}>
+                    {formatINR(gstTotal)}
+                  </Text>
+                </View>
+
+                {/* Special Dealer Discount Input */}
+                <View style={styles.discountRow}>
+                  <Text style={[styles.calcLabel, { color: colors.muted }]}>Dealer Discount (₹)</Text>
+                  <TextInput
+                    style={[
+                      styles.discountInput,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }
+                    ]}
+                    keyboardType="numeric"
+                    value={discountAmount}
+                    onChangeText={setDiscountAmount}
+                    placeholder="0"
+                    placeholderTextColor={colors.muted}
+                  />
+                </View>
+
+                {/* Grand Total */}
+                <View style={[styles.grandTotalRow, { borderTopColor: colors.border }]}>
+                  <View>
+                    <Text style={[styles.grandTotalLabel, { color: colors.ink }]}>Grand Total</Text>
+                    <Text style={[styles.grandTotalSub, { color: colors.muted }]}>Inclusive of 18% GST</Text>
+                  </View>
+                  <Text style={[styles.grandTotalValue, { color: colors.primary }]}>
+                    {formatINR(grandTotal)}
+                  </Text>
+                </View>
+              </View>
+
+              {/* High-Impact Actions */}
+              <View style={styles.actionButtonsCol}>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.primarySaveBtn,
+                    { backgroundColor: colors.primary },
+                    pressed && { opacity: 0.9 }
+                  ]}
+                  onPress={handleSaveEnquiry}
+                  disabled={selectedList.length === 0}
+                >
+                  <Ionicons name="person-add-outline" size={18} color="#FFFFFF" />
+                  <Text style={styles.primarySaveBtnText}>Save as Customer Enquiry</Text>
+                </Pressable>
+
+                <View style={styles.secondaryActionsRow}>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.secondaryBtn,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                      pressed && { opacity: 0.7 }
+                    ]}
+                    onPress={handlePrint}
+                    disabled={selectedList.length === 0}
+                  >
+                    <Ionicons name="print-outline" size={16} color={colors.ink} />
+                    <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Print PDF</Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.secondaryBtn,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                      pressed && { opacity: 0.7 }
+                    ]}
+                    onPress={handleShareWhatsApp}
+                    disabled={selectedList.length === 0}
+                  >
+                    <Ionicons name="logo-whatsapp" size={16} color="#059669" />
+                    <Text style={[styles.secondaryBtnText, { color: "#059669" }]}>WhatsApp</Text>
+                  </Pressable>
+                </View>
+
+                {selectedList.length > 0 && (
+                  <Pressable
+                    style={styles.clearBtn}
+                    onPress={() => setSelectedItems({})}
+                  >
+                    <Text style={[styles.clearBtnText, { color: colors.muted }]}>
+                      Clear Selected Items
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+
+      <BottomBar user={user} />
+    </View>
+  );
 }
-const s=StyleSheet.create({section:{fontSize:13,textTransform:"uppercase",letterSpacing:1,color:colors.muted,fontWeight:"800",marginBottom:11},accessoryHeading:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginTop:12},count:{color:colors.primary,fontWeight:"700",marginBottom:11},vehicle:{backgroundColor:colors.surface,padding:15,borderRadius:14,marginBottom:9,borderWidth:1,borderColor:colors.border,flexDirection:"row",alignItems:"center",gap:12,...shadow},acc:{backgroundColor:colors.surface,padding:15,borderRadius:14,marginBottom:9,flexDirection:"row",justifyContent:"space-between",borderWidth:1,borderColor:colors.border,...shadow},active:{borderColor:colors.primary,backgroundColor:colors.softBlue},radio:{width:20,height:20,borderRadius:10,borderWidth:2,borderColor:"#b8c2d1",alignItems:"center",justifyContent:"center"},radioDot:{width:10,height:10,borderRadius:5,backgroundColor:colors.primary},vname:{fontSize:16,fontWeight:"800",color:colors.ink},meta:{color:colors.muted,marginTop:3},price:{fontWeight:"800",color:colors.ink},total:{backgroundColor:colors.surface,padding:18,borderRadius:16,marginTop:18,borderWidth:1,borderColor:colors.border,...shadow},totalRow:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:8},totalLabel:{color:colors.muted},totalValue:{fontWeight:"700",color:colors.ink},divider:{height:1,backgroundColor:colors.border,marginVertical:8},grand:{fontSize:20,fontWeight:"800",color:colors.ink},button:{backgroundColor:colors.primary,padding:16,borderRadius:13,alignItems:"center",marginTop:16},buttonText:{color:"#fff",fontWeight:"800",fontSize:16}});
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1
+  },
+  scrollContainer: {
+    padding: 16,
+    paddingBottom: 60
+  },
+  desktopContainer: {
+    maxWidth: 1280,
+    width: "100%",
+    alignSelf: "center",
+    padding: 24,
+    paddingBottom: 60
+  },
+  mainLayout: {
+    flexDirection: "column",
+    gap: 20
+  },
+  desktopLayout: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 24
+  },
+  leftColumn: {
+    flex: 1,
+    gap: 20
+  },
+  desktopLeftCol: {
+    flex: 2
+  },
+  rightColumn: {
+    width: "100%"
+  },
+  desktopRightCol: {
+    flex: 1,
+    minWidth: 360,
+    position: Platform.OS === "web" ? ("sticky" as any) : "relative",
+    top: 80
+  },
+  sectionCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 2
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    marginBottom: 16
+  },
+  stepNum: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  stepNumText: {
+    color: "#FFFFFF",
+    fontWeight: "900",
+    fontSize: 14
+  },
+  stepHeaderCopy: {
+    flex: 1
+  },
+  stepTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    flexWrap: "wrap"
+  },
+  stepTitle: {
+    fontSize: 17,
+    fontWeight: "800"
+  },
+  countBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8
+  },
+  countBadgeText: {
+    fontSize: 11,
+    fontWeight: "800"
+  },
+  stepSub: {
+    fontSize: 12,
+    marginTop: 2
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 14
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    padding: 0
+  },
+  vehicleScroll: {
+    gap: 12,
+    paddingVertical: 4
+  },
+  vehicleCard: {
+    width: 170,
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1
+  },
+  vehicleCardTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8
+  },
+  checkedBadge: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  vehicleModelName: {
+    fontSize: 15,
+    fontWeight: "800"
+  },
+  vehicleVariant: {
+    fontSize: 11,
+    marginTop: 2,
+    marginBottom: 8
+  },
+  tagRow: {
+    flexDirection: "row",
+    gap: 6,
+    flexWrap: "wrap"
+  },
+  pillTag: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6
+  },
+  pillTagText: {
+    fontSize: 10,
+    fontWeight: "700"
+  },
+  presetRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+    marginBottom: 16
+  },
+  presetLabel: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  presetBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  presetBtnText: {
+    fontSize: 11.5,
+    fontWeight: "700"
+  },
+  filterArea: {
+    marginBottom: 16
+  },
+  categoryScroll: {
+    gap: 8,
+    paddingVertical: 4
+  },
+  categoryTab: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  categoryTabText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  accessoryGrid: {
+    gap: 10
+  },
+  emptyBox: {
+    padding: 30,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8
+  },
+  emptyText: {
+    fontSize: 13,
+    textAlign: "center"
+  },
+  accCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12
+  },
+  accCardMain: {
+    flex: 1
+  },
+  accBadgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4
+  },
+  categoryBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4
+  },
+  categoryBadgeText: {
+    fontSize: 10,
+    fontWeight: "700"
+  },
+  skuText: {
+    fontSize: 11,
+    fontWeight: "600"
+  },
+  accName: {
+    fontSize: 15,
+    fontWeight: "800"
+  },
+  accDesc: {
+    fontSize: 11.5,
+    marginTop: 3,
+    lineHeight: 16
+  },
+  priceBreakdownRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 6,
+    flexWrap: "wrap"
+  },
+  partPrice: {
+    fontSize: 11.5,
+    fontWeight: "600"
+  },
+  installPrice: {
+    fontSize: 11.5,
+    fontWeight: "600"
+  },
+  gstTag: {
+    fontSize: 11.5,
+    fontWeight: "600"
+  },
+  accCardRight: {
+    alignItems: "flex-end",
+    gap: 8
+  },
+  accPriceHighlight: {
+    fontSize: 15,
+    fontWeight: "900"
+  },
+  addBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 8
+  },
+  addBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  stepperWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: 8,
+    overflow: "hidden"
+  },
+  stepperBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6
+  },
+  stepperQty: {
+    paddingHorizontal: 8,
+    fontWeight: "900",
+    fontSize: 13
+  },
+  summaryCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 3
+  },
+  summaryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 16
+  },
+  summaryTitle: {
+    fontSize: 18,
+    fontWeight: "900"
+  },
+  vehicleSummaryBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 16
+  },
+  vehicleSummaryName: {
+    fontSize: 14,
+    fontWeight: "800"
+  },
+  vehicleSummaryVariant: {
+    fontSize: 11.5,
+    marginTop: 1
+  },
+  selectedHeading: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    marginBottom: 8
+  },
+  emptySelectedBox: {
+    paddingVertical: 18,
+    alignItems: "center"
+  },
+  emptySelectedText: {
+    fontSize: 12,
+    textAlign: "center",
+    lineHeight: 18
+  },
+  selectedItemsList: {
+    gap: 8,
+    maxHeight: 220,
+    marginBottom: 16
+  },
+  selectedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 4
+  },
+  selectedItemName: {
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  selectedItemQty: {
+    fontSize: 11,
+    marginTop: 1
+  },
+  selectedItemPrice: {
+    fontSize: 13,
+    fontWeight: "800",
+    paddingRight: 6
+  },
+  removeItemBtn: {
+    padding: 4
+  },
+  calcBox: {
+    borderTopWidth: 1,
+    paddingTop: 14,
+    gap: 8
+  },
+  calcRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center"
+  },
+  calcLabel: {
+    fontSize: 13,
+    fontWeight: "600"
+  },
+  calcValue: {
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  discountRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center"
+  },
+  discountInput: {
+    width: 80,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "right"
+  },
+  grandTotalRow: {
+    borderTopWidth: 2,
+    paddingTop: 12,
+    marginTop: 6,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center"
+  },
+  grandTotalLabel: {
+    fontSize: 17,
+    fontWeight: "900"
+  },
+  grandTotalSub: {
+    fontSize: 11
+  },
+  grandTotalValue: {
+    fontSize: 22,
+    fontWeight: "900"
+  },
+  actionButtonsCol: {
+    marginTop: 20,
+    gap: 10
+  },
+  primarySaveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
+    shadowColor: "#DC2626",
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3
+  },
+  primarySaveBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800"
+  },
+  secondaryActionsRow: {
+    flexDirection: "row",
+    gap: 10
+  },
+  secondaryBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  secondaryBtnText: {
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  clearBtn: {
+    alignItems: "center",
+    paddingVertical: 6
+  },
+  clearBtnText: {
+    fontSize: 12,
+    fontWeight: "600"
+  }
+});

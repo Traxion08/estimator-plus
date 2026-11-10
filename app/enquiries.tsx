@@ -1,86 +1,780 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { router } from "expo-router";
 import { useTheme } from "../lib/Theme";
-import { View, Text, StyleSheet, Pressable, ScrollView, Platform, Alert, Share } from "react-native";
-import * as Print from "expo-print";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+  Platform,
+  Alert,
+  TextInput,
+  useWindowDimensions
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as Linking from "expo-linking";
-import { accessories, CustomerEnquiry, loadEnquiries, vehicles, loadSession } from "../data/store";
+import {
+  Accessory,
+  CustomerEnquiry,
+  loadAccessories,
+  loadEnquiries,
+  loadSession,
+  loadVehicles,
+  Vehicle,
+  deleteEnquiry,
+  AppUser
+} from "../data/store";
+import { Navbar } from "../lib/Navbar";
+import { BottomBar } from "../lib/BottomBar";
+import { formatINR, printQuotation } from "../lib/QuotationPdf";
 
 export default function Enquiries() {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+
+  const [user, setUser] = useState<AppUser | null>(null);
   const [items, setItems] = useState<CustomerEnquiry[]>([]);
+  const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
+  const [accessoryList, setAccessoryList] = useState<Accessory[]>([]);
   const [allowed, setAllowed] = useState(false);
-  useEffect(() => { Promise.all([loadEnquiries(), loadSession()]).then(([loaded, user]) => { if (user?.role !== "super_admin" && !user?.canViewEnquiries) { router.replace("/"); return; } setAllowed(true); setItems(loaded); const due = loaded.filter(item => item.status === "follow_up" && item.followUpAt && new Date(item.followUpAt).getTime() <= Date.now()); if (due.length) Alert.alert("Follow-up calls due", due.map(item => item.customerName).join(", ")); }); }, []);
-  if (!allowed) return <View style={s.page} />;
-  const csvFor = (item: CustomerEnquiry) => {
-    const vehicle = vehicles.find(v => v.id === item.vehicleId);
-    const selected = accessories.filter(a => item.accessoryIds.includes(a.id));
-    const rows = [
-      ["Customer name", item.customerName], ["Phone", item.phone], ["Email", item.email],
-      ["Vehicle", `${vehicle?.model || ""} ${vehicle?.variant || ""}`],
-      ["Created", new Date(item.createdAt).toLocaleString()], ["Notes", item.notes], ["", ""],
-      ["Accessory", "Amount"]
-    ];
-    selected.forEach(a => rows.push([a.name, String(a.price + a.install)]));
-    rows.push(["Subtotal", String(Math.round(item.subtotal))], ["GST", String(Math.round(item.gst))], ["Total", String(Math.round(item.total))]);
-    return rows.map(row => row.map(value => `"${value.replace(/"/g, '""')}"`).join(",")).join("\r\n");
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "new" | "follow_up" | "contacted" | "closed">("all");
+
+  const refresh = async () => {
+    const loaded = await loadEnquiries();
+    setItems(loaded);
   };
+
+  useEffect(() => {
+    Promise.all([loadSession(), loadEnquiries(), loadVehicles(), loadAccessories()]).then(
+      ([session, loadedEnquiries, loadedVehicles, loadedAccessories]) => {
+        if (session?.role !== "super_admin" && !session?.canViewEnquiries) {
+          router.replace("/");
+          return;
+        }
+        setUser(session);
+        setAllowed(true);
+        setItems(loadedEnquiries);
+        setVehiclesList(loadedVehicles);
+        setAccessoryList(loadedAccessories);
+      }
+    );
+  }, []);
+
+  const dueCount = useMemo(() => {
+    return items.filter(
+      item =>
+        item.status === "follow_up" &&
+        item.followUpAt &&
+        new Date(item.followUpAt).getTime() <= Date.now() + 86400000
+    ).length;
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return items.filter(item => {
+      const vehicle = vehiclesList.find(v => v.id === item.vehicleId);
+      const text = `${item.customerName} ${item.phone} ${item.email || ""} ${vehicle?.model || ""} ${vehicle?.variant || ""} ${item.notes || ""}`.toLowerCase();
+      const matchesSearch = !q || text.includes(q);
+      const matchesStatus = statusFilter === "all" || item.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [items, searchQuery, statusFilter, vehiclesList]);
+
+  if (!allowed) return <View style={[styles.screen, { backgroundColor: colors.background }]} />;
+
+  const handlePrint = async (item: CustomerEnquiry) => {
+    const vehicle = vehiclesList.find(v => v.id === item.vehicleId) || {
+      id: item.vehicleId,
+      model: "Mahindra Vehicle",
+      variant: "Standard",
+      year: 2026
+    };
+    const selected = accessoryList.filter(a => item.accessoryIds.includes(a.id));
+    const partsSub = selected.reduce((s, a) => s + a.price, 0);
+    const labourSub = selected.reduce((s, a) => s + a.install, 0);
+
+    await printQuotation({
+      customerName: item.customerName,
+      phone: item.phone,
+      email: item.email,
+      vehicle,
+      selectedAccessories: selected,
+      subtotal: partsSub,
+      labourTotal: labourSub,
+      gstTotal: item.gst,
+      grandTotal: item.total,
+      quoteId: item.id,
+      dateString: new Date(item.createdAt).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      }),
+      salesRepName: item.createdByName || "Sales Consultant",
+      branchName: item.branchName || "Autobahn Mahindra Central Flagship",
+      notes: item.notes
+    });
+  };
+
+  const handleWhatsApp = (item: CustomerEnquiry) => {
+    const vehicle = vehiclesList.find(v => v.id === item.vehicleId);
+    const message = `Hello ${item.customerName}, greeting from Autobahn Mahindra! Here is your official accessories estimate for ${vehicle?.model || "your vehicle"} ${vehicle?.variant || ""}: Grand Total ${formatINR(item.total)}. Please let us know if you would like to proceed with fitment!`;
+    const cleanPhone = item.phone.replace(/[^0-9]/g, "");
+    const url = cleanPhone.length >= 10
+      ? `https://wa.me/${cleanPhone.startsWith("91") ? cleanPhone : "91" + cleanPhone}?text=${encodeURIComponent(message)}`
+      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+    Linking.openURL(url);
+  };
+
+  const handleCall = (phone: string) => {
+    Linking.openURL(`tel:${phone}`);
+  };
+
   const exportCsv = async (item: CustomerEnquiry) => {
-    const filename = `customer-enquiry-${item.id}.csv`;
-    const csv = csvFor(item);
+    const vehicle = vehiclesList.find(v => v.id === item.vehicleId);
+    const selected = accessoryList.filter(a => item.accessoryIds.includes(a.id));
+    const rows = [
+      ["QUOTATION ID", item.id],
+      ["Customer Name", item.customerName],
+      ["Phone", item.phone],
+      ["Email", item.email || "N/A"],
+      ["Vehicle", `${vehicle?.model || ""} ${vehicle?.variant || ""}`],
+      ["Created Date", new Date(item.createdAt).toLocaleString("en-IN")],
+      ["Status", item.status.toUpperCase()],
+      ["Follow-up Scheduled", item.followUpAt || "N/A"],
+      ["Notes", item.notes || "None"],
+      ["", ""],
+      ["Accessory SKU", "Description", "Category", "Selling Price", "Installation", "GST %", "Total"]
+    ];
+
+    selected.forEach(a => {
+      const lineTot = Math.round((a.price + a.install) * (1 + (a.gst || 18) / 100));
+      rows.push([a.code, a.name, a.category, String(a.price), String(a.install), `${a.gst}%`, String(lineTot)]);
+    });
+
+    rows.push(["", "", "", "", "Subtotal", "", String(Math.round(item.subtotal))]);
+    rows.push(["", "", "", "", "GST", "", String(Math.round(item.gst))]);
+    rows.push(["", "", "", "", "GRAND TOTAL", "", String(Math.round(item.total))]);
+
+    const csvContent = rows
+      .map(r => r.map(val => `"${String(val).replace(/"/g, '""')}"`).join(","))
+      .join("\r\n");
+
+    const filename = `quote-${item.id}-${item.customerName.replace(/\s+/g, "_")}.csv`;
+
     if (Platform.OS === "web") {
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url; anchor.download = filename; anchor.click();
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
       URL.revokeObjectURL(url);
       return;
     }
+
     const uri = `${FileSystem.documentDirectory}${filename}`;
-    await FileSystem.writeAsStringAsync(uri, csv, { encoding: FileSystem.EncodingType.UTF8 });
-    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: "Export customer enquiry" });
-    else Alert.alert("Export ready", uri);
-  };
-  const shareEnquiry = async (item: CustomerEnquiry) => {
-    const vehicle = vehicles.find(v => v.id === item.vehicleId);
-    const message = `Customer enquiry: ${item.customerName}\nPhone: ${item.phone}\nVehicle: ${vehicle?.model} ${vehicle?.variant}\nTotal: ₹${Math.round(item.total).toLocaleString()}\n${item.notes}`;
-    if (Platform.OS === "web") {
-      if (navigator.share) await navigator.share({ title: "Customer enquiry", text: message });
-      else await Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message)}`);
-      return;
+    await FileSystem.writeAsStringAsync(uri, csvContent, {
+      encoding: FileSystem.EncodingType.UTF8
+    });
+    if (await Sharing.isAvailableAsync()) {
+      await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: "Export Quote" });
+    } else {
+      Alert.alert("Export saved", uri);
     }
-    await Share.share({ message });
   };
-  const shareWhatsApp = async (item: CustomerEnquiry) => {
-    const vehicle = vehicles.find(v => v.id === item.vehicleId);
-    const message = `Customer enquiry: ${item.customerName}, ${item.phone}, ${vehicle?.model} ${vehicle?.variant}, Total ₹${Math.round(item.total).toLocaleString()}`;
-    await Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`);
+
+  const handleDelete = (item: CustomerEnquiry) => {
+    Alert.alert(
+      "Delete Enquiry",
+      `Are you sure you want to delete the quotation for ${item.customerName}?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            await deleteEnquiry(item.id);
+            await refresh();
+          }
+        }
+      ]
+    );
   };
-  const print = async (item: CustomerEnquiry) => {
-    const vehicle = vehicles.find(v => v.id === item.vehicleId);
-    const selected = accessories.filter(a => item.accessoryIds.includes(a.id));
-    const rows = selected.map(a => `<tr><td>${a.name}</td><td>₹${(a.price + a.install).toLocaleString()}</td></tr>`).join("");
-    const html = `<h1>Customer Enquiry</h1><p><b>${item.customerName}</b><br/>${item.phone}${item.email ? `<br/>${item.email}` : ""}</p><p>Vehicle: ${vehicle?.model} - ${vehicle?.variant}</p><table>${rows}</table><p>Subtotal: ₹${Math.round(item.subtotal).toLocaleString()}<br/>GST: ₹${Math.round(item.gst).toLocaleString()}<br/><b>Total: ₹${Math.round(item.total).toLocaleString()}</b></p><p>${item.notes}</p>`;
-    if (Platform.OS === "web") {
-      const printWindow = window.open("", "_blank", "width=800,height=900");
-      if (!printWindow) return;
-      printWindow.document.write(`<html><head><title>Customer Enquiry - ${item.customerName}</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#3b2024}table{width:100%;border-collapse:collapse;margin:24px 0}td{border-bottom:1px solid #e2dfe0;padding:10px;text-align:left}h1{color:#b5121b}</style></head><body>${html}</body></html>`);
-      printWindow.document.close();
-      printWindow.focus();
-      printWindow.print();
-      printWindow.close();
-    } else await Print.printAsync({ html });
-  };
-  return <ScrollView style={[s.page,{backgroundColor:colors.background}]} contentContainerStyle={s.content}>
-    <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace("/")}><Text style={[s.back,{color:colors.primary}]}>‹ Back</Text></Pressable>
-    <View style={s.heading}><View><Text style={[s.h1,{color:colors.ink}]}>Customer Enquiries</Text><Text style={[s.sub,{color:colors.muted}]}>Saved enquiries for follow-up and printing</Text></View><Pressable style={[s.add,{backgroundColor:colors.primary}]} onPress={() => router.push("/enquiry")}><Text style={s.addText}>+ New</Text></Pressable></View>
-    {items.length === 0 ? <Text style={[s.empty,{backgroundColor:colors.surface,color:colors.ink}]}>No enquiries saved yet.</Text> : items.map(item => {
-      const vehicle = vehicles.find(v => v.id === item.vehicleId);
-      const statusLabel = item.status === "follow_up" ? "Follow-up" : item.status === "contacted" ? "Contacted" : item.status === "closed" ? "Closed" : "New";
-      return <View style={[s.card,{backgroundColor:colors.surface}]} key={item.id}><View style={s.cardTop}><View><Text style={[s.name,{color:colors.ink}]}>{item.customerName}</Text><Text style={[s.meta,{color:colors.muted}]}>{item.phone} • {vehicle?.model} {vehicle?.variant}</Text></View><Text style={[s.status, item.status === "follow_up" && s.followUpStatus]}>{statusLabel}</Text></View><Text style={[s.total,{color:colors.ink}]}>₹{Math.round(item.total).toLocaleString()} • {new Date(item.createdAt).toLocaleDateString()}</Text>{item.followUpAt && <Text style={[s.followUp,{color:colors.primary}]}>Follow up: {new Date(item.followUpAt).toLocaleDateString()}</Text>}<View style={[s.actions,{borderTopColor:colors.border}]}><Pressable style={[s.reviewButton,{backgroundColor:colors.softPrimary}]} onPress={() => router.push({ pathname: "/enquiry-review", params: { id: item.id } })}><Text style={[s.reviewText,{color:colors.primary}]}>Open & Review</Text></Pressable><Pressable onPress={() => print(item)}><Text style={[s.printText,{color:colors.primary}]}>Print</Text></Pressable><Pressable onPress={() => exportCsv(item)}><Text style={[s.printText,{color:colors.primary}]}>Export CSV</Text></Pressable><Pressable onPress={() => shareEnquiry(item)}><Text style={[s.printText,{color:colors.primary}]}>Share</Text></Pressable><Pressable onPress={() => shareWhatsApp(item)}><Text style={s.whatsapp}>WhatsApp</Text></Pressable></View></View>;
-    })}
-  </ScrollView>;
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Navbar
+        user={user}
+        title="Customer Enquiries"
+        showBack
+        rightAction={
+          <Pressable
+            style={({ pressed }) => [
+              styles.newEnquiryBtn,
+              { backgroundColor: colors.primary },
+              pressed && { opacity: 0.85 }
+            ]}
+            onPress={() => router.push("/estimate")}
+          >
+            <Ionicons name="add" size={16} color="#FFFFFF" />
+            <Text style={styles.newEnquiryBtnText}>New Estimate</Text>
+          </Pressable>
+        }
+      />
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContainer,
+          isDesktop && styles.desktopContainer
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Follow-up Due Banner */}
+        {dueCount > 0 && (
+          <View style={[styles.dueBanner, { backgroundColor: colors.warningLight, borderColor: colors.warning }]}>
+            <Ionicons name="alert-circle" size={24} color={colors.warning} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.dueBannerTitle, { color: colors.ink }]}>
+                {dueCount} Follow-up call{dueCount > 1 ? "s" : ""} pending attention
+              </Text>
+              <Text style={[styles.dueBannerSub, { color: colors.muted }]}>
+                Review prospective buyers and follow up on accessory fitment quotations.
+              </Text>
+            </View>
+            <Pressable
+              style={[styles.dueFilterBtn, { backgroundColor: colors.warning }]}
+              onPress={() => setStatusFilter("follow_up")}
+            >
+              <Text style={styles.dueFilterBtnText}>Show Follow-ups</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* Search & Status Filters */}
+        <View style={styles.filterSection}>
+          <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Ionicons name="search" size={18} color={colors.muted} />
+            <TextInput
+              style={[styles.searchInput, { color: colors.ink }]}
+              placeholder="Search enquiries by customer name, phone, vehicle or notes..."
+              placeholderTextColor={colors.muted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery.length > 0 && (
+              <Pressable onPress={() => setSearchQuery("")}>
+                <Ionicons name="close-circle" size={18} color={colors.muted} />
+              </Pressable>
+            )}
+          </View>
+
+          {/* Status Tabs */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.statusTabs}>
+            {[
+              { key: "all", label: `All (${items.length})` },
+              { key: "new", label: `New (${items.filter(i => i.status === "new").length})` },
+              { key: "follow_up", label: `Follow-up (${items.filter(i => i.status === "follow_up").length})` },
+              { key: "contacted", label: `Contacted (${items.filter(i => i.status === "contacted").length})` },
+              { key: "closed", label: `Closed (${items.filter(i => i.status === "closed").length})` }
+            ].map(tab => {
+              const isActive = statusFilter === tab.key;
+              return (
+                <Pressable
+                  key={tab.key}
+                  style={[
+                    styles.statusTab,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                    isActive && { backgroundColor: colors.primary, borderColor: colors.primary }
+                  ]}
+                  onPress={() => setStatusFilter(tab.key as any)}
+                >
+                  <Text
+                    style={[
+                      styles.statusTabText,
+                      { color: isActive ? "#FFFFFF" : colors.inkSecondary }
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {/* Enquiry Cards List */}
+        {filteredItems.length === 0 ? (
+          <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Ionicons name="document-text-outline" size={48} color={colors.muted} />
+            <Text style={[styles.emptyTitle, { color: colors.ink }]}>No Enquiries Found</Text>
+            <Text style={[styles.emptySub, { color: colors.muted }]}>
+              {searchQuery
+                ? "No customer enquiries match your search query."
+                : "No enquiries have been recorded yet. Start by generating an estimate."}
+            </Text>
+            <Pressable
+              style={[styles.createEstimateBtn, { backgroundColor: colors.primary }]}
+              onPress={() => router.push("/estimate")}
+            >
+              <Text style={styles.createEstimateBtnText}>Create New Estimate</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.enquiryGrid}>
+            {filteredItems.map(item => {
+              const vehicle = vehiclesList.find(v => v.id === item.vehicleId);
+              const isFollowUpDue =
+                item.status === "follow_up" &&
+                item.followUpAt &&
+                new Date(item.followUpAt).getTime() <= Date.now() + 86400000;
+
+              return (
+                <View
+                  key={item.id}
+                  style={[
+                    styles.enquiryCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                    isFollowUpDue && { borderColor: colors.warning, borderWidth: 1.5 }
+                  ]}
+                >
+                  {/* Card Header */}
+                  <View style={styles.cardTop}>
+                    <View style={styles.customerCol}>
+                      <View style={styles.nameRow}>
+                        <Text style={[styles.customerName, { color: colors.ink }]}>
+                          {item.customerName}
+                        </Text>
+                        <View
+                          style={[
+                            styles.statusBadge,
+                            item.status === "follow_up"
+                              ? { backgroundColor: colors.warningLight }
+                              : item.status === "contacted"
+                              ? { backgroundColor: colors.infoLight }
+                              : item.status === "closed"
+                              ? { backgroundColor: colors.successLight }
+                              : { backgroundColor: colors.softPrimary }
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.statusBadgeText,
+                              item.status === "follow_up"
+                                ? { color: colors.warning }
+                                : item.status === "contacted"
+                                ? { color: colors.info }
+                                : item.status === "closed"
+                                ? { color: colors.success }
+                                : { color: colors.primary }
+                            ]}
+                          >
+                            {item.status.replace("_", " ").toUpperCase()}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.metaRow}>
+                        <Pressable onPress={() => handleCall(item.phone)} style={styles.phoneClickable}>
+                          <Ionicons name="call-outline" size={13} color={colors.primary} />
+                          <Text style={[styles.phoneText, { color: colors.primary }]}>{item.phone}</Text>
+                        </Pressable>
+                        {item.email ? (
+                          <Text style={[styles.metaText, { color: colors.muted }]}>• {item.email}</Text>
+                        ) : null}
+                      </View>
+                    </View>
+
+                    <View style={styles.priceCol}>
+                      <Text style={[styles.priceTag, { color: colors.primary }]}>
+                        {formatINR(item.total)}
+                      </Text>
+                      <Text style={[styles.dateText, { color: colors.muted }]}>
+                        {new Date(item.createdAt).toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short"
+                        })}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Vehicle & Accessory Info Box */}
+                  <View style={[styles.vehicleDetailBox, { backgroundColor: colors.surfaceSubtle }]}>
+                    <View style={styles.vehicleLine}>
+                      <Ionicons name="car-sport" size={16} color={colors.primary} />
+                      <Text style={[styles.vehicleLineText, { color: colors.ink }]}>
+                        {vehicle?.model} - {vehicle?.variant} ({vehicle?.year})
+                      </Text>
+                    </View>
+                    <Text style={[styles.accessoriesCount, { color: colors.muted }]}>
+                      {item.accessoryIds.length} Accessories Included • Quoted by {item.createdByName}
+                    </Text>
+                    {item.notes ? (
+                      <Text style={[styles.notesExcerpt, { color: colors.inkSecondary }]} numberOfLines={2}>
+                        "{item.notes}"
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  {/* Follow-up reminder if set */}
+                  {item.followUpAt && (
+                    <View style={styles.followUpRow}>
+                      <Ionicons
+                        name="calendar-outline"
+                        size={14}
+                        color={isFollowUpDue ? colors.warning : colors.muted}
+                      />
+                      <Text
+                        style={[
+                          styles.followUpText,
+                          { color: isFollowUpDue ? colors.warning : colors.muted },
+                          isFollowUpDue && { fontWeight: "800" }
+                        ]}
+                      >
+                        Follow-up scheduled: {new Date(item.followUpAt).toLocaleDateString("en-IN")}
+                        {item.followUpNotes ? ` — ${item.followUpNotes}` : ""}
+                      </Text>
+                    </View>
+                  )}
+
+                  {/* Actions Footer */}
+                  <View style={[styles.cardActions, { borderTopColor: colors.border }]}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.reviewBtn,
+                        { backgroundColor: colors.primary },
+                        pressed && { opacity: 0.85 }
+                      ]}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/enquiry-review",
+                          params: { id: item.id }
+                        })
+                      }
+                    >
+                      <Ionicons name="create-outline" size={15} color="#FFFFFF" />
+                      <Text style={styles.reviewBtnText}>Review & Follow-up</Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.actionIconBtn,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                        pressed && { opacity: 0.7 }
+                      ]}
+                      onPress={() => handlePrint(item)}
+                      accessibilityLabel="Print quotation"
+                    >
+                      <Ionicons name="print-outline" size={16} color={colors.ink} />
+                      <Text style={[styles.actionBtnLabel, { color: colors.ink }]}>Print</Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.actionIconBtn,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                        pressed && { opacity: 0.7 }
+                      ]}
+                      onPress={() => handleWhatsApp(item)}
+                      accessibilityLabel="Share on WhatsApp"
+                    >
+                      <Ionicons name="logo-whatsapp" size={16} color="#059669" />
+                      <Text style={[styles.actionBtnLabel, { color: "#059669" }]}>WhatsApp</Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.actionIconBtn,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                        pressed && { opacity: 0.7 }
+                      ]}
+                      onPress={() => exportCsv(item)}
+                      accessibilityLabel="Export CSV"
+                    >
+                      <Ionicons name="download-outline" size={16} color={colors.ink} />
+                      <Text style={[styles.actionBtnLabel, { color: colors.ink }]}>CSV</Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.actionIconBtn,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                        pressed && { opacity: 0.7 }
+                      ]}
+                      onPress={() => handleDelete(item)}
+                      accessibilityLabel="Delete enquiry"
+                    >
+                      <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+
+      <BottomBar user={user} enquiriesBadge={dueCount} />
+    </View>
+  );
 }
-const s=StyleSheet.create({page:{flex:1,backgroundColor:"#f6f6f4"},content:{padding:22},back:{fontSize:17,color:"#b5121b",marginBottom:20},heading:{flexDirection:"row",justifyContent:"space-between",alignItems:"flex-start"},h1:{fontSize:30,fontWeight:"800",color:"#3b2024"},sub:{color:"#6f4b50",marginBottom:20},add:{backgroundColor:"#3b2024",paddingVertical:10,paddingHorizontal:14,borderRadius:10},addText:{color:"#fff",fontWeight:"800"},empty:{backgroundColor:"#fff",padding:20,borderRadius:14,color:"#3b2024"},card:{backgroundColor:"#fff",padding:17,borderRadius:16,marginBottom:12},cardTop:{flexDirection:"row",justifyContent:"space-between",gap:12},name:{fontSize:18,fontWeight:"800",color:"#3b2024"},meta:{color:"#6f4b50",marginTop:5},total:{fontWeight:"800",marginTop:10,color:"#3b2024"},status:{backgroundColor:"#fff1f1",color:"#8f0d14",fontSize:12,fontWeight:"800",paddingVertical:5,paddingHorizontal:8,borderRadius:8,height:28},followUpStatus:{backgroundColor:"#fff1f1",color:"#b5121b"},followUp:{color:"#b5121b",fontWeight:"700",marginTop:6},actions:{borderTopWidth:1,borderTopColor:"#e2dfe0",marginTop:13,paddingTop:12,flexDirection:"row",flexWrap:"wrap",gap:18},reviewButton:{backgroundColor:"#3b2024",paddingVertical:7,paddingHorizontal:10,borderRadius:8},reviewText:{color:"#fff",fontWeight:"800"},printText:{fontWeight:"700",color:"#b5121b"},whatsapp:{fontWeight:"700",color:"#15803d"}});
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1
+  },
+  scrollContainer: {
+    padding: 16,
+    paddingBottom: 60
+  },
+  desktopContainer: {
+    maxWidth: 1200,
+    width: "100%",
+    alignSelf: "center",
+    padding: 24
+  },
+  newEnquiryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 8
+  },
+  newEnquiryBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  dueBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 20
+  },
+  dueBannerTitle: {
+    fontSize: 14,
+    fontWeight: "800"
+  },
+  dueBannerSub: {
+    fontSize: 12,
+    marginTop: 2
+  },
+  dueFilterBtn: {
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 8
+  },
+  dueFilterBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  filterSection: {
+    marginBottom: 20,
+    gap: 12
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    padding: 0
+  },
+  statusTabs: {
+    gap: 8,
+    paddingVertical: 2
+  },
+  statusTab: {
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  statusTabText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  emptyCard: {
+    padding: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 20
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    marginTop: 12
+  },
+  emptySub: {
+    fontSize: 13,
+    textAlign: "center",
+    marginTop: 4,
+    marginBottom: 20,
+    maxWidth: 400
+  },
+  createEstimateBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 10
+  },
+  createEstimateBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800"
+  },
+  enquiryGrid: {
+    gap: 16
+  },
+  enquiryCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 18,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2
+  },
+  cardTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 12,
+    marginBottom: 12
+  },
+  customerCol: {
+    flex: 1
+  },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap"
+  },
+  customerName: {
+    fontSize: 17,
+    fontWeight: "900"
+  },
+  statusBadge: {
+    paddingVertical: 3,
+    paddingHorizontal: 7,
+    borderRadius: 6
+  },
+  statusBadgeText: {
+    fontSize: 10,
+    fontWeight: "800"
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 4,
+    flexWrap: "wrap"
+  },
+  phoneClickable: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4
+  },
+  phoneText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  metaText: {
+    fontSize: 12
+  },
+  priceCol: {
+    alignItems: "flex-end"
+  },
+  priceTag: {
+    fontSize: 18,
+    fontWeight: "900"
+  },
+  dateText: {
+    fontSize: 11,
+    marginTop: 2
+  },
+  vehicleDetailBox: {
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 10
+  },
+  vehicleLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6
+  },
+  vehicleLineText: {
+    fontSize: 13,
+    fontWeight: "800"
+  },
+  accessoriesCount: {
+    fontSize: 11.5,
+    marginTop: 4
+  },
+  notesExcerpt: {
+    fontSize: 12,
+    fontStyle: "italic",
+    marginTop: 6
+  },
+  followUpRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 12
+  },
+  followUpText: {
+    fontSize: 12
+  },
+  cardActions: {
+    borderTopWidth: 1,
+    paddingTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8
+  },
+  reviewBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8
+  },
+  reviewBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  actionIconBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  actionBtnLabel: {
+    fontSize: 12,
+    fontWeight: "700"
+  }
+});

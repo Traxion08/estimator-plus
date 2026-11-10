@@ -1,52 +1,117 @@
 import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
-import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, Alert } from "react-native";
-import { Accessory, accessories, addAccessory, loadAccessories, loadSession, saveAccessory } from "../data/store";
-import { colors, common } from "../lib/ui";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+  TextInput,
+  Alert,
+  useWindowDimensions
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import {
+  Accessory,
+  addAccessory,
+  loadAccessories,
+  loadSession,
+  saveAccessory,
+  deleteAccessory,
+  loadVehicles,
+  Vehicle,
+  AppUser
+} from "../data/store";
 import { useTheme } from "../lib/Theme";
+import { Navbar } from "../lib/Navbar";
+import { BottomBar } from "../lib/BottomBar";
+import { formatINR } from "../lib/QuotationPdf";
 
-const numeric = (value: string) => value.replace(/[^0-9.]/g, "");
+const numeric = (val: string) => val.replace(/[^0-9.]/g, "");
 
 export default function Accessories() {
-  const { colors: themeColors } = useTheme();
+  const { colors, mode } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+
+  const [user, setUser] = useState<AppUser | null>(null);
   const [items, setItems] = useState<Accessory[]>([]);
+  const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
   const [allowed, setAllowed] = useState(false);
+
+  // New Accessory form states
+  const [showAddForm, setShowAddForm] = useState(false);
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("");
+  const [code, setCode] = useState("");
+  const [category, setCategory] = useState("Interior");
   const [price, setPrice] = useState("");
-  const [install, setInstall] = useState("");
+  const [install, setInstall] = useState("0");
   const [gst, setGst] = useState("18");
+  const [description, setDescription] = useState("");
+
+  // Edit in-place state
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editPrice, setEditPrice] = useState("");
   const [editInstall, setEditInstall] = useState("");
   const [editGst, setEditGst] = useState("");
+
+  // Search & Filter
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
-  const refresh = async () => setItems([...(await loadAccessories())]);
+  const refresh = async () => {
+    const loaded = await loadAccessories();
+    setItems([...loaded]);
+  };
+
   useEffect(() => {
-    Promise.all([loadSession(), loadAccessories()]).then(([user, loaded]) => {
-      const canManage = user?.role === "super_admin" || user?.canManageAccessoryPrices === true;
-      if (!canManage) {
-        router.replace("/");
-        return;
+    Promise.all([loadSession(), loadAccessories(), loadVehicles()]).then(
+      ([session, loadedAccessories, loadedVehicles]) => {
+        const canManage = session?.role === "super_admin" || session?.canManageAccessoryPrices;
+        if (!canManage) {
+          router.replace("/");
+          return;
+        }
+        setUser(session);
+        setAllowed(true);
+        setItems(loadedAccessories);
+        setVehiclesList(loadedVehicles);
       }
-      setAllowed(true);
-      setItems([...loaded]);
-    });
+    );
   }, []);
 
-  const add = async () => {
+  const handleAdd = async () => {
     const selling = Number(price);
-    const installation = Number(install) || 0;
-    const tax = Number(gst);
-    if (!name.trim() || !category.trim() || !Number.isFinite(selling) || selling < 0 || !Number.isFinite(tax) || tax < 0) {
-      Alert.alert("Complete the form", "Enter an accessory name, category and valid prices.");
+    const fitment = Number(install) || 0;
+    const tax = Number(gst) || 18;
+
+    if (!name.trim() || !category.trim() || !Number.isFinite(selling) || selling < 0) {
+      Alert.alert("Incomplete Form", "Please enter an accessory name, category, and valid selling price.");
       return;
     }
-    await addAccessory({ id: Date.now(), name: name.trim(), code: `NEW-${Date.now()}`, category: category.trim(), price: selling, install: installation, gst: tax, vehicleIds: [1, 2, 3] });
-    setName(""); setCategory(""); setPrice(""); setInstall(""); setGst("18");
+
+    const autoCode = code.trim() || `ACC-${Date.now().toString().slice(-4)}`;
+    const newAccessory: Accessory = {
+      id: Date.now(),
+      name: name.trim(),
+      code: autoCode,
+      category: category.trim(),
+      price: selling,
+      install: fitment,
+      gst: tax,
+      vehicleIds: vehiclesList.map(v => v.id),
+      description: description.trim()
+    };
+
+    await addAccessory(newAccessory);
+    setName("");
+    setCode("");
+    setPrice("");
+    setInstall("0");
+    setDescription("");
+    setShowAddForm(false);
     await refresh();
+    Alert.alert("Accessory Added", `${newAccessory.name} has been added to master catalog.`);
   };
 
   const beginEdit = (item: Accessory) => {
@@ -57,79 +122,601 @@ export default function Accessories() {
   };
 
   const saveEdit = async (item: Accessory) => {
-    const next = { ...item, price: Number(editPrice), install: Number(editInstall), gst: Number(editGst) };
-    if ([next.price, next.install, next.gst].some(value => !Number.isFinite(value) || value < 0)) {
-      Alert.alert("Invalid prices", "Selling, installation and GST values must be zero or greater.");
+    const selling = Number(editPrice);
+    const fitment = Number(editInstall);
+    const tax = Number(editGst);
+
+    if (!Number.isFinite(selling) || selling < 0 || !Number.isFinite(fitment) || fitment < 0) {
+      Alert.alert("Invalid input", "Selling price and fitment must be positive numbers.");
       return;
     }
-    await saveAccessory(next);
+
+    const updated = {
+      ...item,
+      price: selling,
+      install: fitment,
+      gst: tax
+    };
+
+    await saveAccessory(updated);
     setEditingId(null);
     await refresh();
   };
-  const categories = useMemo(() => Array.from(new Set(items.map(item => item.category).filter(Boolean))).sort(), [items]);
+
+  const handleDelete = (item: Accessory) => {
+    Alert.alert(
+      "Delete Accessory",
+      `Are you sure you want to delete ${item.name} from master catalog?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            await deleteAccessory(item.id);
+            await refresh();
+          }
+        }
+      ]
+    );
+  };
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach(i => {
+      if (i.category) set.add(i.category);
+    });
+    return ["all", ...Array.from(set).sort()];
+  }, [items]);
+
   const visibleItems = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return items.filter(item => {
-      const text = `${item.name} ${item.code} ${item.category}`.toLowerCase();
-      return (!normalizedQuery || text.includes(normalizedQuery)) && (categoryFilter === "all" || item.category === categoryFilter);
+    const q = query.trim().toLowerCase();
+    return items.filter(i => {
+      const text = `${i.name} ${i.code} ${i.category}`.toLowerCase();
+      const matchesQuery = !q || text.includes(q);
+      const matchesCat = categoryFilter === "all" || i.category === categoryFilter;
+      return matchesQuery && matchesCat;
     });
   }, [items, query, categoryFilter]);
 
-  if (!allowed) return <View style={[common.page,{backgroundColor:themeColors.background}]} />;
-  return <ScrollView style={[common.page,{backgroundColor:themeColors.background}]} contentContainerStyle={common.content}>
-    <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace("/")}><Text style={[common.back,{color:themeColors.primary}]}>‹  Back</Text></Pressable>
-    <Text style={[common.title,{color:themeColors.ink}]}>Accessory Master</Text>
-    <Text style={[common.subtitle,{color:themeColors.muted}]}>Manage accessory selling, installation and GST prices.</Text>
-    <View style={[s.form,{backgroundColor:themeColors.surface,borderColor:themeColors.border}]}>
-      <Text style={[s.label,{color:themeColors.ink}]}>Add accessory</Text>
-      <TextInput style={[s.input,{backgroundColor:themeColors.background,borderColor:themeColors.border,color:themeColors.ink}]} placeholder="Accessory name" placeholderTextColor={themeColors.muted} value={name} onChangeText={setName} />
-      <TextInput style={[s.input,{backgroundColor:themeColors.background,borderColor:themeColors.border,color:themeColors.ink}]} placeholder="Category" placeholderTextColor={themeColors.muted} value={category} onChangeText={setCategory} />
-      <TextInput style={[s.input,{backgroundColor:themeColors.background,borderColor:themeColors.border,color:themeColors.ink}]} placeholder="Selling price" placeholderTextColor={themeColors.muted} value={price} onChangeText={value => setPrice(numeric(value))} keyboardType="numeric" />
-      <TextInput style={[s.input,{backgroundColor:themeColors.background,borderColor:themeColors.border,color:themeColors.ink}]} placeholder="Installation charge" placeholderTextColor={themeColors.muted} value={install} onChangeText={value => setInstall(numeric(value))} keyboardType="numeric" />
-      <TextInput style={[s.input,{backgroundColor:themeColors.background,borderColor:themeColors.border,color:themeColors.ink}]} placeholder="GST %" placeholderTextColor={themeColors.muted} value={gst} onChangeText={value => setGst(numeric(value))} keyboardType="numeric" />
-      <Pressable style={s.button} onPress={add}><Text style={s.buttonText}>+ Add accessory</Text></Pressable>
-    </View>
-    <View style={s.toolbar}>
-      <TextInput style={[s.search,{backgroundColor:themeColors.surface,borderColor:themeColors.border,color:themeColors.ink}]} placeholder="Search by name, code or category" placeholderTextColor={themeColors.muted} value={query} onChangeText={setQuery} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
-        {["all", ...categories].map(category => <Pressable key={category} style={[s.filter,{borderColor:themeColors.border}, categoryFilter === category && {backgroundColor:themeColors.softPrimary,borderColor:themeColors.primary}]} onPress={() => setCategoryFilter(category)}>
-          <Text style={{color:themeColors.primary,fontWeight:"800"}}>{category === "all" ? "All types" : category}</Text>
-        </Pressable>)}
+  if (!allowed) return <View style={[styles.screen, { backgroundColor: colors.background }]} />;
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Navbar
+        user={user}
+        title="Accessory Master"
+        showBack
+        rightAction={
+          <Pressable
+            style={[styles.addToggleBtn, { backgroundColor: colors.primary }]}
+            onPress={() => setShowAddForm(v => !v)}
+          >
+            <Ionicons name={showAddForm ? "close" : "add"} size={16} color="#FFFFFF" />
+            <Text style={styles.addToggleBtnText}>{showAddForm ? "Cancel" : "Add Item"}</Text>
+          </Pressable>
+        }
+      />
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContainer,
+          isDesktop && styles.desktopContainer
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Add Accessory Form */}
+        {showAddForm && (
+          <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.formHeader}>
+              <Ionicons name="construct" size={20} color={colors.primary} />
+              <Text style={[styles.formTitle, { color: colors.ink }]}>New Genuine Accessory</Text>
+            </View>
+
+            <View style={styles.formGrid}>
+              <View style={styles.formField}>
+                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Accessory Name *</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                  placeholder="e.g. 7D All-Weather Floor Mats"
+                  placeholderTextColor={colors.muted}
+                  value={name}
+                  onChangeText={setName}
+                />
+              </View>
+
+              <View style={styles.rowFields}>
+                <View style={[styles.formField, { flex: 1 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Part SKU Code</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="e.g. MAT-7D-01"
+                    placeholderTextColor={colors.muted}
+                    value={code}
+                    onChangeText={setCode}
+                  />
+                </View>
+                <View style={[styles.formField, { flex: 1 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Category</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="Interior, Exterior, Electronics..."
+                    placeholderTextColor={colors.muted}
+                    value={category}
+                    onChangeText={setCategory}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.rowFields}>
+                <View style={[styles.formField, { flex: 1 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Selling Price (₹) *</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="e.g. 4500"
+                    placeholderTextColor={colors.muted}
+                    keyboardType="numeric"
+                    value={price}
+                    onChangeText={v => setPrice(numeric(v))}
+                  />
+                </View>
+                <View style={[styles.formField, { flex: 1 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Fitment Labor (₹)</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="0"
+                    placeholderTextColor={colors.muted}
+                    keyboardType="numeric"
+                    value={install}
+                    onChangeText={v => setInstall(numeric(v))}
+                  />
+                </View>
+                <View style={[styles.formField, { width: 90 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>GST %</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="18"
+                    placeholderTextColor={colors.muted}
+                    keyboardType="numeric"
+                    value={gst}
+                    onChangeText={v => setGst(numeric(v))}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.formField}>
+                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Description</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                  placeholder="Material specs, OEM fitment details..."
+                  placeholderTextColor={colors.muted}
+                  value={description}
+                  onChangeText={setDescription}
+                />
+              </View>
+            </View>
+
+            <Pressable
+              style={[styles.saveBtn, { backgroundColor: colors.primary }]}
+              onPress={handleAdd}
+            >
+              <Ionicons name="checkmark" size={18} color="#FFFFFF" />
+              <Text style={styles.saveBtnText}>Save Accessory</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* Toolbar: Search & Categories */}
+        <View style={styles.toolbar}>
+          <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Ionicons name="search" size={18} color={colors.muted} />
+            <TextInput
+              style={[styles.searchInput, { color: colors.ink }]}
+              placeholder="Search by accessory name, SKU or category..."
+              placeholderTextColor={colors.muted}
+              value={query}
+              onChangeText={setQuery}
+            />
+            {query.length > 0 && (
+              <Pressable onPress={() => setQuery("")}>
+                <Ionicons name="close-circle" size={18} color={colors.muted} />
+              </Pressable>
+            )}
+          </View>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catScroll}>
+            {categories.map(cat => {
+              const isActive = categoryFilter === cat;
+              return (
+                <Pressable
+                  key={cat}
+                  style={[
+                    styles.catTab,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                    isActive && { backgroundColor: colors.primary, borderColor: colors.primary }
+                  ]}
+                  onPress={() => setCategoryFilter(cat)}
+                >
+                  <Text
+                    style={[
+                      styles.catTabText,
+                      { color: isActive ? "#FFFFFF" : colors.inkSecondary }
+                    ]}
+                  >
+                    {cat === "all" ? "All Categories" : cat}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {/* Accessory Cards Grid */}
+        <View style={styles.itemsGrid}>
+          {visibleItems.map(item => {
+            const isEditing = editingId === item.id;
+            return (
+              <View
+                key={item.id}
+                style={[
+                  styles.itemCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border }
+                ]}
+              >
+                {isEditing ? (
+                  /* In-Place Price Editor */
+                  <View style={styles.editContainer}>
+                    <Text style={[styles.editItemTitle, { color: colors.ink }]}>
+                      Editing: {item.name}
+                    </Text>
+
+                    <View style={styles.rowFields}>
+                      <View style={[styles.formField, { flex: 1 }]}>
+                        <Text style={[styles.fieldLabel, { color: colors.muted }]}>Selling Price (₹)</Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                          value={editPrice}
+                          onChangeText={v => setEditPrice(numeric(v))}
+                          keyboardType="numeric"
+                        />
+                      </View>
+                      <View style={[styles.formField, { flex: 1 }]}>
+                        <Text style={[styles.fieldLabel, { color: colors.muted }]}>Fitment (₹)</Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                          value={editInstall}
+                          onChangeText={v => setEditInstall(numeric(v))}
+                          keyboardType="numeric"
+                        />
+                      </View>
+                      <View style={[styles.formField, { width: 80 }]}>
+                        <Text style={[styles.fieldLabel, { color: colors.muted }]}>GST %</Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                          value={editGst}
+                          onChangeText={v => setEditGst(numeric(v))}
+                          keyboardType="numeric"
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.editActions}>
+                      <Pressable
+                        style={[styles.saveEditBtn, { backgroundColor: colors.primary }]}
+                        onPress={() => saveEdit(item)}
+                      >
+                        <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                        <Text style={styles.saveEditBtnText}>Save</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[styles.cancelEditBtn, { borderColor: colors.border }]}
+                        onPress={() => setEditingId(null)}
+                      >
+                        <Text style={[styles.cancelEditText, { color: colors.ink }]}>Cancel</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  /* Standard Display Mode */
+                  <View style={styles.itemDisplayRow}>
+                    <View style={styles.itemInfo}>
+                      <View style={styles.catRow}>
+                        <View style={[styles.pillBadge, { backgroundColor: colors.surfaceSubtle }]}>
+                          <Text style={[styles.pillBadgeText, { color: colors.inkSecondary }]}>
+                            {item.category}
+                          </Text>
+                        </View>
+                        <Text style={[styles.skuCode, { color: colors.muted }]}>{item.code}</Text>
+                      </View>
+
+                      <Text style={[styles.itemName, { color: colors.ink }]}>{item.name}</Text>
+                      {item.description ? (
+                        <Text style={[styles.itemDesc, { color: colors.muted }]} numberOfLines={2}>
+                          {item.description}
+                        </Text>
+                      ) : null}
+
+                      <View style={styles.pricingPills}>
+                        <Text style={[styles.priceTag, { color: colors.primary }]}>
+                          Part: {formatINR(item.price)}
+                        </Text>
+                        <Text style={[styles.installTag, { color: colors.muted }]}>
+                          Fitment: {item.install > 0 ? formatINR(item.install) : "Free"}
+                        </Text>
+                        <Text style={[styles.gstTag, { color: colors.muted }]}>GST {item.gst}%</Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.actionButtonsCol}>
+                      <Pressable
+                        style={[styles.editPriceBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                        onPress={() => beginEdit(item)}
+                      >
+                        <Ionicons name="pencil" size={14} color={colors.primary} />
+                        <Text style={[styles.editPriceBtnText, { color: colors.primary }]}>
+                          Edit Price
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        style={[styles.deleteItemBtn, { backgroundColor: colors.surfaceSubtle }]}
+                        onPress={() => handleDelete(item)}
+                      >
+                        <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
       </ScrollView>
+
+      <BottomBar user={user} />
     </View>
-    {visibleItems.map(item => <View style={[s.card,{backgroundColor:themeColors.surface,borderColor:themeColors.border}]} key={item.id}>
-      {editingId === item.id ? <View>
-        <Text style={[s.name,{color:themeColors.ink}]}>{item.name}</Text>
-        <TextInput style={[s.input,{backgroundColor:themeColors.background,borderColor:themeColors.border,color:themeColors.ink}]} placeholder="Selling price" placeholderTextColor={themeColors.muted} value={editPrice} onChangeText={value => setEditPrice(numeric(value))} keyboardType="numeric" />
-        <TextInput style={[s.input,{backgroundColor:themeColors.background,borderColor:themeColors.border,color:themeColors.ink}]} placeholder="Installation charge" placeholderTextColor={themeColors.muted} value={editInstall} onChangeText={value => setEditInstall(numeric(value))} keyboardType="numeric" />
-        <TextInput style={[s.input,{backgroundColor:themeColors.background,borderColor:themeColors.border,color:themeColors.ink}]} placeholder="GST %" placeholderTextColor={themeColors.muted} value={editGst} onChangeText={value => setEditGst(numeric(value))} keyboardType="numeric" />
-        <View style={s.actions}><Pressable style={s.button} onPress={() => saveEdit(item)}><Text style={s.buttonText}>Save prices</Text></Pressable><Pressable style={s.cancel} onPress={() => setEditingId(null)}><Text style={s.cancelText}>Cancel</Text></Pressable></View>
-      </View> : <View>
-        <Text style={[s.name,{color:themeColors.ink}]}>{item.name}</Text>
-        <Text style={[s.meta,{color:themeColors.muted}]}>{item.code} • {item.category}</Text>
-        <Text style={[s.meta,{color:themeColors.muted}]}>Selling ₹{item.price.toLocaleString()}  •  Install ₹{item.install.toLocaleString()}  •  GST {item.gst}%</Text>
-        <Pressable style={s.edit} onPress={() => beginEdit(item)}><Text style={s.editText}>Edit prices</Text></Pressable>
-      </View>}
-    </View>)}
-  </ScrollView>;
+  );
 }
 
-const s = StyleSheet.create({
-  form: { backgroundColor: colors.surface, padding: 18, borderRadius: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 18 },
-  label: { fontWeight: "800", color: colors.ink, marginBottom: 10 },
-  input: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, padding: 13, borderRadius: 11, marginBottom: 10, fontSize: 15, color: colors.ink },
-  button: { backgroundColor: colors.primary, padding: 14, borderRadius: 11, alignItems: "center" },
-  buttonText: { color: "#fff", fontWeight: "800" },
-  card: { backgroundColor: colors.surface, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.border, marginBottom: 10 },
-  name: { fontSize: 17, fontWeight: "800", color: colors.ink },
-  meta: { color: colors.muted, marginTop: 5 },
-  edit: { marginTop: 12, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 9, backgroundColor: colors.softBlue, alignSelf: "flex-start" },
-  editText: { color: colors.primary, fontWeight: "800", fontSize: 13 },
-  toolbar: { marginBottom: 12 },
-  search: { borderWidth: 1, padding: 13, borderRadius: 11, fontSize: 15, marginBottom: 10 },
-  filters: { gap: 8 },
-  filter: { paddingVertical: 9, paddingHorizontal: 12, borderRadius: 9, borderWidth: 1 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 10 },
-  cancel: { padding: 14, borderRadius: 11, borderWidth: 1, borderColor: colors.border },
-  cancelText: { color: colors.ink, fontWeight: "800" }
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1
+  },
+  scrollContainer: {
+    padding: 16,
+    paddingBottom: 60
+  },
+  desktopContainer: {
+    maxWidth: 1000,
+    width: "100%",
+    alignSelf: "center",
+    padding: 24
+  },
+  addToggleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 8
+  },
+  addToggleBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  formCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 20,
+    marginBottom: 20,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 2
+  },
+  formHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 16
+  },
+  formTitle: {
+    fontSize: 17,
+    fontWeight: "800"
+  },
+  formGrid: {
+    gap: 14
+  },
+  rowFields: {
+    flexDirection: "row",
+    gap: 12
+  },
+  formField: {
+    gap: 6
+  },
+  fieldLabel: {
+    fontSize: 12.5,
+    fontWeight: "700"
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14
+  },
+  saveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 10,
+    marginTop: 18
+  },
+  saveBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800"
+  },
+  toolbar: {
+    gap: 12,
+    marginBottom: 16
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    padding: 0
+  },
+  catScroll: {
+    gap: 8,
+    paddingVertical: 2
+  },
+  catTab: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  catTabText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  itemsGrid: {
+    gap: 12
+  },
+  itemCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1
+  },
+  itemDisplayRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 14
+  },
+  itemInfo: {
+    flex: 1
+  },
+  catRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4
+  },
+  pillBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4
+  },
+  pillBadgeText: {
+    fontSize: 10,
+    fontWeight: "700"
+  },
+  skuCode: {
+    fontSize: 11,
+    fontWeight: "600"
+  },
+  itemName: {
+    fontSize: 16,
+    fontWeight: "800"
+  },
+  itemDesc: {
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 16
+  },
+  pricingPills: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 8,
+    flexWrap: "wrap"
+  },
+  priceTag: {
+    fontSize: 13,
+    fontWeight: "800"
+  },
+  installTag: {
+    fontSize: 12,
+    fontWeight: "600"
+  },
+  gstTag: {
+    fontSize: 12,
+    fontWeight: "600"
+  },
+  actionButtonsCol: {
+    alignItems: "flex-end",
+    gap: 8
+  },
+  editPriceBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  editPriceBtnText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  deleteItemBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  editContainer: {
+    gap: 10
+  },
+  editItemTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 4
+  },
+  editActions: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 6
+  },
+  saveEditBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8
+  },
+  saveEditBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  cancelEditBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  cancelEditText: {
+    fontSize: 12,
+    fontWeight: "700"
+  }
 });

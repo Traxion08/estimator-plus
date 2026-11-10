@@ -1,194 +1,689 @@
 import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
-import { Alert, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
-import { Accessory, StockRecord, loadAccessories, loadSession, loadStock, saveStock, deleteStock } from "../data/store";
-import { colors, common } from "../lib/ui";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+import {
+  Accessory,
+  StockRecord,
+  loadAccessories,
+  loadSession,
+  loadStock,
+  saveStock,
+  deleteStock,
+  AppUser
+} from "../data/store";
 import { useTheme } from "../lib/Theme";
-
-const csvEscape = (value: string | number) => `"${String(value).replace(/"/g, "\"\"")}"`;
-const numeric = (value: string) => value.replace(/[^0-9.-]/g, "");
-
-function parseCsvLine(line: string): string[] {
-  const values: string[] = [];
-  let value = "";
-  let quoted = false;
-  for (let index = 0; index < line.length; index += 1) {
-    const character = line[index];
-    if (character === "\"") {
-      if (quoted && line[index + 1] === "\"") { value += "\""; index += 1; }
-      else quoted = !quoted;
-    } else if (character === "," && !quoted) {
-      values.push(value.trim()); value = "";
-    } else value += character;
-  }
-  values.push(value.trim());
-  return values;
-}
+import { Navbar } from "../lib/Navbar";
+import { BottomBar } from "../lib/BottomBar";
 
 export default function AdminStock() {
-  const { colors: themeColors } = useTheme();
+  const { colors, mode } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+
+  const [user, setUser] = useState<AppUser | null>(null);
   const [allowed, setAllowed] = useState(false);
   const [records, setRecords] = useState<StockRecord[]>([]);
   const [accessoryList, setAccessoryList] = useState<Accessory[]>([]);
+
+  // Search & Filters
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "low">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "low">("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [accessoryCode, setAccessoryCode] = useState("");
-  const [quantity, setQuantity] = useState("");
+
+  // Form states
+  const [showInwardForm, setShowInwardForm] = useState(false);
+  const [selectedAccId, setSelectedAccId] = useState<number>(1);
+  const [quantity, setQuantity] = useState("10");
   const [supplier, setSupplier] = useState("");
   const [receivedAt, setReceivedAt] = useState(new Date().toISOString().slice(0, 10));
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [csv, setCsv] = useState("");
 
-  const refresh = async () => setRecords(await loadStock());
-  useEffect(() => {
-    Promise.all([loadSession(), loadAccessories(), loadStock()]).then(([user, loadedAccessories, loadedRecords]) => {
-      const canManage = user?.role === "super_admin" || user?.canManageStock === true;
-      if (!canManage) { router.replace("/"); return; }
-      setAllowed(true);
-      setAccessoryList(loadedAccessories);
-      setRecords(loadedRecords);
-    });
-  }, []);
-
-  const stockTotals = useMemo(() => records.reduce<Record<number, number>>((totals, record) => {
-    totals[record.accessoryId] = (totals[record.accessoryId] || 0) + record.quantity;
-    return totals;
-  }, {}), [records]);
-
-  const visibleRecords = records.filter(record => {
-    const accessory = accessoryList.find(item => item.id === record.accessoryId);
-    const text = `${accessory?.name || ""} ${accessory?.code || record.accessoryId} ${record.supplier} ${record.reference}`.toLowerCase();
-    const matchesQuery = !query.trim() || text.includes(query.trim().toLowerCase());
-    const matchesFilter = filter === "all" || (stockTotals[record.accessoryId] || 0) <= 0;
-    const matchesCategory = categoryFilter === "all" || accessory?.category === categoryFilter;
-    return matchesQuery && matchesFilter && matchesCategory;
-  });
-  const categories = Array.from(new Set(accessoryList.map(item => item.category).filter(Boolean))).sort();
-
-  const resetForm = () => {
-    setEditingId(null); setAccessoryCode(""); setQuantity(""); setSupplier("");
-    setReceivedAt(new Date().toISOString().slice(0, 10)); setReference(""); setNotes("");
+  const refresh = async () => {
+    const loadedRecords = await loadStock();
+    setRecords(loadedRecords);
   };
 
-  const save = async () => {
-    const accessory = accessoryList.find(item => item.code.toLowerCase() === accessoryCode.trim().toLowerCase() || String(item.id) === accessoryCode.trim());
-    const amount = Number(quantity);
-    if (!accessory || !Number.isFinite(amount) || amount <= 0 || !receivedAt.trim()) {
-      Alert.alert("Complete the form", "Use an accessory code or ID and a quantity greater than zero.");
+  useEffect(() => {
+    Promise.all([loadSession(), loadAccessories(), loadStock()]).then(
+      ([session, loadedAccessories, loadedRecords]) => {
+        const canManage = session?.role === "super_admin" || session?.canManageStock;
+        if (!canManage) {
+          router.replace("/");
+          return;
+        }
+        setUser(session);
+        setAllowed(true);
+        setAccessoryList(loadedAccessories);
+        setRecords(loadedRecords);
+        if (loadedAccessories.length > 0) setSelectedAccId(loadedAccessories[0].id);
+      }
+    );
+  }, []);
+
+  // Compute stock totals per accessory
+  const stockTotals = useMemo(() => {
+    const totals: Record<number, number> = {};
+    records.forEach(r => {
+      totals[r.accessoryId] = (totals[r.accessoryId] || 0) + r.quantity;
+    });
+    return totals;
+  }, [records]);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    accessoryList.forEach(a => {
+      if (a.category) set.add(a.category);
+    });
+    return ["all", ...Array.from(set).sort()];
+  }, [accessoryList]);
+
+  const visibleAccessories = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return accessoryList.filter(a => {
+      const stock = stockTotals[a.id] || 0;
+      const text = `${a.name} ${a.code} ${a.category}`.toLowerCase();
+      const matchesQuery = !q || text.includes(q);
+      const matchesCategory = categoryFilter === "all" || a.category === categoryFilter;
+      const matchesStatus = statusFilter === "all" || stock <= 3;
+      return matchesQuery && matchesCategory && matchesStatus;
+    });
+  }, [accessoryList, stockTotals, query, categoryFilter, statusFilter]);
+
+  const saveInward = async () => {
+    const qty = Number(quantity);
+    if (!selectedAccId || !Number.isFinite(qty) || qty <= 0) {
+      Alert.alert("Invalid Input", "Please select an accessory and enter a valid quantity.");
       return;
     }
-    await saveStock({ id: editingId || Date.now().toString(), accessoryId: accessory.id, quantity: amount, supplier: supplier.trim(), receivedAt: receivedAt.trim(), reference: reference.trim(), notes: notes.trim() });
-    resetForm();
+
+    const newRecord: StockRecord = {
+      id: `STK-${Date.now().toString().slice(-6)}`,
+      accessoryId: selectedAccId,
+      quantity: qty,
+      supplier: supplier.trim() || "Mahindra Genuine Logistics",
+      receivedAt: receivedAt.trim() || new Date().toISOString().slice(0, 10),
+      reference: reference.trim() || `PO-${Date.now().toString().slice(-4)}`,
+      notes: notes.trim()
+    };
+
+    await saveStock(newRecord);
+    setShowInwardForm(false);
+    setSupplier("");
+    setReference("");
+    setNotes("");
+    await refresh();
+    Alert.alert("Stock Recorded", `Received ${qty} units of stock into warehouse.`);
+  };
+
+  const quickAdjust = async (accId: number, delta: number) => {
+    const record: StockRecord = {
+      id: `ADJ-${Date.now().toString().slice(-6)}`,
+      accessoryId: accId,
+      quantity: delta,
+      supplier: "Manual Showroom Adjustment",
+      receivedAt: new Date().toISOString().slice(0, 10),
+      reference: "FITMENT-USE",
+      notes: delta > 0 ? "Manual restock" : "Fitting adjustment"
+    };
+    await saveStock(record);
     await refresh();
   };
 
-  const beginEdit = (record: StockRecord) => {
-    const accessory = accessoryList.find(item => item.id === record.accessoryId);
-    setEditingId(record.id); setAccessoryCode(accessory?.code || String(record.accessoryId)); setQuantity(String(record.quantity));
-    setSupplier(record.supplier); setReceivedAt(record.receivedAt); setReference(record.reference); setNotes(record.notes);
-  };
+  const exportStockCsv = async () => {
+    const rows = [
+      ["PART SKU", "ACCESSORY NAME", "CATEGORY", "CURRENT STOCK", "SELLING PRICE", "GST %", "STATUS"]
+    ];
 
-  const remove = (record: StockRecord) => Alert.alert("Delete stock record?", "This will remove the received quantity from stock totals.", [
-    { text: "Cancel", style: "cancel" },
-    { text: "Delete", style: "destructive", onPress: async () => { await deleteStock(record.id); await refresh(); } }
-  ]);
-
-  const importCsv = async () => {
-    const lines = csv.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    if (!lines.length) { Alert.alert("Paste CSV data", "Add one or more stock rows before importing."); return; }
-    const start = lines[0].toLowerCase().startsWith("accessorycode") ? 1 : 0;
-    const imported: StockRecord[] = [];
-    for (const line of lines.slice(start)) {
-      const [code, amountText, supplierValue = "", date = new Date().toISOString().slice(0, 10), referenceValue = "", notesValue = ""] = parseCsvLine(line);
-      const accessory = accessoryList.find(item => item.code.toLowerCase() === code.toLowerCase() || String(item.id) === code);
-      const amount = Number(amountText);
-      if (accessory && Number.isFinite(amount) && amount > 0) {
-        imported.push({ id: `${Date.now()}-${imported.length}`, accessoryId: accessory.id, quantity: amount, supplier: supplierValue, receivedAt: date, reference: referenceValue, notes: notesValue });
-      }
-    }
-    if (!imported.length) { Alert.alert("Nothing imported", "Check that accessoryCode values match the accessory master."); return; }
-    for (const record of imported) await saveStock(record);
-    setCsv(""); await refresh();
-    Alert.alert("Import complete", `${imported.length} stock record${imported.length === 1 ? "" : "s"} imported.`);
-  };
-
-  const downloadCsv = async (rows: StockRecord[], filename: string) => {
-    const header = "accessoryCode,quantity,supplier,receivedAt,reference,notes";
-    const body = rows.map(record => {
-      const accessory = accessoryList.find(item => item.id === record.accessoryId);
-      return [accessory?.code || record.accessoryId, record.quantity, record.supplier, record.receivedAt, record.reference, record.notes].map(csvEscape).join(",");
+    accessoryList.forEach(a => {
+      const current = stockTotals[a.id] || 0;
+      const status = current <= 0 ? "OUT OF STOCK" : current <= 3 ? "LOW STOCK" : "IN STOCK";
+      rows.push([a.code, a.name, a.category, String(current), String(a.price), `${a.gst}%`, status]);
     });
-    const content = [header, ...body].join("\n");
-    if (Platform.OS === "web" && typeof document !== "undefined") {
-      const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
-      const link = document.createElement("a");
-      link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url);
-    } else await Share.share({ title: filename, message: content });
+
+    const csvContent = rows
+      .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\r\n");
+
+    const filename = `stock-inventory-${new Date().toISOString().slice(0, 10)}.csv`;
+
+    if (Platform.OS === "web") {
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    const uri = `${FileSystem.documentDirectory}${filename}`;
+    await FileSystem.writeAsStringAsync(uri, csvContent, {
+      encoding: FileSystem.EncodingType.UTF8
+    });
+    if (await Sharing.isAvailableAsync()) {
+      await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: "Export Stock Inventory" });
+    } else {
+      Alert.alert("Stock exported", uri);
+    }
   };
 
-  if (!allowed) return <View style={common.page} />;
-  return <ScrollView style={[common.page, { backgroundColor: themeColors.background }]} contentContainerStyle={common.content}>
-    <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace("/")}><Text style={[common.back, { color: themeColors.primary }]}>‹  Back</Text></Pressable>
-    <Text style={[common.title, { color: themeColors.ink }]}>Stock management</Text>
-    <Text style={[common.subtitle, { color: themeColors.muted }]}>Receive stock, track available quantities and import stock records.</Text>
-    <View style={[s.form, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}>
-      <Text style={[s.label, { color: themeColors.ink }]}>{editingId ? "Edit stock record" : "Receive stock"}</Text>
-      <TextInput style={[s.input, { color: themeColors.ink, borderColor: themeColors.border }]} placeholder="Accessory code (for example MAT-XUV3XO)" placeholderTextColor={themeColors.muted} value={accessoryCode} onChangeText={setAccessoryCode} />
-      <TextInput style={[s.input, { color: themeColors.ink, borderColor: themeColors.border }]} placeholder="Quantity received" placeholderTextColor={themeColors.muted} value={quantity} onChangeText={value => setQuantity(numeric(value))} keyboardType="numeric" />
-      <TextInput style={[s.input, { color: themeColors.ink, borderColor: themeColors.border }]} placeholder="Supplier (optional)" placeholderTextColor={themeColors.muted} value={supplier} onChangeText={setSupplier} />
-      <TextInput style={[s.input, { color: themeColors.ink, borderColor: themeColors.border }]} placeholder="Received date (YYYY-MM-DD)" placeholderTextColor={themeColors.muted} value={receivedAt} onChangeText={setReceivedAt} />
-      <TextInput style={[s.input, { color: themeColors.ink, borderColor: themeColors.border }]} placeholder="Reference / invoice number" placeholderTextColor={themeColors.muted} value={reference} onChangeText={setReference} />
-      <TextInput style={[s.input, { color: themeColors.ink, borderColor: themeColors.border }]} placeholder="Notes (optional)" placeholderTextColor={themeColors.muted} value={notes} onChangeText={setNotes} />
-      <View style={s.actions}><Pressable style={s.button} onPress={save}><Text style={s.buttonText}>{editingId ? "Save record" : "Receive stock"}</Text></Pressable>{editingId && <Pressable style={s.cancel} onPress={resetForm}><Text style={[s.cancelText, { color: themeColors.ink }]}>Cancel</Text></Pressable>}</View>
+  if (!allowed) return <View style={[styles.screen, { backgroundColor: colors.background }]} />;
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Navbar
+        user={user}
+        title="Stock & Inventory"
+        showBack
+        rightAction={
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Pressable
+              style={[styles.exportCsvBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+              onPress={exportStockCsv}
+            >
+              <Ionicons name="download-outline" size={15} color={colors.ink} />
+              <Text style={[styles.exportCsvBtnText, { color: colors.ink }]}>Export</Text>
+            </Pressable>
+
+            <Pressable
+              style={[styles.inwardBtn, { backgroundColor: colors.primary }]}
+              onPress={() => setShowInwardForm(v => !v)}
+            >
+              <Ionicons name={showInwardForm ? "close" : "add"} size={16} color="#FFFFFF" />
+              <Text style={styles.inwardBtnText}>{showInwardForm ? "Cancel" : "Receive Stock"}</Text>
+            </Pressable>
+          </View>
+        }
+      />
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContainer,
+          isDesktop && styles.desktopContainer
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Log Inward Stock Form */}
+        {showInwardForm && (
+          <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.formHeader}>
+              <Ionicons name="cube" size={20} color={colors.primary} />
+              <Text style={[styles.formTitle, { color: colors.ink }]}>Receive Stock Delivery</Text>
+            </View>
+
+            <View style={styles.formGrid}>
+              <View style={styles.formField}>
+                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Choose Accessory *</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.accChoiceScroll}>
+                  {accessoryList.map(a => {
+                    const isSelected = selectedAccId === a.id;
+                    return (
+                      <Pressable
+                        key={a.id}
+                        style={[
+                          styles.accChoiceChip,
+                          { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                          isSelected && { backgroundColor: colors.primary, borderColor: colors.primary }
+                        ]}
+                        onPress={() => setSelectedAccId(a.id)}
+                      >
+                        <Text
+                          style={[
+                            styles.accChoiceChipText,
+                            { color: isSelected ? "#FFFFFF" : colors.ink }
+                          ]}
+                        >
+                          {a.name} ({stockTotals[a.id] || 0} left)
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+
+              <View style={styles.rowFields}>
+                <View style={[styles.formField, { flex: 1 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Quantity Received *</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="e.g. 10"
+                    placeholderTextColor={colors.muted}
+                    keyboardType="numeric"
+                    value={quantity}
+                    onChangeText={setQuantity}
+                  />
+                </View>
+
+                <View style={[styles.formField, { flex: 1 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Delivery Date</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="YYYY-MM-DD"
+                    placeholderTextColor={colors.muted}
+                    value={receivedAt}
+                    onChangeText={setReceivedAt}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.rowFields}>
+                <View style={[styles.formField, { flex: 1 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Supplier / Vendor</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="e.g. AutoPlast India, Star Chrome"
+                    placeholderTextColor={colors.muted}
+                    value={supplier}
+                    onChangeText={setSupplier}
+                  />
+                </View>
+
+                <View style={[styles.formField, { flex: 1 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>PO / Invoice Ref</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="e.g. PO-9912"
+                    placeholderTextColor={colors.muted}
+                    value={reference}
+                    onChangeText={setReference}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.formField}>
+                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Shipment Notes</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                  placeholder="Batch code, box condition..."
+                  placeholderTextColor={colors.muted}
+                  value={notes}
+                  onChangeText={setNotes}
+                />
+              </View>
+            </View>
+
+            <Pressable
+              style={[styles.saveBtn, { backgroundColor: colors.primary }]}
+              onPress={saveInward}
+            >
+              <Ionicons name="checkmark-done" size={18} color="#FFFFFF" />
+              <Text style={styles.saveBtnText}>Record Delivery to Inventory</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* Toolbar: Search, Status Filter & Category Tabs */}
+        <View style={styles.toolbar}>
+          <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Ionicons name="search" size={18} color={colors.muted} />
+            <TextInput
+              style={[styles.searchInput, { color: colors.ink }]}
+              placeholder="Search accessory inventory by name, SKU or category..."
+              placeholderTextColor={colors.muted}
+              value={query}
+              onChangeText={setQuery}
+            />
+            {query.length > 0 && (
+              <Pressable onPress={() => setQuery("")}>
+                <Ionicons name="close-circle" size={18} color={colors.muted} />
+              </Pressable>
+            )}
+          </View>
+
+          {/* Filter Status Pills */}
+          <View style={styles.filterPillsRow}>
+            <Pressable
+              style={[
+                styles.statusPillBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                statusFilter === "all" && { backgroundColor: colors.primary, borderColor: colors.primary }
+              ]}
+              onPress={() => setStatusFilter("all")}
+            >
+              <Text
+                style={[
+                  styles.statusPillText,
+                  { color: statusFilter === "all" ? "#FFFFFF" : colors.ink }
+                ]}
+              >
+                All Accessories ({accessoryList.length})
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.statusPillBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                statusFilter === "low" && { backgroundColor: colors.warning, borderColor: colors.warning }
+              ]}
+              onPress={() => setStatusFilter("low")}
+            >
+              <Text
+                style={[
+                  styles.statusPillText,
+                  { color: statusFilter === "low" ? "#FFFFFF" : colors.ink }
+                ]}
+              >
+                Low / Out of Stock (≤ 3 units)
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Inventory Cards List */}
+        <View style={styles.inventoryList}>
+          {visibleAccessories.map(item => {
+            const currentStock = stockTotals[item.id] || 0;
+            const isLowStock = currentStock <= 3 && currentStock > 0;
+            const isOutOfStock = currentStock <= 0;
+
+            return (
+              <View
+                key={item.id}
+                style={[
+                  styles.stockCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  isOutOfStock && { borderColor: "#DC2626" },
+                  isLowStock && { borderColor: "#F59E0B" }
+                ]}
+              >
+                <View style={styles.stockCardLeft}>
+                  <View style={styles.tagHeader}>
+                    <View style={[styles.catBadge, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Text style={[styles.catBadgeText, { color: colors.inkSecondary }]}>
+                        {item.category}
+                      </Text>
+                    </View>
+                    <Text style={[styles.codeBadge, { color: colors.muted }]}>{item.code}</Text>
+                  </View>
+
+                  <Text style={[styles.accName, { color: colors.ink }]}>{item.name}</Text>
+                  <Text style={[styles.accMeta, { color: colors.muted }]}>
+                    Selling Price: {item.price} • Fitment: {item.install > 0 ? `${item.install}` : "Free"}
+                  </Text>
+                </View>
+
+                {/* Stock Level Indicator & Quick Adjustment Buttons */}
+                <View style={styles.stockCardRight}>
+                  <View
+                    style={[
+                      styles.stockLevelBadge,
+                      isOutOfStock
+                        ? { backgroundColor: "#FEF2F2", borderColor: "#DC2626" }
+                        : isLowStock
+                        ? { backgroundColor: "#FFFBEB", borderColor: "#F59E0B" }
+                        : { backgroundColor: "#ECFDF5", borderColor: "#10B981" }
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.stockLevelText,
+                        isOutOfStock
+                          ? { color: "#DC2626" }
+                          : isLowStock
+                          ? { color: "#D97706" }
+                          : { color: "#059669" }
+                      ]}
+                    >
+                      {currentStock} UNITS
+                    </Text>
+                  </View>
+
+                  <View style={styles.quickAdjustRow}>
+                    <Pressable
+                      style={[styles.adjustBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                      onPress={() => quickAdjust(item.id, -1)}
+                    >
+                      <Ionicons name="remove" size={14} color={colors.ink} />
+                    </Pressable>
+                    <Pressable
+                      style={[styles.adjustBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                      onPress={() => quickAdjust(item.id, 1)}
+                    >
+                      <Ionicons name="add" size={14} color={colors.ink} />
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      <BottomBar user={user} />
     </View>
-    <View style={s.toolbar}><TextInput style={[s.search, { backgroundColor: themeColors.surface, color: themeColors.ink, borderColor: themeColors.border }]} placeholder="Search name, code, supplier or reference" placeholderTextColor={themeColors.muted} value={query} onChangeText={setQuery} /><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}><Pressable style={[s.filter, { borderColor: themeColors.border }, filter === "all" && { backgroundColor: themeColors.softPrimary, borderColor: themeColors.primary }]} onPress={() => setFilter("all")}><Text style={{ color: themeColors.primary, fontWeight: "800" }}>All stock</Text></Pressable><Pressable style={[s.filter, { borderColor: themeColors.border }, filter === "low" && { backgroundColor: themeColors.softPrimary, borderColor: themeColors.primary }]} onPress={() => setFilter("low")}><Text style={{ color: themeColors.primary, fontWeight: "800" }}>Out of stock</Text></Pressable>{categories.map(category => <Pressable key={category} style={[s.filter, { borderColor: themeColors.border }, categoryFilter === category && { backgroundColor: themeColors.softPrimary, borderColor: themeColors.primary }]} onPress={() => setCategoryFilter(categoryFilter === category ? "all" : category)}><Text style={{ color: themeColors.primary, fontWeight: "800" }}>{category}</Text></Pressable>)}</ScrollView></View>
-    <View style={s.actions}><Pressable style={s.secondary} onPress={() => downloadCsv(records, "stock-export.csv")}><Text style={s.secondaryText}>Export CSV</Text></Pressable><Pressable style={s.secondary} onPress={() => downloadCsv([], "stock-template.csv")}><Text style={s.secondaryText}>Download template</Text></Pressable></View>
-    {visibleRecords.map(record => {
-      const accessory = accessoryList.find(item => item.id === record.accessoryId);
-      const total = stockTotals[record.accessoryId] || 0;
-      return <View style={[s.card, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]} key={record.id}>
-        <View style={s.cardTop}><Text style={[s.name, { color: themeColors.ink }]}>{accessory?.name || `Accessory ${record.accessoryId}`}</Text><Text style={[s.quantity, { color: total <= 0 ? themeColors.primary : themeColors.success }]}>{total} in stock</Text></View>
-        <Text style={[s.meta, { color: themeColors.muted }]}>{accessory?.code || record.accessoryId} • Received {record.quantity} on {record.receivedAt}</Text>
-        <Text style={[s.meta, { color: themeColors.muted }]}>{record.supplier || "No supplier"}{record.reference ? ` • ${record.reference}` : ""}</Text>
-        <View style={s.actions}><Pressable style={s.edit} onPress={() => beginEdit(record)}><Text style={s.editText}>Edit</Text></Pressable><Pressable style={s.delete} onPress={() => remove(record)}><Text style={s.deleteText}>Delete</Text></Pressable></View>
-      </View>;
-    })}
-    <View style={[s.importBox, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}>
-      <Text style={[s.label, { color: themeColors.ink }]}>CSV / Excel-compatible import</Text>
-      <Text style={[s.meta, { color: themeColors.muted }]}>Paste CSV rows: accessoryCode,quantity,supplier,receivedAt,reference,notes</Text>
-      <TextInput style={[s.csv, { color: themeColors.ink, borderColor: themeColors.border }]} multiline value={csv} onChangeText={setCsv} placeholder={"MAT-XUV3XO,10,Acme,2026-09-09,INV-1,Opening stock"} placeholderTextColor={themeColors.muted} />
-      <Pressable style={s.button} onPress={importCsv}><Text style={s.buttonText}>Import CSV</Text></Pressable>
-    </View>
-  </ScrollView>;
+  );
 }
 
-const s = StyleSheet.create({
-  form: { padding: 18, borderRadius: 16, borderWidth: 1, marginBottom: 18 },
-  label: { fontWeight: "800", marginBottom: 10 },
-  input: { backgroundColor: "transparent", borderWidth: 1, padding: 13, borderRadius: 11, marginBottom: 10, fontSize: 15 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
-  button: { backgroundColor: colors.primary, padding: 14, borderRadius: 11, alignItems: "center" },
-  buttonText: { color: "#fff", fontWeight: "800" },
-  cancel: { padding: 14, borderRadius: 11, borderWidth: 1, borderColor: colors.border },
-  cancelText: { fontWeight: "800" },
-  toolbar: { marginBottom: 12 },
-  search: { backgroundColor: colors.surface, borderWidth: 1, padding: 13, borderRadius: 11, fontSize: 15, marginBottom: 10 },
-  filters: { flexDirection: "row", gap: 8 },
-  filter: { paddingVertical: 9, paddingHorizontal: 12, borderRadius: 9, borderWidth: 1, borderColor: colors.border },
-  secondary: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 9, borderWidth: 1, borderColor: colors.border, marginBottom: 12 },
-  secondaryText: { color: colors.primary, fontWeight: "800" },
-  card: { padding: 16, borderRadius: 14, borderWidth: 1, marginBottom: 10 },
-  cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  name: { fontSize: 17, fontWeight: "800", flex: 1 },
-  quantity: { fontWeight: "800" },
-  meta: { marginTop: 5 },
-  edit: { marginTop: 10, paddingVertical: 8, paddingHorizontal: 11, borderRadius: 8, backgroundColor: colors.softBlue },
-  editText: { color: colors.primary, fontWeight: "800" },
-  delete: { marginTop: 10, paddingVertical: 8, paddingHorizontal: 11, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
-  deleteText: { color: colors.primary, fontWeight: "800" },
-  importBox: { padding: 18, borderRadius: 16, borderWidth: 1, marginTop: 8 },
-  csv: { minHeight: 110, textAlignVertical: "top", borderWidth: 1, borderRadius: 11, padding: 13, marginBottom: 10 }
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1
+  },
+  scrollContainer: {
+    padding: 16,
+    paddingBottom: 60
+  },
+  desktopContainer: {
+    maxWidth: 1000,
+    width: "100%",
+    alignSelf: "center",
+    padding: 24
+  },
+  exportCsvBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  exportCsvBtnText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  inwardBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 8
+  },
+  inwardBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  formCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 20,
+    marginBottom: 20,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 2
+  },
+  formHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 16
+  },
+  formTitle: {
+    fontSize: 17,
+    fontWeight: "800"
+  },
+  formGrid: {
+    gap: 14
+  },
+  formField: {
+    gap: 6
+  },
+  fieldLabel: {
+    fontSize: 12.5,
+    fontWeight: "700"
+  },
+  accChoiceScroll: {
+    gap: 8,
+    paddingVertical: 2
+  },
+  accChoiceChip: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  accChoiceChipText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  rowFields: {
+    flexDirection: "row",
+    gap: 12
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14
+  },
+  saveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 10,
+    marginTop: 18
+  },
+  saveBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800"
+  },
+  toolbar: {
+    gap: 12,
+    marginBottom: 16
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    padding: 0
+  },
+  filterPillsRow: {
+    flexDirection: "row",
+    gap: 8,
+    flexWrap: "wrap"
+  },
+  statusPillBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  statusPillText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  inventoryList: {
+    gap: 12
+  },
+  stockCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 14,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1
+  },
+  stockCardLeft: {
+    flex: 1
+  },
+  tagHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4
+  },
+  catBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4
+  },
+  catBadgeText: {
+    fontSize: 10,
+    fontWeight: "700"
+  },
+  codeBadge: {
+    fontSize: 11,
+    fontWeight: "600"
+  },
+  accName: {
+    fontSize: 15,
+    fontWeight: "800"
+  },
+  accMeta: {
+    fontSize: 12,
+    marginTop: 3
+  },
+  stockCardRight: {
+    alignItems: "flex-end",
+    gap: 8
+  },
+  stockLevelBadge: {
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: 1
+  },
+  stockLevelText: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.5
+  },
+  quickAdjustRow: {
+    flexDirection: "row",
+    gap: 6
+  },
+  adjustBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 6,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center"
+  }
 });

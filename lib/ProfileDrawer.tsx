@@ -1,74 +1,379 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Image, Modal, Pressable, Text, View, StyleSheet, useWindowDimensions } from "react-native";
+import {
+  Animated,
+  Image,
+  Modal,
+  Pressable,
+  Text,
+  View,
+  StyleSheet,
+  useWindowDimensions,
+  Platform
+} from "react-native";
 import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { AppUser, clearSession } from "../data/store";
 import { useTheme } from "./Theme";
 import { ThemeSwitch } from "./ThemeSwitch";
 
 export function ProfileDrawer({ user }: { user: AppUser | null }) {
   const [open, setOpen] = useState(false);
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
-  const slideX = useRef(new Animated.Value(-width)).current;
+  const isDesktop = width >= 768;
+  const drawerWidth = Math.min(380, width * 0.88);
+  const slideX = useRef(new Animated.Value(drawerWidth)).current;
+
   const closeDrawer = () => {
-    Animated.timing(slideX, { toValue: -width, duration: 240, useNativeDriver: true }).start(() => setOpen(false));
+    Animated.timing(slideX, {
+      toValue: drawerWidth,
+      duration: 220,
+      useNativeDriver: true
+    }).start(() => setOpen(false));
   };
+
   useEffect(() => {
     if (open) {
-      slideX.setValue(-width);
-      Animated.timing(slideX, { toValue: 0, duration: 280, useNativeDriver: true }).start();
+      slideX.setValue(drawerWidth);
+      Animated.timing(slideX, {
+        toValue: 0,
+        duration: 250,
+        useNativeDriver: true
+      }).start();
     }
-  }, [open, slideX, width]);
+  }, [open, slideX, drawerWidth]);
+
   const signOut = async () => {
     closeDrawer();
     await clearSession();
     router.replace("/login");
   };
-  const profileAsset = user?.role === "admin" || user?.role === "user"
-    ? require("../assets/autobahn-logo.png")
-    : require("../assets/autobahn-mark.png");
 
-  return <>
-    <Pressable accessibilityLabel="Open profile menu" style={[s.profileButton, { backgroundColor: colors.primary, borderColor: colors.surface }]} onPress={() => setOpen(true)}>
-      <Image source={profileAsset} style={user?.role === "admin" || user?.role === "user" ? s.profileFullLogo : s.profileLogo} resizeMode="contain" />
-    </Pressable>
-    <Modal visible={open} transparent animationType="none" onRequestClose={closeDrawer}>
-      <View style={s.overlay}>
-        <Pressable style={s.dismiss} onPress={closeDrawer} />
-        <Animated.View style={[s.drawer, { backgroundColor: colors.surface, transform: [{ translateX: slideX }] }]}>
-          <View style={s.drawerHeader}>
-            <View style={[s.largeAvatar, { backgroundColor: colors.primary }]}><Image source={profileAsset} style={user?.role === "admin" || user?.role === "user" ? s.largeFullLogo : s.largeAvatarLogo} resizeMode="contain" /></View>
-            <View style={s.identity}><Text style={[s.name, { color: colors.ink }]}>{user?.name || "User"}</Text><Text style={[s.email, { color: colors.muted }]}>{user?.email || ""}</Text></View>
-            <Pressable onPress={closeDrawer}><Text style={[s.close, { color: colors.muted }]}>×</Text></Pressable>
+  const getInitials = (name?: string) => {
+    if (!name) return "U";
+    const parts = name.trim().split(" ");
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return name.slice(0, 2).toUpperCase();
+  };
+
+  const roleLabel =
+    user?.role === "super_admin"
+      ? "Super Admin"
+      : user?.role === "admin"
+      ? "Branch Manager"
+      : "Sales Executive";
+
+  const canAccessAdmin =
+    user &&
+    (user.role !== "user" ||
+      user.canViewEnquiries ||
+      user.canViewReports ||
+      user.canViewUsers ||
+      user.canManageAccessoryPrices ||
+      user.canManageStock);
+
+  return (
+    <>
+      <Pressable
+        accessibilityLabel="Open user menu"
+        style={({ pressed }) => [
+          styles.profileButton,
+          { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+          pressed && { opacity: 0.8 }
+        ]}
+        onPress={() => setOpen(true)}
+      >
+        <View style={[styles.avatarCircle, { backgroundColor: colors.primary }]}>
+          <Text style={styles.avatarText}>{getInitials(user?.name)}</Text>
+        </View>
+        {isDesktop && (
+          <View style={styles.userLabelWrap}>
+            <Text style={[styles.userNameShort, { color: colors.ink }]} numberOfLines={1}>
+              {user?.name || "User"}
+            </Text>
+            <Text style={[styles.userRoleShort, { color: colors.muted }]} numberOfLines={1}>
+              {roleLabel}
+            </Text>
           </View>
-          <View style={[s.rule, { backgroundColor: colors.border }]} />
-          {user?.role !== "user" && <Pressable style={s.menuItem} onPress={() => { closeDrawer(); router.push("/admin"); }}><Text style={s.menuIcon}>⚙</Text><Text style={[s.menuText, { color: colors.ink }]}>Admin console</Text><Text style={[s.chevron, { color: colors.muted }]}>›</Text></Pressable>}
-          <View style={s.menuItem}><Text style={s.menuIcon}>◐</Text><Text style={[s.menuText, { color: colors.ink }]}>Dark mode</Text><ThemeSwitch /></View>
-          <Pressable style={s.menuItem} onPress={signOut}><Text style={s.menuIcon}>↪</Text><Text style={[s.menuText, { color: colors.primary }]}>Sign out</Text></Pressable>
-        </Animated.View>
-      </View>
-    </Modal>
-  </>;
+        )}
+      </Pressable>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={closeDrawer}>
+        <View style={styles.overlay}>
+          <Pressable style={styles.dismiss} onPress={closeDrawer} />
+          <Animated.View
+            style={[
+              styles.drawer,
+              {
+                width: drawerWidth,
+                backgroundColor: colors.surface,
+                borderLeftColor: colors.border,
+                transform: [{ translateX: slideX }]
+              }
+            ]}
+          >
+            {/* Drawer Header */}
+            <View style={styles.drawerHeader}>
+              <View style={[styles.largeAvatar, { backgroundColor: colors.primary }]}>
+                <Text style={styles.largeAvatarText}>{getInitials(user?.name)}</Text>
+              </View>
+              <View style={styles.identity}>
+                <Text style={[styles.name, { color: colors.ink }]}>{user?.name || "User"}</Text>
+                <Text style={[styles.email, { color: colors.muted }]}>{user?.email || ""}</Text>
+                <View style={[styles.badge, { backgroundColor: colors.primaryLight }]}>
+                  <Text style={[styles.badgeText, { color: colors.primary }]}>{roleLabel}</Text>
+                </View>
+              </View>
+              <Pressable
+                onPress={closeDrawer}
+                style={[styles.closeBtn, { backgroundColor: colors.surfaceSubtle }]}
+              >
+                <Ionicons name="close" size={20} color={colors.ink} />
+              </Pressable>
+            </View>
+
+            <View style={[styles.rule, { backgroundColor: colors.border }]} />
+
+            {/* Menu Items */}
+            <View style={styles.menuList}>
+              <Pressable
+                style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                onPress={() => {
+                  closeDrawer();
+                  router.push("/");
+                }}
+              >
+                <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                  <Ionicons name="speedometer-outline" size={18} color={colors.primary} />
+                </View>
+                <Text style={[styles.menuText, { color: colors.ink }]}>Dashboard</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                onPress={() => {
+                  closeDrawer();
+                  router.push("/estimate");
+                }}
+              >
+                <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                  <Ionicons name="calculator-outline" size={18} color={colors.primary} />
+                </View>
+                <Text style={[styles.menuText, { color: colors.ink }]}>New Estimate</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </Pressable>
+
+              {(user?.role === "super_admin" || user?.canViewEnquiries) && (
+                <Pressable
+                  style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                  onPress={() => {
+                    closeDrawer();
+                    router.push("/enquiries");
+                  }}
+                >
+                  <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                    <Ionicons name="document-text-outline" size={18} color={colors.primary} />
+                  </View>
+                  <Text style={[styles.menuText, { color: colors.ink }]}>Customer Enquiries</Text>
+                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                </Pressable>
+              )}
+
+              {canAccessAdmin && (
+                <Pressable
+                  style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                  onPress={() => {
+                    closeDrawer();
+                    router.push("/admin");
+                  }}
+                >
+                  <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                    <Ionicons name="settings-outline" size={18} color={colors.primary} />
+                  </View>
+                  <Text style={[styles.menuText, { color: colors.ink }]}>Admin Console</Text>
+                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                </Pressable>
+              )}
+
+              <View style={[styles.menuItem, { justifyContent: "space-between" }]}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                    <Ionicons
+                      name={mode === "dark" ? "sunny-outline" : "moon-outline"}
+                      size={18}
+                      color={colors.primary}
+                    />
+                  </View>
+                  <Text style={[styles.menuText, { color: colors.ink }]}>Dark Appearance</Text>
+                </View>
+                <ThemeSwitch />
+              </View>
+            </View>
+
+            <View style={{ flex: 1 }} />
+
+            {/* Sign Out */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.signOutBtn,
+                { backgroundColor: colors.primaryLight, borderColor: colors.primary },
+                pressed && { opacity: 0.8 }
+              ]}
+              onPress={signOut}
+            >
+              <Ionicons name="log-out-outline" size={18} color={colors.primary} />
+              <Text style={[styles.signOutText, { color: colors.primary }]}>Sign out of account</Text>
+            </Pressable>
+          </Animated.View>
+        </View>
+      </Modal>
+    </>
+  );
 }
 
-const s = StyleSheet.create({
-  profileButton: { position: "absolute", left: 0, top: 8, zIndex: 20, width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", borderWidth: 3, overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.16, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 20 },
-  profileLogo: { width: 36, height: 36, alignSelf: "center" },
-  profileFullLogo: { width: 52, height: 52 },
-  overlay: { flex: 1, flexDirection: "row", backgroundColor: "rgba(0,0,0,0.38)" },
-  dismiss: { flex: 1 },
-  drawer: { width: "100%", height: "100%", padding: 22, paddingTop: 64, shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 12, elevation: 8 },
-  drawerHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
-  largeAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  largeAvatarLogo: { width: 40, height: 40, alignSelf: "center" },
-  largeFullLogo: { width: 48, height: 48 },
-  identity: { flex: 1 },
-  name: { fontSize: 17, fontWeight: "800" },
-  email: { fontSize: 12, marginTop: 3 },
-  close: { fontSize: 30, lineHeight: 30 },
-  rule: { height: 1, marginVertical: 22 },
-  menuItem: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12 },
-  menuIcon: { width: 25, textAlign: "center", fontSize: 21, color: "#d71920" },
-  menuText: { flex: 1, fontSize: 15, fontWeight: "800" },
-  chevron: { fontSize: 26 },
+const styles = StyleSheet.create({
+  profileButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+    borderRadius: 24,
+    borderWidth: 1
+  },
+  avatarCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  avatarText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  userLabelWrap: {
+    paddingRight: 6
+  },
+  userNameShort: {
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  userRoleShort: {
+    fontSize: 10,
+    fontWeight: "600"
+  },
+  overlay: {
+    flex: 1,
+    flexDirection: "row",
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    justifyContent: "flex-end"
+  },
+  dismiss: {
+    flex: 1
+  },
+  drawer: {
+    height: "100%",
+    padding: 24,
+    borderLeftWidth: 1,
+    ...Platform.select({
+      web: {
+        boxShadow: "-8px 0 24px rgba(0, 0, 0, 0.15)"
+      },
+      default: {
+        elevation: 16
+      }
+    })
+  },
+  drawerHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    marginTop: 12
+  },
+  largeAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  largeAvatarText: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "900"
+  },
+  identity: {
+    flex: 1
+  },
+  name: {
+    fontSize: 16,
+    fontWeight: "800"
+  },
+  email: {
+    fontSize: 12,
+    marginTop: 2
+  },
+  badge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginTop: 6
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    textTransform: "uppercase"
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  rule: {
+    height: 1,
+    marginVertical: 20
+  },
+  menuList: {
+    gap: 4
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 10
+  },
+  menuIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  menuText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "700"
+  },
+  signOutBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 16
+  },
+  signOutText: {
+    fontSize: 14,
+    fontWeight: "800"
+  }
 });

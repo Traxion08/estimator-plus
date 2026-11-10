@@ -10,21 +10,30 @@ import { AccessoryModule } from './accessory/accessory.module';
 import { UserModule } from './user/user.module';
 import { StockModule } from './stock/stock.module';
 import { EnquiryModule } from './enquiry/enquiry.module';
+import { EventsModule } from './events/events.module';
 import { HealthController } from './health/health.controller';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: '../.env',
+      envFilePath: ['.env', '../.env'],
     }),
     TypeOrmModule.forRoot({
       type: 'postgres',
-      host: process.env.DB_HOST || 'localhost',
-      port: parseInt(process.env.DB_PORT) || 5432,
-      username: process.env.DB_USERNAME || 'accessory_user',
-      password: process.env.DB_PASSWORD || 'password',
-      database: process.env.DB_DATABASE || 'accessory_estimator',
+      ...(process.env.DATABASE_URL
+        ? {
+            url: process.env.DATABASE_URL,
+            ssl: { rejectUnauthorized: false },
+          }
+        : {
+            host: process.env.DB_HOST || 'localhost',
+            port: parseInt(process.env.DB_PORT || '5432', 10),
+            username: process.env.DB_USERNAME || 'accessory_user',
+            password: process.env.DB_PASSWORD || 'password',
+            database: process.env.DB_DATABASE || 'accessory_estimator',
+            ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
+          }),
       entities: [__dirname + '/**/*.entity{.ts,.js}'],
       synchronize: process.env.DB_SYNC === 'true',
       logging: process.env.NODE_ENV !== 'production',
@@ -41,6 +50,7 @@ import { HealthController } from './health/health.controller';
     UserModule,
     StockModule,
     EnquiryModule,
+    EventsModule,
   ],
   controllers: [HealthController],
 })
