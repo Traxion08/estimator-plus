@@ -6,7 +6,7 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
-RUN npx expo export -p web
+RUN npx expo export -p web && (cp -r public/* dist/ 2>/dev/null || true)
 
 # Serve the static export with nginx.
 FROM nginx:alpine

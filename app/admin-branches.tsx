@@ -8,10 +8,19 @@ import {
   ScrollView,
   TextInput,
   Alert,
-  useWindowDimensions
+  useWindowDimensions,
+  Platform
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Branch, loadBranches, loadSession, saveBranch, deleteBranch, AppUser } from "../data/store";
+import {
+  Branch,
+  loadBranches,
+  loadSession,
+  saveBranch,
+  deleteBranch,
+  AppUser,
+  loadUsers
+} from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
@@ -21,19 +30,29 @@ export default function AdminBranches() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
 
-  const [user, setUser] = useState<AppUser | null>(null);
+  const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [users, setUsers] = useState<AppUser[]>([]);
 
-  // Form states
+  // Add Branch Form State
   const [showAddForm, setShowAddForm] = useState(false);
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
 
+  // Edit Branch Form State
+  const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+
   const refresh = async () => {
     const list = await loadBranches();
+    const userList = await loadUsers();
     setBranches(list);
+    setUsers(userList);
   };
 
   useEffect(() => {
@@ -42,14 +61,14 @@ export default function AdminBranches() {
         router.replace("/");
         return;
       }
-      setUser(session);
+      setCurrentUser(session);
     });
     refresh();
   }, []);
 
   const handleAddBranch = async () => {
     if (!name.trim() || !city.trim()) {
-      Alert.alert("Input required", "Please enter both branch name and city.");
+      Alert.alert("Input required", "Please enter both the branch name and city.");
       return;
     }
 
@@ -59,7 +78,7 @@ export default function AdminBranches() {
       city: city.trim(),
       active: true,
       phone: phone.trim() || "+91 98200 11223",
-      address: address.trim() || `${city} Main Showroom Hub`
+      address: address.trim() || `${city.trim()} Main Showroom Hub`
     };
 
     await saveBranch(newBranch);
@@ -69,32 +88,62 @@ export default function AdminBranches() {
     setAddress("");
     setShowAddForm(false);
     await refresh();
-    Alert.alert("Branch Added", `${newBranch.name} is now available for staff assignment.`);
+    Alert.alert("Branch Added", `${newBranch.name} in ${newBranch.city} has been created.`);
+  };
+
+  const startEditBranch = (branch: Branch) => {
+    setEditingBranchId(branch.id);
+    setEditName(branch.name);
+    setEditCity(branch.city);
+    setEditPhone(branch.phone || "");
+    setEditAddress(branch.address || "");
+  };
+
+  const handleSaveEditBranch = async (branch: Branch) => {
+    if (!editName.trim() || !editCity.trim()) {
+      Alert.alert("Input required", "Branch name and city cannot be empty.");
+      return;
+    }
+
+    const updated: Branch = {
+      ...branch,
+      name: editName.trim(),
+      city: editCity.trim(),
+      phone: editPhone.trim(),
+      address: editAddress.trim()
+    };
+
+    await saveBranch(updated);
+    setEditingBranchId(null);
+    await refresh();
+    Alert.alert("Branch Updated", `${updated.name} has been updated.`);
   };
 
   const handleDelete = (branch: Branch) => {
-    Alert.alert(
-      "Delete Branch",
-      `Are you sure you want to delete ${branch.name}?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            await deleteBranch(branch.id);
-            await refresh();
-          }
+    const assignedUsers = users.filter(u => u.branchId === branch.id);
+    const warningMsg =
+      assignedUsers.length > 0
+        ? `Warning: ${assignedUsers.length} staff member(s) are currently stationed at ${branch.name}. If you delete this branch, their location assignment will need to be updated.\n\nAre you sure you want to delete ${branch.name}?`
+        : `Are you sure you want to delete ${branch.name}?`;
+
+    Alert.alert("Delete Showroom Branch", warningMsg, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete Branch",
+        style: "destructive",
+        onPress: async () => {
+          await deleteBranch(branch.id);
+          await refresh();
         }
-      ]
-    );
+      }
+    ]);
   };
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Navbar
-        user={user}
-        title="Dealership Branches"
+        user={currentUser}
+        title="Dealership Showroom Branches"
         showBack
         rightAction={
           <Pressable
@@ -114,20 +163,52 @@ export default function AdminBranches() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Header Overview Card */}
+        <View style={[styles.headerBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.headerLeft}>
+            <View style={styles.badgeRow}>
+              <View style={[styles.badge, { backgroundColor: colors.primaryLight }]}>
+                <Ionicons name="business" size={13} color={colors.primary} />
+                <Text style={[styles.badgeText, { color: colors.primary }]}>SHOWROOM LOCATIONS</Text>
+              </View>
+              <Text style={[styles.badgeSub, { color: colors.muted }]}>
+                {branches.length} Registered Dealerships
+              </Text>
+            </View>
+
+            <Text style={[styles.bannerTitle, { color: colors.ink }]}>
+              Showroom & Service Hub Locations
+            </Text>
+            <Text style={[styles.bannerSub, { color: colors.muted }]}>
+              Manage your network of official Autobahn Mahindra showrooms. Assign sales executives, consultants, and stock inventory to specific branches.
+            </Text>
+          </View>
+
+          <View style={styles.headerActions}>
+            <Pressable
+              style={[styles.staffNavBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+              onPress={() => router.push("/admin-users")}
+            >
+              <Ionicons name="people-outline" size={16} color={colors.primary} />
+              <Text style={[styles.staffNavBtnText, { color: colors.ink }]}>View Staff Locations</Text>
+            </Pressable>
+          </View>
+        </View>
+
         {/* Add Branch Card */}
         {showAddForm && (
           <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={styles.formHeader}>
               <Ionicons name="business" size={20} color={colors.primary} />
-              <Text style={[styles.formTitle, { color: colors.ink }]}>New Showroom or Service Hub</Text>
+              <Text style={[styles.formTitle, { color: colors.ink }]}>Add New Dealership Branch</Text>
             </View>
 
             <View style={styles.formGrid}>
               <View style={styles.formField}>
-                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Branch Name *</Text>
+                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Showroom Branch Name *</Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
-                  placeholder="e.g. Autobahn Central Flagship"
+                  placeholder="e.g. Autobahn South Flagship"
                   placeholderTextColor={colors.muted}
                   value={name}
                   onChangeText={setName}
@@ -136,10 +217,10 @@ export default function AdminBranches() {
 
               <View style={styles.rowFields}>
                 <View style={[styles.formField, { flex: 1 }]}>
-                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>City *</Text>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>City / Region *</Text>
                   <TextInput
                     style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
-                    placeholder="e.g. Mumbai, Pune, Thane"
+                    placeholder="e.g. Mumbai, Pune, Navi Mumbai"
                     placeholderTextColor={colors.muted}
                     value={city}
                     onChangeText={setCity}
@@ -147,7 +228,7 @@ export default function AdminBranches() {
                 </View>
 
                 <View style={[styles.formField, { flex: 1 }]}>
-                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Phone Number</Text>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Contact Phone Number</Text>
                   <TextInput
                     style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
                     placeholder="+91 98200 11223"
@@ -160,10 +241,10 @@ export default function AdminBranches() {
               </View>
 
               <View style={styles.formField}>
-                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Showroom Address</Text>
+                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Full Showroom Address</Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
-                  placeholder="Street address, landmark..."
+                  placeholder="Street address, landmark, building..."
                   placeholderTextColor={colors.muted}
                   value={address}
                   onChangeText={setAddress}
@@ -183,50 +264,173 @@ export default function AdminBranches() {
 
         {/* Branches Grid */}
         <View style={styles.branchesGrid}>
-          {branches.map(branch => (
-            <View
-              key={branch.id}
-              style={[styles.branchCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            >
-              <View style={styles.branchHeader}>
-                <View style={[styles.branchIconBox, { backgroundColor: colors.infoLight }]}>
-                  <Ionicons name="business" size={24} color={colors.info} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.branchName, { color: colors.ink }]}>{branch.name}</Text>
-                  <Text style={[styles.branchCity, { color: colors.muted }]}>
-                    {branch.city} • Active Showroom
-                  </Text>
-                </View>
+          {branches.map(branch => {
+            const isEditing = editingBranchId === branch.id;
+            const assignedStaff = users.filter(u => u.branchId === branch.id);
 
-                <Pressable
-                  style={styles.deleteBtn}
-                  onPress={() => handleDelete(branch)}
-                >
-                  <Ionicons name="trash-outline" size={16} color="#DC2626" />
-                </Pressable>
-              </View>
+            return (
+              <View
+                key={branch.id}
+                style={[styles.branchCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              >
+                {isEditing ? (
+                  <View style={styles.editWrap}>
+                    <Text style={[styles.editTitle, { color: colors.ink }]}>Edit Branch Details</Text>
 
-              <View style={[styles.branchDetailsBox, { backgroundColor: colors.surfaceSubtle }]}>
-                {branch.phone && (
-                  <View style={styles.detailRow}>
-                    <Ionicons name="call-outline" size={14} color={colors.muted} />
-                    <Text style={[styles.detailText, { color: colors.ink }]}>{branch.phone}</Text>
+                    <View style={styles.formField}>
+                      <Text style={[styles.fieldLabel, { color: colors.ink }]}>Branch Name *</Text>
+                      <TextInput
+                        style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                        value={editName}
+                        onChangeText={setEditName}
+                      />
+                    </View>
+
+                    <View style={styles.rowFields}>
+                      <View style={[styles.formField, { flex: 1 }]}>
+                        <Text style={[styles.fieldLabel, { color: colors.ink }]}>City *</Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                          value={editCity}
+                          onChangeText={setEditCity}
+                        />
+                      </View>
+
+                      <View style={[styles.formField, { flex: 1 }]}>
+                        <Text style={[styles.fieldLabel, { color: colors.ink }]}>Phone Number</Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                          value={editPhone}
+                          onChangeText={setEditPhone}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.formField}>
+                      <Text style={[styles.fieldLabel, { color: colors.ink }]}>Address</Text>
+                      <TextInput
+                        style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                        value={editAddress}
+                        onChangeText={setEditAddress}
+                      />
+                    </View>
+
+                    <View style={styles.editActions}>
+                      <Pressable
+                        style={[styles.saveEditBtn, { backgroundColor: colors.primary }]}
+                        onPress={() => handleSaveEditBranch(branch)}
+                      >
+                        <Text style={styles.saveEditBtnText}>Save Changes</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[styles.cancelEditBtn, { borderColor: colors.border }]}
+                        onPress={() => setEditingBranchId(null)}
+                      >
+                        <Text style={[styles.cancelEditText, { color: colors.ink }]}>Cancel</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  <View>
+                    {/* Branch Header */}
+                    <View style={styles.branchHeader}>
+                      <View style={[styles.branchIconBox, { backgroundColor: colors.primaryLight }]}>
+                        <Ionicons name="business" size={24} color={colors.primary} />
+                      </View>
+
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.branchTitleRow}>
+                          <Text style={[styles.branchName, { color: colors.ink }]}>{branch.name}</Text>
+                          <View style={[styles.cityTag, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                            <Text style={[styles.cityTagText, { color: colors.ink }]}>{branch.city}</Text>
+                          </View>
+                        </View>
+                        <Text style={[styles.branchSubText, { color: colors.muted }]}>
+                          Active Mahindra Showroom & Delivery Hub
+                        </Text>
+                      </View>
+
+                      <View style={styles.actionBtnGroup}>
+                        <Pressable
+                          style={styles.editIconBtn}
+                          onPress={() => startEditBranch(branch)}
+                          accessibilityLabel="Edit branch"
+                        >
+                          <Ionicons name="pencil-outline" size={17} color={colors.primary} />
+                        </Pressable>
+
+                        <Pressable
+                          style={styles.deleteBtn}
+                          onPress={() => handleDelete(branch)}
+                          accessibilityLabel="Delete branch"
+                        >
+                          <Ionicons name="trash-outline" size={17} color="#DC2626" />
+                        </Pressable>
+                      </View>
+                    </View>
+
+                    {/* Details Box */}
+                    <View style={[styles.branchDetailsBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                      {branch.address && (
+                        <View style={styles.detailRow}>
+                          <Ionicons name="location-outline" size={15} color={colors.primary} />
+                          <Text style={[styles.detailText, { color: colors.ink }]}>{branch.address}</Text>
+                        </View>
+                      )}
+
+                      {branch.phone && (
+                        <View style={styles.detailRow}>
+                          <Ionicons name="call-outline" size={15} color={colors.muted} />
+                          <Text style={[styles.detailText, { color: colors.ink }]}>{branch.phone}</Text>
+                        </View>
+                      )}
+                    </View>
+
+                    {/* Staff Assigned Section */}
+                    <View style={styles.staffSection}>
+                      <View style={styles.staffSectionHeader}>
+                        <View style={styles.staffCountRow}>
+                          <Ionicons name="people" size={15} color={colors.muted} />
+                          <Text style={[styles.staffCountText, { color: colors.inkSecondary }]}>
+                            {assignedStaff.length} Staff Member{assignedStaff.length === 1 ? "" : "s"} Stationed Here
+                          </Text>
+                        </View>
+
+                        <Pressable
+                          onPress={() => router.push("/admin-users")}
+                          style={styles.assignLink}
+                        >
+                          <Text style={[styles.assignLinkText, { color: colors.primary }]}>
+                            Assign Staff →
+                          </Text>
+                        </Pressable>
+                      </View>
+
+                      {assignedStaff.length > 0 && (
+                        <View style={styles.staffTagsRow}>
+                          {assignedStaff.map(s => (
+                            <View
+                              key={s.id}
+                              style={[styles.staffChip, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                            >
+                              <Text style={[styles.staffChipName, { color: colors.ink }]}>{s.name}</Text>
+                              <Text style={[styles.staffChipRole, { color: colors.muted }]}>
+                                ({s.role === "admin" ? "Manager" : s.role === "super_admin" ? "Admin" : "Sales"})
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+                    </View>
                   </View>
                 )}
-                {branch.address && (
-                  <View style={styles.detailRow}>
-                    <Ionicons name="location-outline" size={14} color={colors.muted} />
-                    <Text style={[styles.detailText, { color: colors.ink }]}>{branch.address}</Text>
-                  </View>
-                )}
               </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
       </ScrollView>
 
-      <BottomBar user={user} />
+      <BottomBar user={currentUser} />
     </View>
   );
 }
@@ -248,7 +452,7 @@ const styles = StyleSheet.create({
   addToggleBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 6,
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 8
@@ -257,6 +461,78 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "800"
+  },
+  headerBanner: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 20,
+    marginBottom: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 16,
+    ...Platform.select({
+      web: {
+        boxShadow: "0 2px 10px rgba(0, 0, 0, 0.04)"
+      },
+      default: {
+        elevation: 2
+      }
+    })
+  },
+  headerLeft: {
+    flex: 1,
+    minWidth: 260
+  },
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 6
+  },
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.5
+  },
+  badgeSub: {
+    fontSize: 12
+  },
+  bannerTitle: {
+    fontSize: 20,
+    fontWeight: "900",
+    letterSpacing: -0.3
+  },
+  bannerSub: {
+    fontSize: 13,
+    marginTop: 4,
+    lineHeight: 18,
+    maxWidth: 560
+  },
+  headerActions: {
+    alignSelf: "center"
+  },
+  staffNavBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  staffNavBtnText: {
+    fontSize: 12.5,
+    fontWeight: "700"
   },
   formCard: {
     borderRadius: 18,
@@ -314,7 +590,7 @@ const styles = StyleSheet.create({
     fontWeight: "800"
   },
   branchesGrid: {
-    gap: 14
+    gap: 16
   },
   branchCard: {
     borderRadius: 18,
@@ -337,22 +613,47 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center"
   },
+  branchTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap"
+  },
   branchName: {
     fontSize: 16,
     fontWeight: "800"
   },
-  branchCity: {
+  cityTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1
+  },
+  cityTagText: {
+    fontSize: 10.5,
+    fontWeight: "800"
+  },
+  branchSubText: {
     fontSize: 12,
     marginTop: 2
+  },
+  actionBtnGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6
+  },
+  editIconBtn: {
+    padding: 6
   },
   deleteBtn: {
     padding: 6
   },
   branchDetailsBox: {
-    marginTop: 12,
-    padding: 10,
+    marginTop: 14,
+    padding: 12,
     borderRadius: 10,
-    gap: 6
+    borderWidth: 1,
+    gap: 8
   },
   detailRow: {
     flexDirection: "row",
@@ -360,6 +661,87 @@ const styles = StyleSheet.create({
     gap: 8
   },
   detailText: {
-    fontSize: 12
+    fontSize: 12.5,
+    flex: 1
+  },
+  staffSection: {
+    marginTop: 12,
+    paddingTop: 10,
+    gap: 8
+  },
+  staffSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between"
+  },
+  staffCountRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6
+  },
+  staffCountText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  assignLink: {
+    paddingVertical: 2
+  },
+  assignLinkText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  staffTagsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 4
+  },
+  staffChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1
+  },
+  staffChipName: {
+    fontSize: 11.5,
+    fontWeight: "700"
+  },
+  staffChipRole: {
+    fontSize: 10.5
+  },
+  editWrap: {
+    gap: 12
+  },
+  editTitle: {
+    fontSize: 16,
+    fontWeight: "800"
+  },
+  editActions: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 6
+  },
+  saveEditBtn: {
+    paddingVertical: 9,
+    paddingHorizontal: 16,
+    borderRadius: 8
+  },
+  saveEditBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "800"
+  },
+  cancelEditBtn: {
+    paddingVertical: 9,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  cancelEditText: {
+    fontSize: 13,
+    fontWeight: "700"
   }
 });

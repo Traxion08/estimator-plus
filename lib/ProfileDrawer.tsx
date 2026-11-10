@@ -12,17 +12,27 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { AppUser, clearSession } from "../data/store";
+import { AppUser, clearSession, Branch, loadBranches } from "../data/store";
 import { useTheme } from "./Theme";
 import { ThemeSwitch } from "./ThemeSwitch";
 
 export function ProfileDrawer({ user }: { user: AppUser | null }) {
   const [open, setOpen] = useState(false);
+  const [userBranch, setUserBranch] = useState<Branch | null>(null);
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
   const drawerWidth = Math.min(380, width * 0.88);
   const slideX = useRef(new Animated.Value(drawerWidth)).current;
+
+  useEffect(() => {
+    if (user?.branchId) {
+      loadBranches().then(branches => {
+        const found = branches.find(b => b.id === user.branchId);
+        if (found) setUserBranch(found);
+      });
+    }
+  }, [user?.branchId]);
 
   const closeDrawer = () => {
     Animated.timing(slideX, {
@@ -123,6 +133,14 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                 <View style={[styles.badge, { backgroundColor: colors.primaryLight }]}>
                   <Text style={[styles.badgeText, { color: colors.primary }]}>{roleLabel}</Text>
                 </View>
+                {userBranch && (
+                  <View style={styles.branchLocationRow}>
+                    <Ionicons name="location" size={12} color="#DC2626" />
+                    <Text style={[styles.branchLocationText, { color: colors.muted }]} numberOfLines={1}>
+                      {userBranch.name} • {userBranch.city}
+                    </Text>
+                  </View>
+                )}
               </View>
               <Pressable
                 onPress={closeDrawer}
@@ -180,6 +198,38 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                 </Pressable>
               )}
 
+              {user?.role === "super_admin" && (
+                <>
+                  <Pressable
+                    style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                    onPress={() => {
+                      closeDrawer();
+                      router.push("/admin-users");
+                    }}
+                  >
+                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Ionicons name="people-outline" size={18} color={colors.primary} />
+                    </View>
+                    <Text style={[styles.menuText, { color: colors.ink }]}>Staff & Locations</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </Pressable>
+
+                  <Pressable
+                    style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                    onPress={() => {
+                      closeDrawer();
+                      router.push("/admin-branches");
+                    }}
+                  >
+                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Ionicons name="business-outline" size={18} color={colors.primary} />
+                    </View>
+                    <Text style={[styles.menuText, { color: colors.ink }]}>Dealership Branches</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </Pressable>
+                </>
+              )}
+
               {canAccessAdmin && (
                 <Pressable
                   style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
@@ -195,6 +245,20 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                   <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                 </Pressable>
               )}
+
+              <Pressable
+                style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                onPress={() => {
+                  closeDrawer();
+                  router.push("/download");
+                }}
+              >
+                <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                  <Ionicons name="download-outline" size={18} color="#DC2626" />
+                </View>
+                <Text style={[styles.menuText, { color: colors.ink }]}>Download Android App</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </Pressable>
 
               <View style={[styles.menuItem, { justifyContent: "space-between" }]}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -327,6 +391,16 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
     textTransform: "uppercase"
+  },
+  branchLocationRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 6
+  },
+  branchLocationText: {
+    fontSize: 11,
+    fontWeight: "600"
   },
   closeBtn: {
     width: 32,

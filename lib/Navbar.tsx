@@ -131,23 +131,23 @@ export function Navbar({
           </View>
         )}
 
-        {/* Right Section: Theme Toggle, Branch Badge, Profile Drawer */}
+        {/* Right Section: Download Button, Theme Toggle, Profile Drawer */}
         <View style={styles.rightSection}>
           {rightAction}
 
-          {/* Download Android App Button */}
+          {/* Download Android App Button with Download Symbol */}
           <Pressable
             onPress={() => router.push("/download")}
             style={({ pressed }) => [
-              styles.appPillBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-              pressed && { opacity: 0.7 }
+              styles.downloadHeaderBtn,
+              pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }
             ]}
-            accessibilityLabel="Download Android App"
+            accessibilityLabel="Download Android App APK"
+            testID="header-download-btn"
           >
-            <Ionicons name="logo-android" size={16} color="#10B981" />
+            <Ionicons name="download-outline" size={17} color="#FFFFFF" />
             {isTablet && (
-              <Text style={[styles.appPillText, { color: colors.ink }]}>Get App</Text>
+              <Text style={styles.downloadHeaderBtnText}>Download App</Text>
             )}
           </Pressable>
 
@@ -277,17 +277,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10
   },
-  appPillBtn: {
+  downloadHeaderBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     paddingVertical: 7,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     borderRadius: 10,
-    borderWidth: 1
+    backgroundColor: "#DC2626",
+    ...Platform.select({
+      web: {
+        boxShadow: "0 2px 8px rgba(220, 38, 38, 0.35)",
+        cursor: "pointer" as any
+      },
+      default: {
+        elevation: 2
+      }
+    })
   },
-  appPillText: {
-    fontSize: 12,
+  downloadHeaderBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12.5,
     fontWeight: "800",
     letterSpacing: 0.2
   },

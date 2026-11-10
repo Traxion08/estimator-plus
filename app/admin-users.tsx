@@ -9,7 +9,8 @@ import {
   TextInput,
   Alert,
   Switch,
-  useWindowDimensions
+  useWindowDimensions,
+  Platform
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -51,6 +52,10 @@ export default function AdminUsers() {
   const [users, setUsers] = useState<AppUser[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
 
+  // Filter & Search states
+  const [selectedBranchFilter, setSelectedBranchFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+
   // Add User Form
   const [showAddForm, setShowAddForm] = useState(false);
   const [name, setName] = useState("");
@@ -65,6 +70,8 @@ export default function AdminUsers() {
   const [editName, setEditName] = useState("");
   const [editPassword, setEditPassword] = useState("");
   const [showEditPassword, setShowEditPassword] = useState(false);
+  const [editBranchId, setEditBranchId] = useState<string | null>(null);
+  const [editRole, setEditRole] = useState<UserRole>("user");
 
   const canManageUsers = currentUser?.role === "super_admin";
 
@@ -73,6 +80,9 @@ export default function AdminUsers() {
     const loadedBranches = await loadBranches();
     setUsers(loadedUsers);
     setBranches(loadedBranches);
+    if (!branchId && loadedBranches.length > 0) {
+      setBranchId(loadedBranches[0].id);
+    }
   };
 
   useEffect(() => {
@@ -105,7 +115,7 @@ export default function AdminUsers() {
       email: email.trim().toLowerCase(),
       password,
       role,
-      branchId,
+      branchId: branchId || null,
       active: true,
       canViewEnquiries: true,
       canViewReports: isManager,
@@ -120,13 +130,15 @@ export default function AdminUsers() {
     setPassword("");
     setShowAddForm(false);
     await refresh();
-    Alert.alert("Account Created", `${newUser.name} has been added as ${role.toUpperCase()}.`);
+    Alert.alert("Account Created", `${newUser.name} has been assigned to branch location.`);
   };
 
   const startEdit = (user: AppUser) => {
     setEditingId(user.id);
     setEditName(user.name);
     setEditPassword("");
+    setEditBranchId(user.branchId || null);
+    setEditRole(user.role);
   };
 
   const saveEdit = async (user: AppUser) => {
@@ -143,12 +155,15 @@ export default function AdminUsers() {
     const updated: AppUser = {
       ...user,
       name: editName.trim(),
-      password: editPassword || user.password
+      password: editPassword || user.password,
+      branchId: editBranchId,
+      role: editRole
     };
 
     await saveUser(updated);
     setEditingId(null);
     await refresh();
+    Alert.alert("Updated", `Staff profile and location updated successfully.`);
   };
 
   const togglePermission = async (user: AppUser, key: PermissionKey) => {
@@ -183,21 +198,51 @@ export default function AdminUsers() {
     );
   };
 
+  // Filtered list of users based on branch location and search query
+  const filteredUsers = users.filter(u => {
+    if (selectedBranchFilter !== "all") {
+      if (selectedBranchFilter === "unassigned") {
+        if (u.branchId) return false;
+      } else {
+        if (u.branchId !== selectedBranchFilter) return false;
+      }
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const branch = branches.find(b => b.id === u.branchId);
+      const matchName = u.name.toLowerCase().includes(q);
+      const matchEmail = u.email.toLowerCase().includes(q);
+      const matchBranch = branch?.name.toLowerCase().includes(q) || branch?.city.toLowerCase().includes(q);
+      if (!matchName && !matchEmail && !matchBranch) return false;
+    }
+    return true;
+  });
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Navbar
         user={currentUser}
-        title="Users & Permissions"
+        title="Staff & Showroom Locations"
         showBack
         rightAction={
           canManageUsers ? (
-            <Pressable
-              style={[styles.addToggleBtn, { backgroundColor: colors.primary }]}
-              onPress={() => setShowAddForm(v => !v)}
-            >
-              <Ionicons name={showAddForm ? "close" : "person-add"} size={16} color="#FFFFFF" />
-              <Text style={styles.addToggleBtnText}>{showAddForm ? "Cancel" : "Add Staff"}</Text>
-            </Pressable>
+            <View style={styles.headerActionRow}>
+              <Pressable
+                style={[styles.headerBranchBtn, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}
+                onPress={() => router.push("/admin-branches")}
+              >
+                <Ionicons name="business-outline" size={15} color={colors.primary} />
+                {isDesktop && <Text style={[styles.headerBranchBtnText, { color: colors.primary }]}>Manage Branches</Text>}
+              </Pressable>
+
+              <Pressable
+                style={[styles.addToggleBtn, { backgroundColor: colors.primary }]}
+                onPress={() => setShowAddForm(v => !v)}
+              >
+                <Ionicons name={showAddForm ? "close" : "person-add"} size={16} color="#FFFFFF" />
+                <Text style={styles.addToggleBtnText}>{showAddForm ? "Cancel" : "Add Staff"}</Text>
+              </Pressable>
+            </View>
           ) : null
         }
       />
@@ -209,6 +254,140 @@ export default function AdminUsers() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Top Overview & Location Header */}
+        <View style={[styles.overviewCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.overviewTop}>
+            <View style={styles.overviewTextCol}>
+              <View style={styles.badgeRow}>
+                <View style={[styles.superBadge, { backgroundColor: colors.primaryLight }]}>
+                  <Ionicons name="shield-checkmark" size={13} color={colors.primary} />
+                  <Text style={[styles.superBadgeText, { color: colors.primary }]}>STAFF & LOCATION DIRECTORY</Text>
+                </View>
+              </View>
+              <Text style={[styles.overviewTitle, { color: colors.ink }]}>
+                Dealership Staff & Branch Locations
+              </Text>
+              <Text style={[styles.overviewSub, { color: colors.muted }]}>
+                Track where each sales executive and manager is stationed across your Mahindra showrooms and service hubs.
+              </Text>
+            </View>
+
+            <Pressable
+              style={[styles.newBranchPill, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
+              onPress={() => router.push("/admin-branches")}
+            >
+              <Ionicons name="business" size={16} color={colors.primary} />
+              <View>
+                <Text style={[styles.newBranchPillTitle, { color: colors.primary }]}>
+                  {branches.length} Branches Active
+                </Text>
+                <Text style={[styles.newBranchPillSub, { color: colors.primary }]}>+ Add New Branch</Text>
+              </View>
+            </Pressable>
+          </View>
+
+          {/* Search Bar */}
+          <View style={[styles.searchBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+            <Ionicons name="search" size={18} color={colors.muted} />
+            <TextInput
+              style={[styles.searchInput, { color: colors.ink }]}
+              placeholder="Search staff by name, email, or showroom city..."
+              placeholderTextColor={colors.muted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery.length > 0 && (
+              <Pressable onPress={() => setSearchQuery("")}>
+                <Ionicons name="close-circle" size={18} color={colors.muted} />
+              </Pressable>
+            )}
+          </View>
+
+          {/* Location Filter Pills */}
+          <View style={styles.filterSection}>
+            <Text style={[styles.filterLabel, { color: colors.muted }]}>FILTER BY LOCATION:</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPillsRow}>
+              <Pressable
+                style={[
+                  styles.filterPill,
+                  { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+                  selectedBranchFilter === "all" && { backgroundColor: colors.primary, borderColor: colors.primary }
+                ]}
+                onPress={() => setSelectedBranchFilter("all")}
+              >
+                <Ionicons
+                  name="globe-outline"
+                  size={14}
+                  color={selectedBranchFilter === "all" ? "#FFFFFF" : colors.ink}
+                />
+                <Text
+                  style={[
+                    styles.filterPillText,
+                    { color: selectedBranchFilter === "all" ? "#FFFFFF" : colors.ink }
+                  ]}
+                >
+                  All Locations ({users.length})
+                </Text>
+              </Pressable>
+
+              {branches.map(b => {
+                const count = users.filter(u => u.branchId === b.id).length;
+                const isSelected = selectedBranchFilter === b.id;
+                return (
+                  <Pressable
+                    key={b.id}
+                    style={[
+                      styles.filterPill,
+                      { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+                      isSelected && { backgroundColor: colors.primary, borderColor: colors.primary }
+                    ]}
+                    onPress={() => setSelectedBranchFilter(b.id)}
+                  >
+                    <Ionicons
+                      name="location"
+                      size={14}
+                      color={isSelected ? "#FFFFFF" : colors.primary}
+                    />
+                    <Text
+                      style={[
+                        styles.filterPillText,
+                        { color: isSelected ? "#FFFFFF" : colors.ink }
+                      ]}
+                    >
+                      {b.city} • {b.name} ({count})
+                    </Text>
+                  </Pressable>
+                );
+              })}
+
+              {users.some(u => !u.branchId) && (
+                <Pressable
+                  style={[
+                    styles.filterPill,
+                    { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+                    selectedBranchFilter === "unassigned" && { backgroundColor: "#DC2626", borderColor: "#DC2626" }
+                  ]}
+                  onPress={() => setSelectedBranchFilter("unassigned")}
+                >
+                  <Ionicons
+                    name="alert-circle-outline"
+                    size={14}
+                    color={selectedBranchFilter === "unassigned" ? "#FFFFFF" : "#DC2626"}
+                  />
+                  <Text
+                    style={[
+                      styles.filterPillText,
+                      { color: selectedBranchFilter === "unassigned" ? "#FFFFFF" : colors.ink }
+                    ]}
+                  >
+                    Unassigned ({users.filter(u => !u.branchId).length})
+                  </Text>
+                </Pressable>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+
         {/* Add Staff Form */}
         {showAddForm && canManageUsers && (
           <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -283,29 +462,47 @@ export default function AdminUsers() {
                 </View>
               </View>
 
-              {/* Branch Assignment */}
-              {branches.length > 0 && (
-                <View style={styles.formField}>
-                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Showroom Branch</Text>
+              {/* Branch / Location Assignment */}
+              <View style={styles.formField}>
+                <View style={styles.fieldLabelRow}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Assigned Showroom Branch & City *</Text>
+                  <Pressable onPress={() => router.push("/admin-branches")}>
+                    <Text style={[styles.subLinkText, { color: colors.primary }]}>+ Add New Branch</Text>
+                  </Pressable>
+                </View>
+
+                {branches.length === 0 ? (
+                  <Text style={{ color: colors.muted, fontSize: 13 }}>No branches found. Please add a branch first.</Text>
+                ) : (
                   <View style={styles.roleChoiceRow}>
                     {branches.map(b => (
                       <Pressable
                         key={b.id}
                         style={[
-                          styles.roleChip,
+                          styles.branchSelectChip,
                           { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
                           branchId === b.id && { backgroundColor: colors.primary, borderColor: colors.primary }
                         ]}
                         onPress={() => setBranchId(b.id)}
                       >
-                        <Text style={[styles.roleChipText, { color: branchId === b.id ? "#FFFFFF" : colors.ink }]}>
-                          {b.name}
-                        </Text>
+                        <Ionicons
+                          name="location-sharp"
+                          size={14}
+                          color={branchId === b.id ? "#FFFFFF" : colors.primary}
+                        />
+                        <View>
+                          <Text style={[styles.branchSelectChipName, { color: branchId === b.id ? "#FFFFFF" : colors.ink }]}>
+                            {b.name}
+                          </Text>
+                          <Text style={[styles.branchSelectChipCity, { color: branchId === b.id ? "rgba(255,255,255,0.8)" : colors.muted }]}>
+                            {b.city}
+                          </Text>
+                        </View>
                       </Pressable>
                     ))}
                   </View>
-                </View>
-              )}
+                )}
+              </View>
             </View>
 
             <Pressable
@@ -313,162 +510,269 @@ export default function AdminUsers() {
               onPress={handleCreateUser}
             >
               <Ionicons name="checkmark" size={18} color="#FFFFFF" />
-              <Text style={styles.saveBtnText}>Create Account</Text>
+              <Text style={styles.saveBtnText}>Create Account & Assign Location</Text>
             </Pressable>
           </View>
         )}
 
         {/* Users List */}
         <View style={styles.usersList}>
-          {users.map(u => {
-            const isEditing = editingId === u.id;
-            const branch = branches.find(b => b.id === u.branchId);
+          {filteredUsers.length === 0 ? (
+            <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Ionicons name="people-outline" size={36} color={colors.muted} />
+              <Text style={[styles.emptyTitle, { color: colors.ink }]}>No Staff Found</Text>
+              <Text style={[styles.emptySub, { color: colors.muted }]}>
+                No staff members match the selected location or search term.
+              </Text>
+            </View>
+          ) : (
+            filteredUsers.map(u => {
+              const isEditing = editingId === u.id;
+              const branch = branches.find(b => b.id === u.branchId);
 
-            return (
-              <View
-                key={u.id}
-                style={[styles.userCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-              >
-                {isEditing ? (
-                  <View style={styles.editWrap}>
-                    <Text style={[styles.editTitle, { color: colors.ink }]}>Update {u.email}</Text>
-                    <TextInput
-                      style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
-                      placeholder="Full Name"
-                      value={editName}
-                      onChangeText={setEditName}
-                    />
-                    <View style={styles.passwordBox}>
-                      <TextInput
-                        style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink, paddingRight: 44 }]}
-                        placeholder="New Password (leave blank to keep)"
-                        placeholderTextColor={colors.muted}
-                        secureTextEntry={!showEditPassword}
-                        value={editPassword}
-                        onChangeText={setEditPassword}
-                      />
-                      <PasswordEye
-                        enabled={editPassword.length > 0}
-                        visible={showEditPassword}
-                        onPress={() => setShowEditPassword(v => !v)}
-                      />
-                    </View>
-                    <View style={styles.editActions}>
-                      <Pressable
-                        style={[styles.saveEditBtn, { backgroundColor: colors.primary }]}
-                        onPress={() => saveEdit(u)}
-                      >
-                        <Text style={styles.saveEditBtnText}>Save</Text>
-                      </Pressable>
-                      <Pressable
-                        style={[styles.cancelEditBtn, { borderColor: colors.border }]}
-                        onPress={() => setEditingId(null)}
-                      >
-                        <Text style={[styles.cancelEditText, { color: colors.ink }]}>Cancel</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                ) : (
-                  <View>
-                    {/* Header Row */}
-                    <View style={styles.userCardHeader}>
-                      <View style={styles.userAvatarWrap}>
-                        <View style={[styles.userAvatar, { backgroundColor: colors.primary }]}>
-                          <Text style={styles.userAvatarText}>{u.name.slice(0, 2).toUpperCase()}</Text>
-                        </View>
-                        <View>
-                          <Text style={[styles.userName, { color: colors.ink }]}>{u.name}</Text>
-                          <Text style={[styles.userEmail, { color: colors.muted }]}>
-                            {u.email} {branch ? `• ${branch.name}` : ""}
-                          </Text>
+              return (
+                <View
+                  key={u.id}
+                  style={[styles.userCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                >
+                  {isEditing ? (
+                    <View style={styles.editWrap}>
+                      <Text style={[styles.editTitle, { color: colors.ink }]}>Edit Staff & Location: {u.email}</Text>
+
+                      <View style={styles.formField}>
+                        <Text style={[styles.fieldLabel, { color: colors.ink }]}>Staff Name</Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                          placeholder="Full Name"
+                          value={editName}
+                          onChangeText={setEditName}
+                        />
+                      </View>
+
+                      <View style={styles.formField}>
+                        <Text style={[styles.fieldLabel, { color: colors.ink }]}>New Password (leave blank to keep)</Text>
+                        <View style={styles.passwordBox}>
+                          <TextInput
+                            style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink, paddingRight: 44 }]}
+                            placeholder="New Password (optional)"
+                            placeholderTextColor={colors.muted}
+                            secureTextEntry={!showEditPassword}
+                            value={editPassword}
+                            onChangeText={setEditPassword}
+                          />
+                          <PasswordEye
+                            enabled={editPassword.length > 0}
+                            visible={showEditPassword}
+                            onPress={() => setShowEditPassword(v => !v)}
+                          />
                         </View>
                       </View>
 
-                      <View style={styles.roleTagWrap}>
-                        <View
-                          style={[
-                            styles.rolePill,
-                            u.role === "super_admin"
-                              ? { backgroundColor: colors.primaryLight }
-                              : u.role === "admin"
-                              ? { backgroundColor: colors.infoLight }
-                              : { backgroundColor: colors.surfaceSubtle }
-                          ]}
+                      {/* Edit Role */}
+                      {u.role !== "super_admin" && (
+                        <View style={styles.formField}>
+                          <Text style={[styles.fieldLabel, { color: colors.ink }]}>Role</Text>
+                          <View style={styles.roleChoiceRow}>
+                            {(["admin", "user"] as UserRole[]).map(r => (
+                              <Pressable
+                                key={r}
+                                style={[
+                                  styles.roleChip,
+                                  { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+                                  editRole === r && { backgroundColor: colors.primary, borderColor: colors.primary }
+                                ]}
+                                onPress={() => setEditRole(r)}
+                              >
+                                <Text style={[styles.roleChipText, { color: editRole === r ? "#FFFFFF" : colors.ink }]}>
+                                  {r === "admin" ? "Branch Manager" : "Sales Executive"}
+                                </Text>
+                              </Pressable>
+                            ))}
+                          </View>
+                        </View>
+                      )}
+
+                      {/* Edit Location / Branch Assignment */}
+                      <View style={styles.formField}>
+                        <Text style={[styles.fieldLabel, { color: colors.ink }]}>Assigned Dealership Branch Location</Text>
+                        <View style={styles.roleChoiceRow}>
+                          {branches.map(b => (
+                            <Pressable
+                              key={b.id}
+                              style={[
+                                styles.branchSelectChip,
+                                { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+                                editBranchId === b.id && { backgroundColor: colors.primary, borderColor: colors.primary }
+                              ]}
+                              onPress={() => setEditBranchId(b.id)}
+                            >
+                              <Ionicons
+                                name="location-sharp"
+                                size={14}
+                                color={editBranchId === b.id ? "#FFFFFF" : colors.primary}
+                              />
+                              <View>
+                                <Text style={[styles.branchSelectChipName, { color: editBranchId === b.id ? "#FFFFFF" : colors.ink }]}>
+                                  {b.name}
+                                </Text>
+                                <Text style={[styles.branchSelectChipCity, { color: editBranchId === b.id ? "rgba(255,255,255,0.8)" : colors.muted }]}>
+                                  {b.city}
+                                </Text>
+                              </View>
+                            </Pressable>
+                          ))}
+                        </View>
+                      </View>
+
+                      <View style={styles.editActions}>
+                        <Pressable
+                          style={[styles.saveEditBtn, { backgroundColor: colors.primary }]}
+                          onPress={() => saveEdit(u)}
                         >
-                          <Text
+                          <Text style={styles.saveEditBtnText}>Save Changes</Text>
+                        </Pressable>
+                        <Pressable
+                          style={[styles.cancelEditBtn, { borderColor: colors.border }]}
+                          onPress={() => setEditingId(null)}
+                        >
+                          <Text style={[styles.cancelEditText, { color: colors.ink }]}>Cancel</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : (
+                    <View>
+                      {/* Header Row */}
+                      <View style={styles.userCardHeader}>
+                        <View style={styles.userAvatarWrap}>
+                          <View style={[styles.userAvatar, { backgroundColor: colors.primary }]}>
+                            <Text style={styles.userAvatarText}>{u.name.slice(0, 2).toUpperCase()}</Text>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.userName, { color: colors.ink }]}>{u.name}</Text>
+                            <Text style={[styles.userEmail, { color: colors.muted }]}>{u.email}</Text>
+                          </View>
+                        </View>
+
+                        <View style={styles.roleTagWrap}>
+                          <View
                             style={[
-                              styles.rolePillText,
+                              styles.rolePill,
                               u.role === "super_admin"
-                                ? { color: colors.primary }
+                                ? { backgroundColor: colors.primaryLight }
                                 : u.role === "admin"
-                                ? { color: colors.info }
-                                : { color: colors.inkSecondary }
+                                ? { backgroundColor: colors.infoLight }
+                                : { backgroundColor: colors.surfaceSubtle }
                             ]}
                           >
-                            {u.role === "super_admin"
-                              ? "SUPER ADMIN"
-                              : u.role === "admin"
-                              ? "BRANCH MANAGER"
-                              : "SALES REP"}
+                            <Text
+                              style={[
+                                styles.rolePillText,
+                                u.role === "super_admin"
+                                  ? { color: colors.primary }
+                                  : u.role === "admin"
+                                  ? { color: colors.info }
+                                  : { color: colors.inkSecondary }
+                              ]}
+                            >
+                              {u.role === "super_admin"
+                                ? "SUPER ADMIN"
+                                : u.role === "admin"
+                                ? "BRANCH MANAGER"
+                                : "SALES EXECUTIVE"}
+                            </Text>
+                          </View>
+
+                          {canManageUsers && u.role !== "super_admin" && (
+                            <Pressable
+                              style={styles.deleteUserBtn}
+                              onPress={() => handleDeleteUser(u)}
+                              accessibilityLabel="Delete staff account"
+                            >
+                              <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                            </Pressable>
+                          )}
+                        </View>
+                      </View>
+
+                      {/* Staff Branch & Location Card Badge */}
+                      <View style={[styles.locationCardBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                        <Ionicons
+                          name="location"
+                          size={18}
+                          color={branch ? "#DC2626" : colors.muted}
+                        />
+                        <View style={{ flex: 1 }}>
+                          <View style={styles.branchTitleRow}>
+                            <Text style={[styles.branchTitleText, { color: colors.ink }]}>
+                              {branch ? branch.name : "Unassigned Showroom Branch"}
+                            </Text>
+                            {branch && (
+                              <View style={[styles.cityBadge, { backgroundColor: colors.primaryLight }]}>
+                                <Text style={[styles.cityBadgeText, { color: colors.primary }]}>
+                                  {branch.city.toUpperCase()}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+
+                          <Text style={[styles.branchAddressText, { color: colors.muted }]}>
+                            {branch?.address ? branch.address : "Please assign a branch to this staff member"}
+                          </Text>
+
+                          {branch?.phone && (
+                            <Text style={[styles.branchPhoneText, { color: colors.inkSecondary }]}>
+                              📞 {branch.phone}
+                            </Text>
+                          )}
+                        </View>
+                      </View>
+
+                      {/* Quick Edit Location Trigger */}
+                      {canManageUsers && (
+                        <Pressable style={styles.editCredsBtn} onPress={() => startEdit(u)}>
+                          <Ionicons name="pencil-outline" size={14} color={colors.primary} />
+                          <Text style={[styles.editCredsBtnText, { color: colors.primary }]}>
+                            Change Location / Edit Credentials
+                          </Text>
+                        </Pressable>
+                      )}
+
+                      {/* Permissions Matrix */}
+                      {u.role === "super_admin" ? (
+                        <View style={[styles.superAdminNotice, { backgroundColor: colors.surfaceSubtle }]}>
+                          <Ionicons name="shield-checkmark" size={16} color={colors.primary} />
+                          <Text style={[styles.superAdminNoticeText, { color: colors.ink }]}>
+                            Full Unrestricted Access across all Dealership Showrooms, Master Data, and Quotations.
                           </Text>
                         </View>
-
-                        {canManageUsers && u.role !== "super_admin" && (
-                          <Pressable
-                            style={styles.deleteUserBtn}
-                            onPress={() => handleDeleteUser(u)}
-                          >
-                            <Ionicons name="trash-outline" size={16} color="#DC2626" />
-                          </Pressable>
-                        )}
-                      </View>
-                    </View>
-
-                    {/* Edit Trigger */}
-                    {canManageUsers && (
-                      <Pressable style={styles.editCredsBtn} onPress={() => startEdit(u)}>
-                        <Ionicons name="key-outline" size={13} color={colors.primary} />
-                        <Text style={[styles.editCredsBtnText, { color: colors.primary }]}>
-                          Edit Name / Password
-                        </Text>
-                      </Pressable>
-                    )}
-
-                    {/* Permissions Matrix */}
-                    {u.role === "super_admin" ? (
-                      <View style={[styles.superAdminNotice, { backgroundColor: colors.surfaceSubtle }]}>
-                        <Ionicons name="shield-checkmark" size={16} color={colors.primary} />
-                        <Text style={[styles.superAdminNoticeText, { color: colors.ink }]}>
-                          Full Unrestricted Access to every module, branch, and data master.
-                        </Text>
-                      </View>
-                    ) : (
-                      <View style={[styles.permMatrix, { borderTopColor: colors.border }]}>
-                        <Text style={[styles.permTitle, { color: colors.muted }]}>
-                          MODULE ACCESS PERMISSIONS
-                        </Text>
-                        {permissionOptions.map(perm => (
-                          <View key={perm.key} style={styles.permRow}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={[styles.permLabel, { color: colors.ink }]}>{perm.label}</Text>
-                              <Text style={[styles.permDesc, { color: colors.muted }]}>{perm.desc}</Text>
+                      ) : (
+                        <View style={[styles.permMatrix, { borderTopColor: colors.border }]}>
+                          <Text style={[styles.permTitle, { color: colors.muted }]}>
+                            MODULE ACCESS PERMISSIONS
+                          </Text>
+                          {permissionOptions.map(perm => (
+                            <View key={perm.key} style={styles.permRow}>
+                              <View style={{ flex: 1 }}>
+                                <Text style={[styles.permLabel, { color: colors.ink }]}>{perm.label}</Text>
+                                <Text style={[styles.permDesc, { color: colors.muted }]}>{perm.desc}</Text>
+                              </View>
+                              <Switch
+                                disabled={!canManageUsers}
+                                value={u[perm.key]}
+                                onValueChange={() => togglePermission(u, perm.key)}
+                                trackColor={{ false: colors.border, true: colors.primary }}
+                                thumbColor="#FFFFFF"
+                              />
                             </View>
-                            <Switch
-                              disabled={!canManageUsers}
-                              value={u[perm.key]}
-                              onValueChange={() => togglePermission(u, perm.key)}
-                              trackColor={{ false: colors.border, true: colors.primary }}
-                              thumbColor="#FFFFFF"
-                            />
-                          </View>
-                        ))}
-                      </View>
-                    )}
-                  </View>
-                )}
-              </View>
-            );
-          })}
+                          ))}
+                        </View>
+                      )}
+                    </View>
+                  )}
+                </View>
+              );
+            })
+          )}
         </View>
       </ScrollView>
 
@@ -491,6 +795,24 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     padding: 24
   },
+  headerActionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8
+  },
+  headerBranchBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 7,
+    paddingHorizontal: 11,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  headerBranchBtnText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
   addToggleBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -503,6 +825,115 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "800"
+  },
+  overviewCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 18,
+    marginBottom: 20,
+    gap: 16,
+    ...Platform.select({
+      web: {
+        boxShadow: "0 2px 10px rgba(0, 0, 0, 0.04)"
+      },
+      default: {
+        elevation: 2
+      }
+    })
+  },
+  overviewTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 14
+  },
+  overviewTextCol: {
+    flex: 1,
+    minWidth: 260
+  },
+  badgeRow: {
+    flexDirection: "row",
+    marginBottom: 6
+  },
+  superBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6
+  },
+  superBadgeText: {
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.5
+  },
+  overviewTitle: {
+    fontSize: 20,
+    fontWeight: "900",
+    letterSpacing: -0.3
+  },
+  overviewSub: {
+    fontSize: 13,
+    marginTop: 4,
+    lineHeight: 18
+  },
+  newBranchPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1
+  },
+  newBranchPillTitle: {
+    fontSize: 13,
+    fontWeight: "800"
+  },
+  newBranchPillSub: {
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: 1
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13.5
+  },
+  filterSection: {
+    gap: 8
+  },
+  filterLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.6
+  },
+  filterPillsRow: {
+    gap: 8,
+    paddingBottom: 4
+  },
+  filterPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  filterPillText: {
+    fontSize: 12,
+    fontWeight: "700"
   },
   formCard: {
     borderRadius: 18,
@@ -530,8 +961,17 @@ const styles = StyleSheet.create({
   formField: {
     gap: 6
   },
+  fieldLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between"
+  },
   fieldLabel: {
     fontSize: 12.5,
+    fontWeight: "700"
+  },
+  subLinkText: {
+    fontSize: 12,
     fontWeight: "700"
   },
   input: {
@@ -550,14 +990,31 @@ const styles = StyleSheet.create({
     flexWrap: "wrap"
   },
   roleChip: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
     borderRadius: 8,
     borderWidth: 1
   },
   roleChipText: {
     fontSize: 12,
     fontWeight: "700"
+  },
+  branchSelectChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  branchSelectChipName: {
+    fontSize: 12.5,
+    fontWeight: "700"
+  },
+  branchSelectChipCity: {
+    fontSize: 11,
+    marginTop: 1
   },
   saveBtn: {
     flexDirection: "row",
@@ -575,6 +1032,21 @@ const styles = StyleSheet.create({
   },
   usersList: {
     gap: 14
+  },
+  emptyCard: {
+    padding: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: "center",
+    gap: 8
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: "800"
+  },
+  emptySub: {
+    fontSize: 13,
+    textAlign: "center"
   },
   userCard: {
     borderRadius: 18,
@@ -598,9 +1070,9 @@ const styles = StyleSheet.create({
     flex: 1
   },
   userAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: "center",
     justifyContent: "center"
   },
@@ -614,7 +1086,7 @@ const styles = StyleSheet.create({
     fontWeight: "800"
   },
   userEmail: {
-    fontSize: 12,
+    fontSize: 12.5,
     marginTop: 2
   },
   roleTagWrap: {
@@ -623,22 +1095,62 @@ const styles = StyleSheet.create({
     gap: 8
   },
   rolePill: {
-    paddingVertical: 3,
+    paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: 6
   },
   rolePillText: {
     fontSize: 10,
-    fontWeight: "800"
+    fontWeight: "800",
+    letterSpacing: 0.4
   },
   deleteUserBtn: {
     padding: 4
   },
+  locationCardBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 12
+  },
+  branchTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap"
+  },
+  branchTitleText: {
+    fontSize: 13.5,
+    fontWeight: "800"
+  },
+  cityBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4
+  },
+  cityBadgeText: {
+    fontSize: 9.5,
+    fontWeight: "900",
+    letterSpacing: 0.5
+  },
+  branchAddressText: {
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 16
+  },
+  branchPhoneText: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    marginTop: 4
+  },
   editCredsBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    marginTop: 10,
+    gap: 5,
+    marginTop: 12,
     alignSelf: "flex-start"
   },
   editCredsBtnText: {
@@ -683,34 +1195,35 @@ const styles = StyleSheet.create({
     marginTop: 1
   },
   editWrap: {
-    gap: 10
+    gap: 12
   },
   editTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "800"
   },
   editActions: {
     flexDirection: "row",
-    gap: 8
+    gap: 8,
+    marginTop: 6
   },
   saveEditBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
+    paddingVertical: 9,
+    paddingHorizontal: 18,
     borderRadius: 8
   },
   saveEditBtnText: {
     color: "#FFFFFF",
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "800"
   },
   cancelEditBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
+    paddingVertical: 9,
+    paddingHorizontal: 18,
     borderRadius: 8,
     borderWidth: 1
   },
   cancelEditText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "700"
   }
 });

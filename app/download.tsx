@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -8,92 +8,143 @@ import {
   useWindowDimensions,
   Platform,
   Linking,
-  Alert
+  Alert,
+  Image,
+  TextInput
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { BrandLogo } from "../lib/BrandLogo";
+import { loadSession, AppUser } from "../data/store";
+
+const CUSTOM_APK_URL_KEY = "autobahn_custom_apk_download_url";
 
 export default function DownloadPage() {
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
-  const [copied, setCopied] = useState(false);
 
-  // Direct download URL for the APK
-  const apkDownloadUrl =
+  const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [customUrl, setCustomUrl] = useState("");
+  const [isEditingUrl, setIsEditingUrl] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  // Compute default local/hosted download URL
+  const defaultApkUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/downloads/autobahn-mahindra.apk`
       : "/downloads/autobahn-mahindra.apk";
 
-  const handleDownload = () => {
-    if (Platform.OS === "web") {
-      // Create download trigger on web
-      const link = document.createElement("a");
-      link.href = apkDownloadUrl;
-      link.download = "autobahn-mahindra-estimator.apk";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+  const activeApkUrl = customUrl.trim() || defaultApkUrl;
+
+  useEffect(() => {
+    loadSession().then(u => setCurrentUser(u));
+    AsyncStorage.getItem(CUSTOM_APK_URL_KEY).then(saved => {
+      if (saved) setCustomUrl(saved);
+    });
+  }, []);
+
+  const handleSaveCustomUrl = async () => {
+    if (customUrl.trim()) {
+      await AsyncStorage.setItem(CUSTOM_APK_URL_KEY, customUrl.trim());
+      Alert.alert("URL Updated", "Mobile APK download URL has been updated.");
     } else {
-      Linking.openURL(apkDownloadUrl).catch(() => {
-        Alert.alert("Download", "APK download started in browser.");
-      });
+      await AsyncStorage.removeItem(CUSTOM_APK_URL_KEY);
+      Alert.alert("Reset", "Download URL restored to default server APK package.");
+    }
+    setIsEditingUrl(false);
+  };
+
+  const handleDownload = () => {
+    setDownloading(true);
+    try {
+      if (Platform.OS === "web") {
+        // Create an explicit download link
+        const a = document.createElement("a");
+        a.href = activeApkUrl;
+        a.download = "autobahn-mahindra.apk";
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        // Also initiate location fallback if needed
+        setTimeout(() => {
+          setDownloading(false);
+        }, 1500);
+      } else {
+        Linking.openURL(activeApkUrl).catch(() => {
+          Alert.alert("Download Initiated", "Check your mobile browser downloads.");
+        });
+        setDownloading(false);
+      }
+    } catch (e) {
+      setDownloading(false);
+      Alert.alert("Download Triggered", "If download doesn't start, please copy the direct APK link below.");
     }
   };
 
   const handleShareWhatsApp = () => {
     const text = encodeURIComponent(
-      `🚗 *Autobahn Mahindra Accessories Estimator*\n\nDownload the official Android mobile app for dealership staff:\n${apkDownloadUrl}\n\n• Live Real-time Sync\n• Customer Quotations & PDF\n• Stock & Pricing Updates`
+      `🚗 *Autobahn Mahindra Accessories Estimator*\n\nDownload the official Android mobile app for dealership staff:\n${activeApkUrl}\n\n• Live Real-time Supabase Cloud Sync\n• Customer Quotations & PDF Generator\n• Stock & Pricing Updates`
     );
     Linking.openURL(`https://wa.me/?text=${text}`);
   };
 
   const handleCopyLink = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(apkDownloadUrl);
+      navigator.clipboard.writeText(activeApkUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 3000);
     } else {
-      Alert.alert("Link Copied", apkDownloadUrl);
+      Alert.alert("APK Link", activeApkUrl);
     }
   };
+
+  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=${encodeURIComponent(
+    activeApkUrl
+  )}`;
+
+  const isSuperAdmin = currentUser?.role === "super_admin";
 
   const steps = [
     {
       step: "1",
       icon: "cloud-download-outline" as const,
       title: "Download the APK",
-      desc: "Tap the 'Download Android APK' button above to save the installation file onto your device."
+      desc: "Click 'Download Android APK' or scan the QR code using your Android camera."
     },
     {
       step: "2",
       icon: "shield-checkmark-outline" as const,
-      title: "Allow Installation",
-      desc: "If Android prompts 'File might be harmful', tap 'Download anyway'. When opening, allow installation from your browser."
+      title: "Allow Unknown Sources",
+      desc: "If Android prompts 'File might be harmful', tap 'Download anyway'. When opening, allow installation."
     },
     {
       step: "3",
       icon: "checkmark-circle-outline" as const,
-      title: "Tap Install & Launch",
-      desc: "Tap Open -> Install. Once installed, tap Open to launch the Autobahn Mahindra workspace."
+      title: "Tap Install & Open",
+      desc: "Tap Open -> Install. Once installed, launch the Autobahn Mahindra workspace."
     },
     {
       step: "4",
       icon: "sync-outline" as const,
       title: "Real-Time Cloud Connected",
-      desc: "Sign in with your staff account. All vehicles, prices, and enquiries will sync live with HQ."
+      desc: "Sign in with your staff account (admin@autobahn.local). All branches, vehicles, and quotes sync live."
     }
   ];
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <StatusBar style={mode === "dark" ? "light" : "dark"} />
-      <Navbar user={null} showBack onBackPress={() => router.replace("/")} />
+      <Navbar user={currentUser} showBack onBackPress={() => router.replace("/")} />
 
       <ScrollView
         contentContainerStyle={[
@@ -108,7 +159,7 @@ export default function DownloadPage() {
             <View style={styles.badgeRow}>
               <View style={styles.dealerBadge}>
                 <Ionicons name="logo-android" size={14} color="#10B981" />
-                <Text style={styles.dealerBadgeText}>OFFICIAL ANDROID APPLICATION</Text>
+                <Text style={styles.dealerBadgeText}>OFFICIAL ANDROID ENTERPRISE BUILD</Text>
               </View>
             </View>
 
@@ -128,10 +179,12 @@ export default function DownloadPage() {
                 ]}
                 onPress={handleDownload}
               >
-                <Ionicons name="download" size={22} color="#FFFFFF" />
+                <Ionicons name="download" size={24} color="#FFFFFF" />
                 <View style={styles.downloadBtnCol}>
-                  <Text style={styles.downloadBtnMain}>Download Android APK</Text>
-                  <Text style={styles.downloadBtnSub}>v1.0.0 Enterprise • Direct Install</Text>
+                  <Text style={styles.downloadBtnMain}>
+                    {downloading ? "Starting Download..." : "Download Android APK"}
+                  </Text>
+                  <Text style={styles.downloadBtnSub}>v1.0.0 Enterprise • autobahn-mahindra.apk</Text>
                 </View>
               </Pressable>
 
@@ -156,7 +209,7 @@ export default function DownloadPage() {
               <Text style={styles.metaDot}>•</Text>
               <View style={styles.metaItem}>
                 <Ionicons name="cube-outline" size={14} color="#94A3B8" />
-                <Text style={styles.metaText}>Size: ~45 MB</Text>
+                <Text style={styles.metaText}>Ready to Install</Text>
               </View>
               <Text style={styles.metaDot}>•</Text>
               <View style={styles.metaItem}>
@@ -166,34 +219,102 @@ export default function DownloadPage() {
             </View>
           </View>
 
-          {/* Share & Copy Link Section */}
+          {/* QR Code & Share Link Section */}
           <View style={[styles.shareSection, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={styles.shareTextCol}>
-              <Text style={[styles.shareTitle, { color: colors.ink }]}>Distribute to Dealership Team</Text>
-              <Text style={[styles.shareSub, { color: colors.muted }]}>
-                Share this page or the direct download link with your sales executives.
+            <View style={styles.qrCol}>
+              <View style={[styles.qrBox, { backgroundColor: "#FFFFFF" }]}>
+                <Image
+                  source={{ uri: qrCodeUrl }}
+                  style={styles.qrImage}
+                  resizeMode="contain"
+                />
+              </View>
+              <Text style={[styles.qrNote, { color: colors.muted }]}>
+                Scan with Android camera to download directly on your phone
               </Text>
             </View>
 
-            <Pressable
-              style={[styles.copyBtn, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}
-              onPress={handleCopyLink}
-            >
-              <Ionicons
-                name={copied ? "checkmark" : "copy-outline"}
-                size={16}
-                color={copied ? colors.success : colors.ink}
-              />
-              <Text style={[styles.copyBtnText, { color: copied ? colors.success : colors.ink }]}>
-                {copied ? "Link Copied!" : "Copy APK Link"}
+            <View style={styles.shareTextCol}>
+              <Text style={[styles.shareTitle, { color: colors.ink }]}>Distribute to Dealership Team</Text>
+              <Text style={[styles.shareSub, { color: colors.muted }]}>
+                Share this direct download link with sales executives across all branch showrooms.
               </Text>
-            </Pressable>
+
+              <View style={[styles.urlDisplayBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                <Text style={[styles.urlDisplayText, { color: colors.ink }]} numberOfLines={1}>
+                  {activeApkUrl}
+                </Text>
+              </View>
+
+              <View style={styles.copyRow}>
+                <Pressable
+                  style={[styles.copyBtn, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}
+                  onPress={handleCopyLink}
+                >
+                  <Ionicons
+                    name={copied ? "checkmark" : "copy-outline"}
+                    size={16}
+                    color={copied ? colors.success : colors.ink}
+                  />
+                  <Text style={[styles.copyBtnText, { color: copied ? colors.success : colors.ink }]}>
+                    {copied ? "Link Copied!" : "Copy APK Link"}
+                  </Text>
+                </Pressable>
+
+                {isSuperAdmin && (
+                  <Pressable
+                    style={[styles.editUrlBtn, { borderColor: colors.border }]}
+                    onPress={() => setIsEditingUrl(v => !v)}
+                  >
+                    <Ionicons name="settings-outline" size={15} color={colors.primary} />
+                    <Text style={[styles.editUrlBtnText, { color: colors.primary }]}>
+                      {isEditingUrl ? "Cancel" : "Configure Custom URL"}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+
+              {/* Super Admin Custom URL Input */}
+              {isEditingUrl && isSuperAdmin && (
+                <View style={[styles.customUrlBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                  <Text style={[styles.customUrlLabel, { color: colors.ink }]}>
+                    Custom APK / EAS Cloud Build URL (Optional)
+                  </Text>
+                  <TextInput
+                    style={[styles.customUrlInput, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="https://expo.dev/artifacts/eas/...apk or GitHub release URL"
+                    placeholderTextColor={colors.muted}
+                    value={customUrl}
+                    onChangeText={setCustomUrl}
+                    autoCapitalize="none"
+                  />
+                  <View style={styles.customUrlActions}>
+                    <Pressable
+                      style={[styles.saveUrlBtn, { backgroundColor: colors.primary }]}
+                      onPress={handleSaveCustomUrl}
+                    >
+                      <Text style={styles.saveUrlBtnText}>Save URL</Text>
+                    </Pressable>
+                    <Pressable
+                      style={[styles.resetUrlBtn, { borderColor: colors.border }]}
+                      onPress={() => {
+                        setCustomUrl("");
+                        AsyncStorage.removeItem(CUSTOM_APK_URL_KEY);
+                        setIsEditingUrl(false);
+                      }}
+                    >
+                      <Text style={[styles.resetUrlBtnText, { color: colors.muted }]}>Reset to Default</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+            </View>
           </View>
         </View>
 
         {/* Installation Instructions */}
         <Text style={[styles.sectionHeading, { color: colors.ink }]}>
-          How to Install on Android Phone
+          How to Install on Android Phone or Tablet
         </Text>
 
         <View style={styles.stepsGrid}>
@@ -217,6 +338,24 @@ export default function DownloadPage() {
           ))}
         </View>
 
+        {/* EAS Build Information for Admin */}
+        {isSuperAdmin && (
+          <View style={[styles.easCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.easCardHeader}>
+              <Ionicons name="terminal-outline" size={20} color={colors.primary} />
+              <Text style={[styles.easCardTitle, { color: colors.ink }]}>
+                Building New Cloud APKs with EAS
+              </Text>
+            </View>
+            <Text style={[styles.easCardDesc, { color: colors.muted }]}>
+              Whenever you commit updates to GitHub, you can compile an official standalone Android APK using Expo Application Services (EAS):
+            </Text>
+            <View style={styles.codeSnippet}>
+              <Text style={styles.codeSnippetText}>npx eas-cli build -p android --profile preview</Text>
+            </View>
+          </View>
+        )}
+
         {/* Security Note */}
         <View style={[styles.securityNotice, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
           <Ionicons name="shield-checkmark" size={24} color="#10B981" />
@@ -231,7 +370,7 @@ export default function DownloadPage() {
         </View>
       </ScrollView>
 
-      <BottomBar user={null} />
+      <BottomBar user={currentUser} />
     </View>
   );
 }
@@ -327,7 +466,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     ...Platform.select({
       web: {
-        boxShadow: "0 4px 14px rgba(220, 38, 38, 0.4)"
+        boxShadow: "0 4px 14px rgba(220, 38, 38, 0.4)",
+        cursor: "pointer" as any
       },
       default: {
         elevation: 4
@@ -356,7 +496,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#25D366",
     paddingVertical: 14,
     paddingHorizontal: 20,
-    borderRadius: 14
+    borderRadius: 14,
+    ...Platform.select({
+      web: {
+        cursor: "pointer" as any
+      }
+    })
   },
   whatsappBtnText: {
     color: "#FFFFFF",
@@ -383,38 +528,142 @@ const styles = StyleSheet.create({
     color: "#475569"
   },
   shareSection: {
-    padding: 20,
+    padding: 24,
     borderWidth: 1,
     borderTopWidth: 0,
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
     flexWrap: "wrap",
-    gap: 16
+    gap: 24
+  },
+  qrCol: {
+    alignItems: "center",
+    gap: 8,
+    maxWidth: 200
+  },
+  qrBox: {
+    width: 170,
+    height: 170,
+    borderRadius: 12,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    alignItems: "center",
+    justifyContent: "center",
+    ...Platform.select({
+      web: {
+        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)"
+      }
+    })
+  },
+  qrImage: {
+    width: "100%",
+    height: "100%"
+  },
+  qrNote: {
+    fontSize: 11,
+    textAlign: "center",
+    lineHeight: 15
   },
   shareTextCol: {
     flex: 1,
-    minWidth: 240
+    minWidth: 260
   },
   shareTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "800"
   },
   shareSub: {
+    fontSize: 12.5,
+    marginTop: 3,
+    lineHeight: 18
+  },
+  urlDisplayBox: {
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginTop: 12,
+    marginBottom: 10
+  },
+  urlDisplayText: {
     fontSize: 12,
-    marginTop: 2
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace"
+  },
+  copyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flexWrap: "wrap"
   },
   copyBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingVertical: 10,
+    paddingVertical: 9,
     paddingHorizontal: 16,
     borderRadius: 10,
     borderWidth: 1
   },
   copyBtnText: {
     fontSize: 13,
+    fontWeight: "700"
+  },
+  editUrlBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  editUrlBtnText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  customUrlBox: {
+    marginTop: 14,
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 8
+  },
+  customUrlLabel: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  customUrlInput: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 13
+  },
+  customUrlActions: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 4
+  },
+  saveUrlBtn: {
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 8
+  },
+  saveUrlBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  resetUrlBtn: {
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  resetUrlBtnText: {
+    fontSize: 12,
     fontWeight: "700"
   },
   sectionHeading: {
@@ -461,6 +710,38 @@ const styles = StyleSheet.create({
   stepDesc: {
     fontSize: 12,
     lineHeight: 18
+  },
+  easCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 18,
+    marginBottom: 20,
+    gap: 8
+  },
+  easCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8
+  },
+  easCardTitle: {
+    fontSize: 14,
+    fontWeight: "800"
+  },
+  easCardDesc: {
+    fontSize: 12,
+    lineHeight: 17
+  },
+  codeSnippet: {
+    backgroundColor: "#0F172A",
+    borderRadius: 8,
+    padding: 10,
+    marginTop: 4
+  },
+  codeSnippetText: {
+    color: "#38BDF8",
+    fontSize: 12,
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+    fontWeight: "600"
   },
   securityNotice: {
     flexDirection: "row",

@@ -220,9 +220,9 @@ export default function Admin() {
                 <Ionicons name="people-outline" size={24} color="#7C3AED" />
               </View>
               <View style={styles.cardInfo}>
-                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Users & Permissions</Text>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Users & Showroom Locations</Text>
                 <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Configure staff logins, password reset, role matrix, and module access
+                  Configure staff logins, password reset, role matrix, and branch location assignments
                 </Text>
               </View>
               <View style={styles.countTag}>
@@ -245,9 +245,9 @@ export default function Admin() {
                 <Ionicons name="business-outline" size={24} color="#0284C7" />
               </View>
               <View style={styles.cardInfo}>
-                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Dealership Branches</Text>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Dealership Branches & Locations</Text>
                 <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Configure showroom locations, service centres, and phone numbers
+                  Add and configure showroom branches, service centres, and phone numbers
                 </Text>
               </View>
               <View style={styles.countTag}>
