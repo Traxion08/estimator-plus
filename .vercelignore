@@ -1,4 +1,4 @@
-Dockerfile*
-docker-compose*
-.dockerignore
-backend/Dockerfile*
+.git
+node_modules
+dist
+.expo
