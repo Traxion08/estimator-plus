@@ -20,7 +20,8 @@ import {
   loadStock,
   loadVehicles,
   loadAccessories,
-  Vehicle
+  Vehicle,
+  subscribeToRealtime
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
@@ -46,6 +47,16 @@ export default function Home() {
     loadStock().then(items => setStockTotal(items.reduce((s, i) => s + i.quantity, 0)));
     loadVehicles().then(setVehicleList);
     loadAccessories().then(items => setAccessoriesCount(items.length));
+
+    // Live real-time sync across web & mobile devices
+    const unsubscribe = subscribeToRealtime((table) => {
+      if (table === "enquiries") loadEnquiries().then(setEnquiries);
+      if (table === "stock_records") loadStock().then(items => setStockTotal(items.reduce((s, i) => s + i.quantity, 0)));
+      if (table === "vehicles") loadVehicles().then(setVehicleList);
+      if (table === "accessories") loadAccessories().then(items => setAccessoriesCount(items.length));
+    });
+
+    return unsubscribe;
   }, []);
 
   const dueFollowUps = enquiries.filter(

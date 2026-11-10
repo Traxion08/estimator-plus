@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import { supabase } from "../lib/supabase";
 
 export type Vehicle = {
   id: number;
@@ -281,8 +282,50 @@ function normalizeUser(user: AppUser): AppUser {
   };
 }
 
+// ---------------------- REALTIME SUBSCRIPTION ----------------------
+export function subscribeToRealtime(
+  callback: (table: string, eventType: string, record: any) => void
+) {
+  try {
+    const channel = supabase
+      .channel("public-db-sync")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public" },
+        payload => {
+          callback(payload.table, payload.eventType, payload.new || payload.old);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  } catch {
+    return () => {};
+  }
+}
+
 // ---------------------- VEHICLES ----------------------
 export async function loadVehicles(): Promise<Vehicle[]> {
+  try {
+    const { data, error } = await supabase.from("vehicles").select("*").order("id", { ascending: true });
+    if (!error && data && data.length) {
+      vehicles = data.map((v: any) => ({
+        id: Number(v.id) || 1,
+        model: v.model,
+        variant: v.variant,
+        year: v.year || 2026,
+        category: v.category || "SUV",
+        fuel: v.fuel || "Diesel",
+        transmission: v.transmission || "Automatic",
+        active: v.active !== false
+      }));
+      await writeStored(VEHICLES_KEY, JSON.stringify(vehicles));
+      return vehicles;
+    }
+  } catch {}
+
   const stored = await readList<Vehicle>(VEHICLES_KEY);
   if (stored.length) {
     vehicles = stored;
@@ -304,6 +347,19 @@ export async function saveVehicle(vehicle: Vehicle): Promise<void> {
   else current.push(vehicle);
   vehicles = current;
   await writeStored(VEHICLES_KEY, JSON.stringify(current));
+
+  try {
+    await supabase.from("vehicles").upsert({
+      id: String(vehicle.id),
+      model: vehicle.model,
+      variant: vehicle.variant,
+      year: vehicle.year,
+      category: vehicle.category,
+      fuel: vehicle.fuel,
+      transmission: vehicle.transmission,
+      active: vehicle.active !== false
+    });
+  } catch {}
 }
 
 export async function deleteVehicle(id: number): Promise<void> {
@@ -311,10 +367,34 @@ export async function deleteVehicle(id: number): Promise<void> {
   const filtered = current.filter(item => item.id !== id);
   vehicles = filtered;
   await writeStored(VEHICLES_KEY, JSON.stringify(filtered));
+
+  try {
+    await supabase.from("vehicles").delete().eq("id", String(id));
+  } catch {}
 }
 
 // ---------------------- ACCESSORIES ----------------------
 export async function loadAccessories(): Promise<Accessory[]> {
+  try {
+    const { data, error } = await supabase.from("accessories").select("*").order("id", { ascending: true });
+    if (!error && data && data.length) {
+      accessories = data.map((a: any) => ({
+        id: Number(a.id) || 1,
+        name: a.name,
+        code: a.code,
+        category: a.category,
+        price: Number(a.price) || 0,
+        install: Number(a.install_cost) || 0,
+        gst: Number(a.gst_percent) || 18,
+        vehicleIds: Array.isArray(a.compatible_vehicles) ? a.compatible_vehicles.map((v: any) => Number(v) || 1) : [1,2,3,4,5,6,7,8],
+        description: a.description || "",
+        inStock: a.in_stock !== false
+      }));
+      await writeStored(ACCESSORIES_KEY, JSON.stringify(accessories));
+      return accessories;
+    }
+  } catch {}
+
   const stored = await readList<Accessory>(ACCESSORIES_KEY);
   if (stored.length) {
     accessories = stored;
@@ -336,6 +416,22 @@ export async function saveAccessory(accessory: Accessory): Promise<void> {
   else current.push(accessory);
   accessories = current;
   await writeStored(ACCESSORIES_KEY, JSON.stringify(current));
+
+  try {
+    await supabase.from("accessories").upsert({
+      id: String(accessory.id),
+      name: accessory.name,
+      code: accessory.code,
+      category: accessory.category,
+      price: accessory.price,
+      install_cost: accessory.install,
+      gst_percent: accessory.gst,
+      compatible_vehicles: accessory.vehicleIds.map(String),
+      description: accessory.description || "",
+      in_stock: accessory.inStock !== false,
+      active: true
+    });
+  } catch {}
 }
 
 export async function deleteAccessory(id: number): Promise<void> {
@@ -343,10 +439,36 @@ export async function deleteAccessory(id: number): Promise<void> {
   const filtered = current.filter(item => item.id !== id);
   accessories = filtered;
   await writeStored(ACCESSORIES_KEY, JSON.stringify(filtered));
+
+  try {
+    await supabase.from("accessories").delete().eq("id", String(id));
+  } catch {}
 }
 
 // ---------------------- USERS ----------------------
 export async function loadUsers(): Promise<AppUser[]> {
+  try {
+    const { data, error } = await supabase.from("app_users").select("*");
+    if (!error && data && data.length) {
+      const mapped = data.map((u: any) => normalizeUser({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        password: u.password,
+        role: u.role,
+        branchId: u.branch_id,
+        active: u.active !== false,
+        canViewEnquiries: u.can_view_enquiries !== false,
+        canViewReports: u.can_view_reports !== false,
+        canViewUsers: u.can_view_users !== false,
+        canManageAccessoryPrices: u.can_manage_accessory_prices !== false,
+        canManageStock: u.can_manage_stock !== false
+      }));
+      await writeStored(USERS_KEY, JSON.stringify(mapped));
+      return mapped;
+    }
+  } catch {}
+
   const users = await readList<AppUser>(USERS_KEY);
   if (users.length) return users.map(normalizeUser);
   await writeStored(USERS_KEY, JSON.stringify(defaultUsers));
@@ -358,12 +480,33 @@ export async function saveUser(user: AppUser): Promise<void> {
   const normalized = normalizeUser(user);
   const updated = [normalized, ...users.filter(item => item.id !== user.id)];
   await writeStored(USERS_KEY, JSON.stringify(updated));
+
+  try {
+    await supabase.from("app_users").upsert({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      password: user.password,
+      role: user.role,
+      branch_id: user.branchId,
+      active: user.active,
+      can_view_enquiries: user.canViewEnquiries,
+      can_view_reports: user.canViewReports,
+      can_view_users: user.canViewUsers,
+      can_manage_accessory_prices: user.canManageAccessoryPrices,
+      can_manage_stock: user.canManageStock
+    });
+  } catch {}
 }
 
 export async function deleteUser(id: string): Promise<void> {
   const users = await loadUsers();
   const filtered = users.filter(item => item.id !== id);
   await writeStored(USERS_KEY, JSON.stringify(filtered));
+
+  try {
+    await supabase.from("app_users").delete().eq("id", id);
+  } catch {}
 }
 
 export async function authenticate(email: string, password: string): Promise<AppUser | null> {
@@ -396,6 +539,22 @@ export async function clearSession(): Promise<void> {
 
 // ---------------------- BRANCHES ----------------------
 export async function loadBranches(): Promise<Branch[]> {
+  try {
+    const { data, error } = await supabase.from("branches").select("*");
+    if (!error && data && data.length) {
+      const mapped = data.map((b: any) => ({
+        id: b.id,
+        name: b.name,
+        city: b.city,
+        active: true,
+        phone: b.phone || "",
+        address: b.address || ""
+      }));
+      await writeStored(BRANCHES_KEY, JSON.stringify(mapped));
+      return mapped;
+    }
+  } catch {}
+
   const branches = await readList<Branch>(BRANCHES_KEY);
   if (branches.length) return branches;
   await writeStored(BRANCHES_KEY, JSON.stringify(defaultBranches));
@@ -406,16 +565,47 @@ export async function saveBranch(branch: Branch): Promise<void> {
   const branches = await loadBranches();
   const updated = [branch, ...branches.filter(item => item.id !== branch.id)];
   await writeStored(BRANCHES_KEY, JSON.stringify(updated));
+
+  try {
+    await supabase.from("branches").upsert({
+      id: branch.id,
+      name: branch.name,
+      city: branch.city,
+      phone: branch.phone,
+      address: branch.address
+    });
+  } catch {}
 }
 
 export async function deleteBranch(id: string): Promise<void> {
   const branches = await loadBranches();
   const filtered = branches.filter(item => item.id !== id);
   await writeStored(BRANCHES_KEY, JSON.stringify(filtered));
+
+  try {
+    await supabase.from("branches").delete().eq("id", id);
+  } catch {}
 }
 
 // ---------------------- STOCK ----------------------
 export async function loadStock(): Promise<StockRecord[]> {
+  try {
+    const { data, error } = await supabase.from("stock_records").select("*").order("inward_date", { ascending: false });
+    if (!error && data && data.length) {
+      const mapped: StockRecord[] = data.map((s: any) => ({
+        id: s.id,
+        accessoryId: Number(s.accessory_id) || 1,
+        quantity: Number(s.quantity) || 0,
+        supplier: s.supplier || "Mahindra Genuine Spares",
+        receivedAt: s.inward_date || new Date().toISOString(),
+        reference: s.reference || "",
+        notes: s.notes || ""
+      }));
+      await writeStored(STOCK_KEY, JSON.stringify(mapped));
+      return mapped;
+    }
+  } catch {}
+
   const records = await readList<StockRecord>(STOCK_KEY);
   if (records.length) return records;
   await writeStored(STOCK_KEY, JSON.stringify(defaultStock));
@@ -426,16 +616,62 @@ export async function saveStock(record: StockRecord): Promise<void> {
   const records = await loadStock();
   const updated = [record, ...records.filter(item => item.id !== record.id)];
   await writeStored(STOCK_KEY, JSON.stringify(updated));
+
+  try {
+    await supabase.from("stock_records").upsert({
+      id: record.id,
+      accessory_id: String(record.accessoryId),
+      accessory_name: `Accessory #${record.accessoryId}`,
+      quantity: record.quantity,
+      supplier: record.supplier,
+      reference: record.reference,
+      notes: record.notes,
+      inward_date: record.receivedAt || new Date().toISOString()
+    });
+  } catch {}
 }
 
 export async function deleteStock(id: string): Promise<void> {
   const records = await loadStock();
   const updated = records.filter(item => item.id !== id);
   await writeStored(STOCK_KEY, JSON.stringify(updated));
+
+  try {
+    await supabase.from("stock_records").delete().eq("id", id);
+  } catch {}
 }
 
 // ---------------------- ENQUIRIES ----------------------
 export async function loadEnquiries(): Promise<CustomerEnquiry[]> {
+  try {
+    const { data, error } = await supabase.from("enquiries").select("*").order("created_at", { ascending: false });
+    if (!error && data && data.length) {
+      const mapped: CustomerEnquiry[] = data.map((row: any) => ({
+        id: row.id,
+        customerName: row.customer_name,
+        phone: row.phone,
+        email: row.email || "",
+        notes: row.notes || "",
+        vehicleId: Number(row.vehicle_id) || 1,
+        accessoryIds: Array.isArray(row.items) ? row.items.map((i: any) => i.accessoryId) : [],
+        items: row.items || [],
+        subtotal: Number(row.subtotal) || 0,
+        discount: Number(row.discount) || 0,
+        gst: Number(row.gst) || 0,
+        total: Number(row.total) || 0,
+        status: row.status || "new",
+        createdAt: row.created_at || new Date().toISOString(),
+        followUpAt: row.follow_up_at || null,
+        followUpNotes: row.follow_up_notes || "",
+        createdByUserId: row.created_by || "staff",
+        createdByName: "Sales Staff",
+        branchName: row.branch_name || "Autobahn Central Flagship"
+      }));
+      await writeStored(ENQUIRIES_KEY, JSON.stringify(mapped));
+      return mapped;
+    }
+  } catch {}
+
   const enquiries = await readList<CustomerEnquiry>(ENQUIRIES_KEY);
   if (enquiries.length) {
     return enquiries.map(item => ({
@@ -455,10 +691,38 @@ export async function saveEnquiry(enquiry: CustomerEnquiry): Promise<void> {
   const enquiries = await loadEnquiries();
   const updated = [enquiry, ...enquiries.filter(item => item.id !== enquiry.id)];
   await writeStored(ENQUIRIES_KEY, JSON.stringify(updated));
+
+  try {
+    await supabase.from("enquiries").upsert({
+      id: enquiry.id,
+      customer_name: enquiry.customerName,
+      phone: enquiry.phone,
+      email: enquiry.email || "",
+      vehicle_id: String(enquiry.vehicleId),
+      vehicle_name: enquiry.vehicleId ? `Mahindra Model #${enquiry.vehicleId}` : "Mahindra",
+      items: enquiry.items || [],
+      subtotal: enquiry.subtotal,
+      discount: enquiry.discount || 0,
+      gst: enquiry.gst,
+      total: enquiry.total,
+      status: enquiry.status,
+      notes: enquiry.notes || "",
+      follow_up_at: enquiry.followUpAt,
+      follow_up_notes: enquiry.followUpNotes || "",
+      branch_id: "b1",
+      branch_name: enquiry.branchName || "Autobahn Central Flagship",
+      created_by: enquiry.createdByUserId || "staff",
+      updated_at: new Date().toISOString()
+    });
+  } catch {}
 }
 
 export async function deleteEnquiry(id: string): Promise<void> {
   const enquiries = await loadEnquiries();
   const filtered = enquiries.filter(item => item.id !== id);
   await writeStored(ENQUIRIES_KEY, JSON.stringify(filtered));
+
+  try {
+    await supabase.from("enquiries").delete().eq("id", id);
+  } catch {}
 }

@@ -25,7 +25,8 @@ import {
   loadVehicles,
   Vehicle,
   deleteEnquiry,
-  AppUser
+  AppUser,
+  subscribeToRealtime
 } from "../data/store";
 import { Navbar } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
@@ -64,6 +65,14 @@ export default function Enquiries() {
         setAccessoryList(loadedAccessories);
       }
     );
+
+    // Realtime live sync across devices
+    const unsubscribe = subscribeToRealtime((table) => {
+      if (table === "enquiries") {
+        loadEnquiries().then(setItems);
+      }
+    });
+    return unsubscribe;
   }, []);
 
   const dueCount = useMemo(() => {
