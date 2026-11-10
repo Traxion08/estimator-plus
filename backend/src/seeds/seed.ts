@@ -17,15 +17,15 @@ async function seed() {
 
   try {
     // Create users
-    const adminPasswordHash = await bcrypt.hash('Admin@123', 10);
-    const userPasswordHash = await bcrypt.hash('User@123', 10);
+    const adminPasswordHash = await bcrypt.hash('admin@123', 10);
+    const userPasswordHash = await bcrypt.hash('user@123', 10);
 
     await userRepo.delete({});
     await userRepo.save([
       {
         id: uuidv4(),
         name: 'Super Admin',
-        email: 'admin@accessory.local',
+        email: 'admin@autobahn.local',
         passwordHash: adminPasswordHash,
         role: 'super_admin',
         active: true,

@@ -86,7 +86,7 @@ export default function Login() {
               <Ionicons name="mail-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
-                placeholder="admin@accessory.local"
+                placeholder="admin@autobahn.local"
                 placeholderTextColor="#64748B"
                 autoCapitalize="none"
                 keyboardType="email-address"

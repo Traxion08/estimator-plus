@@ -158,10 +158,10 @@ INSERT INTO public.accessories (id, name, code, category, price, install_cost, g
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.app_users (id, email, name, role, password, branch_id, active, can_view_enquiries, can_view_reports, can_view_users, can_manage_accessory_prices, can_manage_stock) VALUES
-  ('super-admin', 'admin@accessory.local', 'Vikram Malhotra', 'super_admin', 'admin123', 'b1', true, true, true, true, true, true),
+  ('super-admin', 'admin@autobahn.local', 'Super Admin', 'super_admin', 'admin@123', 'b1', true, true, true, true, true, true),
   ('admin-rohit', 'manager@accessory.local', 'Rohit Deshmukh', 'admin', 'manager123', 'b1', true, true, true, false, true, true),
   ('user-priya', 'priya@accessory.local', 'Priya Kulkarni', 'user', 'user123', 'b2', true, true, false, false, false, false)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET password = EXCLUDED.password, email = EXCLUDED.email;
 
 INSERT INTO public.stock_records (id, accessory_id, accessory_name, quantity, supplier, reference, notes) VALUES
   ('s1', '1', '7D All-Weather Floor Mats', 18, 'Mahindra OEM Pune', 'PO-2026-081', 'Fresh stock received for XUV 3XO batch'),
