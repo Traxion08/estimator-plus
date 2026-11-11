@@ -1,0 +1,491 @@
+'use client'
+
+import React, { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { supabase } from '@/lib/supabase'
+import { Enquiry } from '@/lib/types'
+import { formatRupee, formatDate, getStatusBadge } from '@/lib/utils'
+import {
+  MessageSquare,
+  Users,
+  MapPin,
+  Package,
+  TrendingUp,
+  ArrowRight,
+  RefreshCw,
+  Clock,
+  Sparkles,
+} from 'lucide-react'
+import {
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  Legend,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+} from 'recharts'
+
+interface DashboardStats {
+  totalEnquiries: number
+  newEnquiries: number
+  activeStaff: number
+  totalBranches: number
+  totalStockItems: number
+}
+
+interface StatusChartData {
+  name: string
+  value: number
+  color: string
+}
+
+interface DayTrendData {
+  date: string
+  displayDate: string
+  count: number
+}
+
+const STATUS_COLORS: Record<string, string> = {
+  new: '#3b82f6', // blue
+  follow_up: '#f59e0b', // amber
+  contacted: '#10b981', // emerald
+  closed: '#6b7280', // gray
+}
+
+export default function DashboardPage() {
+  const [mounted, setMounted] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [stats, setStats] = useState<DashboardStats>({
+    totalEnquiries: 0,
+    newEnquiries: 0,
+    activeStaff: 0,
+    totalBranches: 0,
+    totalStockItems: 0,
+  })
+  const [statusChart, setStatusChart] = useState<StatusChartData[]>([])
+  const [trendChart, setTrendChart] = useState<DayTrendData[]>([])
+  const [recentEnquiries, setRecentEnquiries] = useState<Enquiry[]>([])
+
+  const fetchDashboardData = async () => {
+    try {
+      // 1. Fetch Enquiries count & status breakdown
+      const { data: enquiriesData, error: enqError } = await supabase
+        .from('enquiries')
+        .select('*')
+        .order('created_at', { ascending: false })
+
+      const enquiries: Enquiry[] = enquiriesData || []
+      const totalEnquiries = enquiries.length
+      const newCount = enquiries.filter((e) => (e.status || 'new').toLowerCase() === 'new').length
+      const followUpCount = enquiries.filter((e) => ['follow_up', 'followup'].includes((e.status || '').toLowerCase())).length
+      const contactedCount = enquiries.filter((e) => (e.status || '').toLowerCase() === 'contacted').length
+      const closedCount = enquiries.filter((e) => (e.status || '').toLowerCase() === 'closed').length
+
+      const pieData: StatusChartData[] = [
+        { name: 'New', value: newCount, color: STATUS_COLORS.new },
+        { name: 'Follow Up', value: followUpCount, color: STATUS_COLORS.follow_up },
+        { name: 'Contacted', value: contactedCount, color: STATUS_COLORS.contacted },
+        { name: 'Closed', value: closedCount, color: STATUS_COLORS.closed },
+      ].filter((item) => item.value > 0)
+
+      // Fallback empty data if 0
+      if (pieData.length === 0) {
+        pieData.push({ name: 'No Enquiries', value: 1, color: '#374151' })
+      }
+
+      // Trend over last 7 days
+      const daysMap: Record<string, { display: string; count: number }> = {}
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date()
+        d.setDate(d.getDate() - i)
+        const key = d.toISOString().split('T')[0]
+        const display = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' })
+        daysMap[key] = { display, count: 0 }
+      }
+
+      enquiries.forEach((item) => {
+        if (item.created_at) {
+          const dayKey = item.created_at.split('T')[0]
+          if (daysMap[dayKey]) {
+            daysMap[dayKey].count += 1
+          }
+        }
+      })
+
+      const trendData: DayTrendData[] = Object.keys(daysMap).map((key) => ({
+        date: key,
+        displayDate: daysMap[key].display,
+        count: daysMap[key].count,
+      }))
+
+      // 2. Fetch Active Staff
+      const { data: staffData } = await supabase
+        .from('app_users')
+        .select('id, active')
+        .eq('active', true)
+
+      // 3. Fetch Branches count
+      const { count: branchCount } = await supabase
+        .from('branches')
+        .select('*', { count: 'exact', head: true })
+
+      // 4. Fetch Stock Records sum of quantity
+      const { data: stockData } = await supabase
+        .from('stock_records')
+        .select('quantity')
+
+      const totalStock = (stockData || []).reduce((acc, curr) => acc + (Number(curr.quantity) || 0), 0)
+
+      setStats({
+        totalEnquiries,
+        newEnquiries: newCount,
+        activeStaff: staffData?.length || 0,
+        totalBranches: branchCount || 0,
+        totalStockItems: totalStock,
+      })
+      setStatusChart(pieData)
+      setTrendChart(trendData)
+      setRecentEnquiries(enquiries.slice(0, 5))
+    } catch (err) {
+      console.error('Error loading dashboard data:', err)
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }
+
+  useEffect(() => {
+    setMounted(true)
+    fetchDashboardData()
+  }, [])
+
+  const handleRefresh = () => {
+    setRefreshing(true)
+    fetchDashboardData()
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner / Welcome */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-gray-800">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-white">
+              Super Admin Executive Dashboard
+            </h1>
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-600/20 text-red-400 border border-red-500/30">
+              <Sparkles className="w-3 h-3 text-red-500" />
+              Live Mahindra Telemetry
+            </span>
+          </div>
+          <p className="text-xs text-gray-400 mt-1">
+            Real-time overview of customer enquiries, multi-branch operations, and inventory.
+          </p>
+        </div>
+
+        <button
+          onClick={handleRefresh}
+          disabled={refreshing}
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-800 text-xs font-medium text-gray-300 hover:text-white transition-colors"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-red-500' : ''}`} />
+          <span>{refreshing ? 'Refreshing...' : 'Refresh Data'}</span>
+        </button>
+      </div>
+
+      {/* 4 Stat Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Total Enquiries */}
+        <div className="bg-gray-900 border border-gray-800 hover:border-gray-700/80 rounded-2xl p-5 transition-all shadow-sm relative overflow-hidden group">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-gray-400">Total Enquiries</span>
+            <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 group-hover:scale-105 transition-transform">
+              <MessageSquare className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-bold text-white">
+              {loading ? '—' : stats.totalEnquiries}
+            </div>
+            <div className="flex items-center gap-1.5 mt-1 text-xs">
+              <span className="font-semibold text-blue-400">
+                {stats.newEnquiries} new
+              </span>
+              <span className="text-gray-300">awaiting follow up</span>
+            </div>
+          </div>
+          <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-full blur-2xl pointer-events-none" />
+        </div>
+
+        {/* Card 2: Active Staff */}
+        <div className="bg-gray-900 border border-gray-800 hover:border-gray-700/80 rounded-2xl p-5 transition-all shadow-sm relative overflow-hidden group">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-gray-400">Active Staff</span>
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+              <Users className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-bold text-white">
+              {loading ? '—' : stats.activeStaff}
+            </div>
+            <div className="flex items-center gap-1.5 mt-1 text-xs text-gray-300">
+              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Across all branches</span>
+            </div>
+          </div>
+          <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full blur-2xl pointer-events-none" />
+        </div>
+
+        {/* Card 3: Total Branches */}
+        <div className="bg-gray-900 border border-gray-800 hover:border-gray-700/80 rounded-2xl p-5 transition-all shadow-sm relative overflow-hidden group">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-gray-400">Total Branches</span>
+            <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 group-hover:scale-105 transition-transform">
+              <MapPin className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-bold text-white">
+              {loading ? '—' : stats.totalBranches}
+            </div>
+            <div className="text-xs text-gray-300 mt-1">
+              Mumbai, Pune & Thane Hubs
+            </div>
+          </div>
+          <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500/5 rounded-full blur-2xl pointer-events-none" />
+        </div>
+
+        {/* Card 4: Total Stock Items */}
+        <div className="bg-gray-900 border border-gray-800 hover:border-gray-700/80 rounded-2xl p-5 transition-all shadow-sm relative overflow-hidden group">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-gray-400">Total Stock Items</span>
+            <div className="w-10 h-10 rounded-xl bg-red-600/10 border border-red-500/20 flex items-center justify-center text-red-500 group-hover:scale-105 transition-transform">
+              <Package className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-bold text-white">
+              {loading ? '—' : stats.totalStockItems.toLocaleString('en-IN')}
+            </div>
+            <div className="text-xs text-gray-300 mt-1">
+              Recorded physical inventory
+            </div>
+          </div>
+          <div className="absolute top-0 right-0 w-24 h-24 bg-red-600/5 rounded-full blur-2xl pointer-events-none" />
+        </div>
+      </div>
+
+      {/* Charts Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-7 gap-6">
+        {/* Left Chart: Enquiries over last 7 days (Area Chart) - 4 cols */}
+        <div className="lg:col-span-4 bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-sm flex flex-col">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-red-500" />
+                Enquiry Trend (Last 7 Days)
+              </h2>
+              <p className="text-xs text-gray-400 mt-0.5">
+                New estimate requests received per day
+              </p>
+            </div>
+          </div>
+
+          <div className="h-64 w-full flex-1 min-h-[250px]">
+            {mounted ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={trendChart}
+                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="enquiryGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#DC2626" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#DC2626" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
+                  <XAxis
+                    dataKey="displayDate"
+                    stroke="#6b7280"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    stroke="#6b7280"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    allowDecimals={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#111827',
+                      borderColor: '#374151',
+                      borderRadius: '0.75rem',
+                      color: '#fff',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="count"
+                    name="Enquiries"
+                    stroke="#DC2626"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#enquiryGradient)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-gray-500 text-xs">
+                Loading chart...
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Chart: Enquiries by Status (Pie Chart) - 3 cols */}
+        <div className="lg:col-span-3 bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-sm flex flex-col">
+          <div className="mb-2">
+            <h2 className="text-sm font-semibold text-white">Enquiries by Status</h2>
+            <p className="text-xs text-gray-400 mt-0.5">Distribution across pipeline</p>
+          </div>
+
+          <div className="h-64 w-full flex-1 min-h-[250px] relative">
+            {mounted ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={statusChart}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="45%"
+                    innerRadius={55}
+                    outerRadius={80}
+                    paddingAngle={3}
+                  >
+                    {statusChart.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#111827',
+                      borderColor: '#374151',
+                      borderRadius: '0.75rem',
+                      color: '#fff',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Legend
+                    verticalAlign="bottom"
+                    iconType="circle"
+                    formatter={(value) => (
+                      <span className="text-xs text-gray-300 ml-1">{value}</span>
+                    )}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-gray-500 text-xs">
+                Loading chart...
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Enquiries Table */}
+      <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-sm">
+        <div className="p-5 border-b border-gray-800 flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Recent Customer Enquiries</h2>
+            <p className="text-xs text-gray-400 mt-0.5">Latest generated accessory estimates</p>
+          </div>
+          <Link
+            href="/enquiries"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-500 hover:text-red-400 transition-colors"
+          >
+            <span>View All</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-gray-950/50 text-gray-400 border-b border-gray-800/80">
+              <tr>
+                <th className="px-5 py-3 font-semibold uppercase tracking-wider">Customer</th>
+                <th className="px-5 py-3 font-semibold uppercase tracking-wider">Vehicle Model</th>
+                <th className="px-5 py-3 font-semibold uppercase tracking-wider">Estimate Value</th>
+                <th className="px-5 py-3 font-semibold uppercase tracking-wider">Status</th>
+                <th className="px-5 py-3 font-semibold uppercase tracking-wider">Date</th>
+                <th className="px-5 py-3 font-semibold uppercase tracking-wider text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-800/60">
+              {recentEnquiries.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-8 text-gray-500">
+                    {loading ? 'Loading enquiries...' : 'No customer enquiries recorded yet.'}
+                  </td>
+                </tr>
+              ) : (
+                recentEnquiries.map((enq) => {
+                  const badge = getStatusBadge(enq.status)
+                  return (
+                    <tr
+                      key={enq.id}
+                      className="hover:bg-gray-800/40 transition-colors group"
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="font-semibold text-white">{enq.customer_name}</div>
+                        <div className="text-[11px] text-gray-400">{enq.phone}</div>
+                      </td>
+                      <td className="px-5 py-3.5 text-gray-300 font-medium">
+                        {enq.vehicle_name}
+                      </td>
+                      <td className="px-5 py-3.5 text-white font-semibold">
+                        {formatRupee(enq.total)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium ${badge.className}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
+                          {badge.label}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-gray-400">
+                        {formatDate(enq.created_at)}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <Link
+                          href="/enquiries"
+                          className="inline-flex items-center text-xs text-gray-400 hover:text-white transition-colors"
+                        >
+                          View Details
+                        </Link>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  )
+}

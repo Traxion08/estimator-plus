@@ -9,6 +9,7 @@
   ],
   "exclude": [
     "backend",
+    "admin",
     "node_modules",
     "dist"
   ]

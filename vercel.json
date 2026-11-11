@@ -8,6 +8,9 @@
     },
     "backend": {
       "root": "backend"
+    },
+    "admin": {
+      "root": "admin"
     }
   },
   "rewrites": [
@@ -15,6 +18,18 @@
       "source": "/api/(.*)",
       "destination": {
         "service": "backend"
+      }
+    },
+    {
+      "source": "/admin",
+      "destination": {
+        "service": "admin"
+      }
+    },
+    {
+      "source": "/admin/(.*)",
+      "destination": {
+        "service": "admin"
       }
     },
     {
