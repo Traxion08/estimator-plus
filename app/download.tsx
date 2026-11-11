@@ -312,9 +312,51 @@ export default function DownloadPage() {
           </View>
         </View>
 
+        {/* Instant Mobile Install Section (PWA) */}
+        <View style={[styles.pwaCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.pwaHeader}>
+            <View style={[styles.pwaBadge, { backgroundColor: "rgba(16, 185, 129, 0.15)" }]}>
+              <Ionicons name="sparkles" size={14} color="#10B981" />
+              <Text style={styles.pwaBadgeText}>RECOMMENDED • INSTANT INSTALL (NO PARSE ERRORS)</Text>
+            </View>
+            <Text style={[styles.pwaTitle, { color: colors.ink }]}>
+              Install Directly on Android Phone or Tablet
+            </Text>
+            <Text style={[styles.pwaDesc, { color: colors.muted }]}>
+              Avoid APK parsing errors. Install the official Autobahn Mahindra app directly to your phone's home screen with one tap from your mobile browser:
+            </Text>
+          </View>
+
+          <View style={styles.pwaStepsRow}>
+            <View style={[styles.pwaStepBox, { backgroundColor: colors.surfaceSubtle }]}>
+              <Text style={[styles.pwaStepNum, { color: colors.primary }]}>1</Text>
+              <Text style={[styles.pwaStepTitle, { color: colors.ink }]}>Open on Phone</Text>
+              <Text style={[styles.pwaStepSub, { color: colors.muted }]}>
+                Open this website in Chrome or Samsung Internet on your phone.
+              </Text>
+            </View>
+
+            <View style={[styles.pwaStepBox, { backgroundColor: colors.surfaceSubtle }]}>
+              <Text style={[styles.pwaStepNum, { color: colors.primary }]}>2</Text>
+              <Text style={[styles.pwaStepTitle, { color: colors.ink }]}>Tap Menu (⋮)</Text>
+              <Text style={[styles.pwaStepSub, { color: colors.muted }]}>
+                Tap the three dots (⋮) in the top-right corner of Chrome.
+              </Text>
+            </View>
+
+            <View style={[styles.pwaStepBox, { backgroundColor: colors.surfaceSubtle }]}>
+              <Text style={[styles.pwaStepNum, { color: colors.primary }]}>3</Text>
+              <Text style={[styles.pwaStepTitle, { color: colors.ink }]}>Install App</Text>
+              <Text style={[styles.pwaStepSub, { color: colors.muted }]}>
+                Select "Install App" or "Add to Home screen" to launch fullscreen!
+              </Text>
+            </View>
+          </View>
+        </View>
+
         {/* Installation Instructions */}
         <Text style={[styles.sectionHeading, { color: colors.ink }]}>
-          How to Install on Android Phone or Tablet
+          How to Install Standalone APK
         </Text>
 
         <View style={styles.stepsGrid}>
@@ -344,15 +386,25 @@ export default function DownloadPage() {
             <View style={styles.easCardHeader}>
               <Ionicons name="terminal-outline" size={20} color={colors.primary} />
               <Text style={[styles.easCardTitle, { color: colors.ink }]}>
-                Building New Cloud APKs with EAS
+                Standalone APK Compilation (EAS Build)
               </Text>
             </View>
             <Text style={[styles.easCardDesc, { color: colors.muted }]}>
-              Whenever you commit updates to GitHub, you can compile an official standalone Android APK using Expo Application Services (EAS):
+              To compile a signed native APK binary (with binary DEX bytecode and Android keystore signature), run the EAS build command in your terminal or view completed builds on your Expo dashboard:
             </Text>
             <View style={styles.codeSnippet}>
               <Text style={styles.codeSnippetText}>npx eas-cli build -p android --profile preview</Text>
             </View>
+
+            <Pressable
+              style={[styles.easLinkBtn, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}
+              onPress={() => Linking.openURL("https://expo.dev/accounts/traxion07/projects/accessory-estimator/builds")}
+            >
+              <Ionicons name="open-outline" size={16} color={colors.primary} />
+              <Text style={[styles.easLinkBtnText, { color: colors.primary }]}>
+                Open Expo EAS Cloud Builds Dashboard →
+              </Text>
+            </Pressable>
           </View>
         )}
 
@@ -742,6 +794,79 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
     fontWeight: "600"
+  },
+  easLinkBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginTop: 8,
+    alignSelf: "flex-start"
+  },
+  easLinkBtnText: {
+    fontSize: 12.5,
+    fontWeight: "800"
+  },
+  pwaCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 22,
+    marginBottom: 24,
+    gap: 16
+  },
+  pwaHeader: {
+    gap: 6
+  },
+  pwaBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    alignSelf: "flex-start"
+  },
+  pwaBadgeText: {
+    color: "#10B981",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.8
+  },
+  pwaTitle: {
+    fontSize: 18,
+    fontWeight: "900",
+    letterSpacing: -0.3
+  },
+  pwaDesc: {
+    fontSize: 13,
+    lineHeight: 18
+  },
+  pwaStepsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10
+  },
+  pwaStepBox: {
+    flex: 1,
+    minWidth: 180,
+    padding: 14,
+    borderRadius: 12,
+    gap: 4
+  },
+  pwaStepNum: {
+    fontSize: 16,
+    fontWeight: "900"
+  },
+  pwaStepTitle: {
+    fontSize: 13,
+    fontWeight: "800"
+  },
+  pwaStepSub: {
+    fontSize: 11.5,
+    lineHeight: 16
   },
   securityNotice: {
     flexDirection: "row",

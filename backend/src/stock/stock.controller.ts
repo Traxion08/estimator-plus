@@ -3,7 +3,7 @@ import { StockService } from './stock.service';
 import { CreateStockDto, UpdateStockDto } from './stock.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
-@Controller('api/stock')
+@Controller('stock')
 export class StockController {
   constructor(private readonly stockService: StockService) {}
 

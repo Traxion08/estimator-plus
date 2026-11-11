@@ -3,7 +3,7 @@ import { EnquiryService } from './enquiry.service';
 import { CreateEnquiryDto, UpdateEnquiryDto } from './enquiry.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
-@Controller('api/enquiries')
+@Controller('enquiries')
 export class EnquiryController {
   constructor(private readonly enquiryService: EnquiryService) {}
 

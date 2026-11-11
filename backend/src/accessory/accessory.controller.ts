@@ -3,7 +3,7 @@ import { AccessoryService } from './accessory.service';
 import { CreateAccessoryDto, UpdateAccessoryDto } from './accessory.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
-@Controller('api/accessories')
+@Controller('accessories')
 export class AccessoryController {
   constructor(private readonly accessoryService: AccessoryService) {}
 

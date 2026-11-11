@@ -168,8 +168,25 @@ export function Navbar({
             />
           </Pressable>
 
-          {/* User Profile Trigger */}
-          <ProfileDrawer user={user} />
+          {/* User Profile or Sign In Button */}
+          {user ? (
+            <ProfileDrawer user={user} />
+          ) : (
+            <Pressable
+              onPress={() => router.push("/login")}
+              style={({ pressed }) => [
+                styles.loginHeaderBtn,
+                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                pressed && { opacity: 0.8 }
+              ]}
+              accessibilityLabel="Sign in to staff workspace"
+            >
+              <Ionicons name="log-in-outline" size={17} color={colors.primary} />
+              {isTablet && (
+                <Text style={[styles.loginHeaderBtnText, { color: colors.ink }]}>Sign In</Text>
+              )}
+            </Pressable>
+          )}
         </View>
       </View>
     </View>
@@ -308,5 +325,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center"
+  },
+  loginHeaderBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  loginHeaderBtnText: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    letterSpacing: 0.2
   }
 });

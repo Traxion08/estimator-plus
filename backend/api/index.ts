@@ -11,10 +11,13 @@ let initPromise: Promise<void> | null = null;
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, new ExpressAdapter(server));
   app.enableCors({
-    origin: true,
+    origin: process.env.ALLOWED_ORIGINS
+      ? process.env.ALLOWED_ORIGINS.split(',')
+      : true,
     credentials: true,
   });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
+  // Global prefix: all routes become /api/...
   app.setGlobalPrefix('api');
   await app.init();
   isReady = true;

@@ -3,7 +3,7 @@ import { VehicleService } from './vehicle.service';
 import { CreateVehicleDto, UpdateVehicleDto } from './vehicle.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
-@Controller('api/vehicles')
+@Controller('vehicles')
 export class VehicleController {
   constructor(private readonly vehicleService: VehicleService) {}
 
