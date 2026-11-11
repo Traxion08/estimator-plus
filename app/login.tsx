@@ -32,7 +32,6 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [activeRole, setActiveRole] = useState<StaffRole | null>("super_admin");
   const [focusedInput, setFocusedInput] = useState<"email" | "password" | null>(null);
 
   // Animations
@@ -72,10 +71,6 @@ export default function Login() {
         })
       ])
     ).start();
-
-    // Default fill super admin for effortless quick access
-    setEmail("admin@autobahn.local");
-    setPassword("admin@123");
   }, []);
 
   const submit = async () => {
@@ -95,7 +90,7 @@ export default function Login() {
       if (!user) {
         customAlert(
           "Authentication Failed",
-          "Invalid email or password. Please verify your credentials or select a quick staff demo profile below.",
+          "Invalid email or password. Please verify your credentials or contact your administrator.",
           undefined,
           "error"
         );
@@ -110,20 +105,6 @@ export default function Login() {
         undefined,
         "error"
       );
-    }
-  };
-
-  const handleRoleSelect = (role: StaffRole) => {
-    setActiveRole(role);
-    if (role === "super_admin") {
-      setEmail("admin@autobahn.local");
-      setPassword("admin@123");
-    } else if (role === "manager") {
-      setEmail("manager@accessory.local");
-      setPassword("manager123");
-    } else {
-      setEmail("rahul.sharma@autobahn.local");
-      setPassword("sales123");
     }
   };
 
@@ -304,78 +285,6 @@ export default function Login() {
                 </View>
               </View>
 
-              {/* Role Selection Tabs */}
-              <View style={styles.roleTabsWrap}>
-                <Text style={styles.roleTabsLabel}>SELECT PROFILE TO QUICK-FILL:</Text>
-                <View style={styles.roleTabsRow}>
-                  <Pressable
-                    style={[
-                      styles.roleTab,
-                      activeRole === "super_admin" && styles.roleTabActiveAdmin
-                    ]}
-                    onPress={() => handleRoleSelect("super_admin")}
-                  >
-                    <Ionicons
-                      name="shield-checkmark"
-                      size={13}
-                      color={activeRole === "super_admin" ? "#EF4444" : "#94A3B8"}
-                    />
-                    <Text
-                      style={[
-                        styles.roleTabText,
-                        activeRole === "super_admin" && styles.roleTabTextActiveAdmin
-                      ]}
-                    >
-                      Super Admin
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={[
-                      styles.roleTab,
-                      activeRole === "manager" && styles.roleTabActiveManager
-                    ]}
-                    onPress={() => handleRoleSelect("manager")}
-                  >
-                    <Ionicons
-                      name="business"
-                      size={13}
-                      color={activeRole === "manager" ? "#00F0FF" : "#94A3B8"}
-                    />
-                    <Text
-                      style={[
-                        styles.roleTabText,
-                        activeRole === "manager" && styles.roleTabTextActiveManager
-                      ]}
-                    >
-                      Manager
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={[
-                      styles.roleTab,
-                      activeRole === "sales_rep" && styles.roleTabActiveSales
-                    ]}
-                    onPress={() => handleRoleSelect("sales_rep")}
-                  >
-                    <Ionicons
-                      name="calculator"
-                      size={13}
-                      color={activeRole === "sales_rep" ? "#F59E0B" : "#94A3B8"}
-                    />
-                    <Text
-                      style={[
-                        styles.roleTabText,
-                        activeRole === "sales_rep" && styles.roleTabTextActiveSales
-                      ]}
-                    >
-                      Consultant
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-
               {/* Form Inputs */}
               <View style={styles.formContainer}>
                 {/* Email Input */}
@@ -395,7 +304,7 @@ export default function Login() {
                     />
                     <TextInput
                       style={styles.textInput}
-                      placeholder="e.g. admin@autobahn.local"
+                      placeholder="Enter registered staff email"
                       placeholderTextColor="#475569"
                       value={email}
                       onChangeText={setEmail}

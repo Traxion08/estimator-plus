@@ -1,6 +1,6 @@
 import { Stack, usePathname, router } from "expo-router";
 import { useEffect, useState } from "react";
-import { loadSession, AppUser } from "../data/store";
+import { loadSession, AppUser, recordHeartbeat } from "../data/store";
 import { View, StyleSheet } from "react-native";
 import { ThemeProvider } from "../lib/Theme";
 import { CustomAlertModal } from "../lib/CustomAlert";
@@ -18,6 +18,16 @@ export default function Layout() {
     if (session === undefined) return;
     if (!session && pathname !== "/login") router.replace("/login");
     if (session && pathname === "/login") router.replace("/");
+  }, [session, pathname]);
+
+  // Real-time staff presence heartbeat
+  useEffect(() => {
+    if (!session) return;
+    recordHeartbeat(session, pathname);
+    const interval = setInterval(() => {
+      recordHeartbeat(session, pathname);
+    }, 45000);
+    return () => clearInterval(interval);
   }, [session, pathname]);
 
   if (session === undefined) {

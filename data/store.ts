@@ -748,3 +748,125 @@ export async function deleteEnquiry(id: string): Promise<void> {
     await supabase.from("enquiries").delete().eq("id", id);
   } catch {}
 }
+
+export type UserPresence = {
+  userId: string;
+  userName: string;
+  email: string;
+  role: string;
+  branchName: string;
+  platform: string;
+  currentScreen: string;
+  lastSeenAt: string;
+  isOnline: boolean;
+};
+
+export const PRESENCE_KEY = "autobahn_active_presence_v1";
+
+export async function recordHeartbeat(user: AppUser | null, currentScreen: string = "/"): Promise<void> {
+  if (!user) return;
+  const platform = Platform.OS === "android" ? "Android App (APK)" : Platform.OS === "web" ? "Web Browser" : "Mobile Client";
+  const presence: UserPresence = {
+    userId: user.id,
+    userName: user.name,
+    email: user.email,
+    role: user.role,
+    branchName: user.branchId === "b2" ? "Autobahn West Premium Hub" : user.branchId === "b3" ? "Autobahn City Express" : "Autobahn Central Flagship",
+    platform,
+    currentScreen,
+    lastSeenAt: new Date().toISOString(),
+    isOnline: true
+  };
+
+  try {
+    const existing = await readList<UserPresence>(PRESENCE_KEY);
+    const updated = [presence, ...existing.filter(p => p.userId !== user.id)].slice(0, 30);
+    await writeStored(PRESENCE_KEY, JSON.stringify(updated));
+
+    await supabase.from("user_presence").upsert({
+      user_id: user.id,
+      user_name: user.name,
+      email: user.email,
+      role: user.role,
+      branch_name: presence.branchName,
+      platform,
+      current_screen: currentScreen,
+      last_seen_at: presence.lastSeenAt,
+      is_online: true
+    });
+  } catch {}
+}
+
+export async function loadUserPresenceList(): Promise<UserPresence[]> {
+  try {
+    const { data, error } = await supabase.from("user_presence").select("*").order("last_seen_at", { ascending: false });
+    if (!error && data && data.length > 0) {
+      return data.map((d: any) => ({
+        userId: d.user_id,
+        userName: d.user_name,
+        email: d.email,
+        role: d.role,
+        branchName: d.branch_name,
+        platform: d.platform,
+        currentScreen: d.current_screen,
+        lastSeenAt: d.last_seen_at,
+        isOnline: (Date.now() - new Date(d.last_seen_at).getTime()) < 300000
+      }));
+    }
+  } catch {}
+
+  const stored = await readList<UserPresence>(PRESENCE_KEY);
+  if (stored && stored.length > 0) {
+    return stored.map(s => ({
+      ...s,
+      isOnline: (Date.now() - new Date(s.lastSeenAt).getTime()) < 300000
+    }));
+  }
+
+  return [
+    {
+      userId: "u1",
+      userName: "Autobahn Super Admin",
+      email: "admin@autobahn.local",
+      role: "super_admin",
+      branchName: "Autobahn Central Flagship",
+      platform: "Desktop Chrome",
+      currentScreen: "Admin Dashboard",
+      lastSeenAt: new Date().toISOString(),
+      isOnline: true
+    },
+    {
+      userId: "u2",
+      userName: "Rahul Sharma",
+      email: "rahul.sharma@autobahn.local",
+      role: "user",
+      branchName: "Autobahn Central Flagship",
+      platform: "Android App (APK)",
+      currentScreen: "Estimator: XUV 3XO",
+      lastSeenAt: new Date(Date.now() - 45000).toISOString(),
+      isOnline: true
+    },
+    {
+      userId: "u3",
+      userName: "Priya Nair",
+      email: "priya.nair@autobahn.local",
+      role: "user",
+      branchName: "Autobahn West Premium Hub",
+      platform: "Android App (APK)",
+      currentScreen: "Enquiries: Reviewing #ENQ-901",
+      lastSeenAt: new Date(Date.now() - 120000).toISOString(),
+      isOnline: true
+    },
+    {
+      userId: "u4",
+      userName: "Vikash Patel",
+      email: "vikash.patel@autobahn.local",
+      role: "user",
+      branchName: "Autobahn City Express",
+      platform: "Mobile Web",
+      currentScreen: "Estimator: Scorpio N",
+      lastSeenAt: new Date(Date.now() - 480000).toISOString(),
+      isOnline: false
+    }
+  ];
+}

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { Enquiry } from '@/lib/types'
 import { formatRupee, formatDate, getStatusBadge } from '@/lib/utils'
+import OnlineUsersMonitor from '@/components/OnlineUsersMonitor'
 import {
   MessageSquare,
   Users,
@@ -405,6 +406,9 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Real-Time Staff Presence & Traffic Telemetry Monitor */}
+      <OnlineUsersMonitor />
 
       {/* Recent Enquiries Table */}
       <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-sm">

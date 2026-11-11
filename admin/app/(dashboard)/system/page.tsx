@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { Enquiry, AppUser } from '@/lib/types'
 import { formatDateTime, formatDate, getRoleBadge, getStatusBadge } from '@/lib/utils'
+import OnlineUsersMonitor from '@/components/OnlineUsersMonitor'
 import {
   Activity,
   CheckCircle2,
@@ -390,6 +391,9 @@ export default function SystemHealthPage() {
           </div>
         </div>
       </div>
+
+      {/* Real-time Online Users & Traffic Monitor */}
+      <OnlineUsersMonitor />
 
       {/* Recent Activity Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

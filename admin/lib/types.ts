@@ -103,3 +103,17 @@ export interface AdminSession {
   name: string
   role: string
 }
+
+export interface ActiveSession {
+  id: string
+  user_id: string
+  name: string
+  email: string
+  role: string
+  branch_name: string
+  platform: string
+  current_screen: string
+  last_seen_at: string
+  is_online: boolean
+  request_count?: number
+}

@@ -87,11 +87,6 @@ export default function LoginPage() {
     }
   }
 
-  const fillQuickDemo = () => {
-    setEmail('admin@autobahn.local')
-    setPassword('admin@123')
-  }
-
   return (
     <div className="min-h-screen bg-gray-950 flex flex-col justify-center items-center p-4 relative overflow-hidden">
       {/* Background radial glow */}
@@ -143,7 +138,7 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@autobahn.local"
+                  placeholder="Enter registered admin email"
                   className="w-full pl-10 pr-3.5 py-2.5 bg-gray-950/70 border border-gray-800 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-transparent transition-all"
                 />
               </div>
@@ -186,18 +181,6 @@ export default function LoginPage() {
               )}
             </button>
           </form>
-
-          {/* Quick autofill helper */}
-          <div className="mt-6 pt-5 border-t border-gray-800/80 flex items-center justify-between text-xs text-gray-400">
-            <span>Demo Super Admin:</span>
-            <button
-              type="button"
-              onClick={fillQuickDemo}
-              className="text-red-400 hover:text-red-300 font-medium underline underline-offset-2 transition-colors"
-            >
-              Autofill Credentials
-            </button>
-          </div>
         </div>
 
         {/* Footer info */}
