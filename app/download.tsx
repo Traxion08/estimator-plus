@@ -66,26 +66,28 @@ export default function DownloadPage() {
   const handleDownload = () => {
     setDownloading(true);
     try {
-      if (Platform.OS === "web") {
+      if (Platform.OS === "web" && typeof document !== "undefined") {
         // Create an explicit download link
         const a = document.createElement("a");
         a.href = activeApkUrl;
-        a.download = "autobahn-mahindra.apk";
+        a.download = "autoestimator-mahindra.apk";
         a.target = "_blank";
         a.rel = "noopener noreferrer";
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
 
-        // Also initiate location fallback if needed
         setTimeout(() => {
           setDownloading(false);
-        }, 1500);
+        }, 1200);
       } else {
-        Linking.openURL(activeApkUrl).catch(() => {
-          customAlert("Download Initiated", "Check your mobile browser notifications or download drawer.", undefined, "info");
-        });
-        setDownloading(false);
+        Linking.openURL(activeApkUrl)
+          .catch(() => {
+            customAlert("Download Link Ready", "Unable to open link automatically. Use the copy button below to download the APK.", undefined, "info");
+          })
+          .finally(() => {
+            setDownloading(false);
+          });
       }
     } catch (e) {
       setDownloading(false);
@@ -94,18 +96,33 @@ export default function DownloadPage() {
   };
 
   const handleShareWhatsApp = () => {
-    const text = encodeURIComponent(
-      `🚗 *Autoestimator - Mahindra Accessories Suite*\n\nDownload the official Android mobile app for dealership staff:\n${activeApkUrl}\n\n• Live Real-time Supabase Cloud Sync\n• Customer Quotations & PDF Generator\n• Stock & Pricing Updates`
-    );
-    Linking.openURL(`https://wa.me/?text=${text}`);
+    try {
+      const text = encodeURIComponent(
+        `🚗 *Autoestimator - Mahindra Accessories Suite*\n\nDownload the official Android mobile app for dealership staff:\n${activeApkUrl}\n\n• Live Real-time Supabase Cloud Sync\n• Customer Quotations & PDF Generator\n• Stock & Pricing Updates`
+      );
+      Linking.openURL(`https://wa.me/?text=${text}`).catch(() => {
+        customAlert("WhatsApp Not Found", "Could not open WhatsApp. Please ensure WhatsApp is installed on this device.", undefined, "warning");
+      });
+    } catch (err) {
+      customAlert("Action Unavailable", "Could not initiate WhatsApp sharing.", undefined, "warning");
+    }
   };
 
   const handleCopyLink = () => {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(activeApkUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 3000);
-    } else {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(activeApkUrl)
+          .then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 3000);
+          })
+          .catch(() => {
+            customAlert("Direct APK Link", activeApkUrl, undefined, "info");
+          });
+      } else {
+        customAlert("Direct APK Link", activeApkUrl, undefined, "info");
+      }
+    } catch {
       customAlert("Direct APK Link", activeApkUrl, undefined, "info");
     }
   };

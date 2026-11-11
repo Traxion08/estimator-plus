@@ -199,24 +199,28 @@ export default function Estimate() {
       customAlert("Quotation is Empty", "Please select at least one accessory before printing official quotation.", undefined, "warning");
       return;
     }
-    await printQuotation({
-      customerName: "Valued Customer",
-      phone: "+91 (Showroom Enquiry)",
-      vehicle: selectedVehicle,
-      selectedAccessories: selectedList.map(item => item.accessory),
-      subtotal: partsSubtotal,
-      labourTotal: labourSubtotal,
-      gstTotal,
-      grandTotal,
-      quoteId: `EST-${Date.now().toString().slice(-6)}`,
-      dateString: new Date().toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric"
-      }),
-      salesRepName: user?.name || "Dealership Consultant",
-      branchName: "Autobahn Mahindra Central Flagship"
-    });
+    try {
+      await printQuotation({
+        customerName: "Valued Customer",
+        phone: "+91 (Showroom Enquiry)",
+        vehicle: selectedVehicle,
+        selectedAccessories: selectedList.map(item => item.accessory),
+        subtotal: partsSubtotal,
+        labourTotal: labourSubtotal,
+        gstTotal,
+        grandTotal,
+        quoteId: `EST-${Date.now().toString().slice(-6)}`,
+        dateString: new Date().toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric"
+        }),
+        salesRepName: user?.name || "Dealership Consultant",
+        branchName: "Autobahn Mahindra Central Flagship"
+      });
+    } catch (e) {
+      customAlert("Print Service Notice", "Unable to launch print service directly on this device. Please check browser permissions.", undefined, "warning");
+    }
   };
 
   const handleShareWhatsApp = () => {
@@ -224,29 +228,39 @@ export default function Estimate() {
       customAlert("Quotation is Empty", "Please select at least one accessory to share estimate via WhatsApp.", undefined, "warning");
       return;
     }
-    const lines = [
-      `*AUTOBAHN MAHINDRA - ACCESSORIES ESTIMATE*`,
-      `Vehicle: *${selectedVehicle.model} ${selectedVehicle.variant}* (${selectedVehicle.year})`,
-      `---------------------------------`,
-      ...selectedList.map(
-        item =>
-          `• ${item.accessory.name} x${item.quantity}: ${formatINR(
-            (item.accessory.price + item.accessory.install) * item.quantity
-          )}`
-      ),
-      `---------------------------------`,
-      `Parts Subtotal: ${formatINR(partsSubtotal)}`,
-      `Fitment Charges: ${formatINR(labourSubtotal)}`,
-      `GST (18%): ${formatINR(gstTotal)}`,
-      `*GRAND TOTAL: ${formatINR(grandTotal)}*`,
-      `\nOfficial Genuine Accessories with 1-Year Warranty.`
-    ];
-    const message = lines.join("\n");
-    const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
-    Linking.openURL(url);
+    try {
+      const lines = [
+        `*AUTOESTIMATOR - MAHINDRA ACCESSORIES ESTIMATE*`,
+        `Vehicle: *${selectedVehicle.model} ${selectedVehicle.variant}* (${selectedVehicle.year})`,
+        `---------------------------------`,
+        ...selectedList.map(
+          item =>
+            `• ${item.accessory.name} x${item.quantity}: ${formatINR(
+              (item.accessory.price + item.accessory.install) * item.quantity
+            )}`
+        ),
+        `---------------------------------`,
+        `Parts Subtotal: ${formatINR(partsSubtotal)}`,
+        `Fitment Charges: ${formatINR(labourSubtotal)}`,
+        `GST (18%): ${formatINR(gstTotal)}`,
+        `*GRAND TOTAL: ${formatINR(grandTotal)}*`,
+        `\nOfficial Genuine Accessories with 1-Year Warranty.`
+      ];
+      const message = lines.join("\n");
+      const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
+      Linking.openURL(url).catch(() => {
+        customAlert("WhatsApp Not Available", "Could not open WhatsApp on this device. Ensure WhatsApp is installed.", undefined, "warning");
+      });
+    } catch (e) {
+      customAlert("Action Unavailable", "Could not initiate WhatsApp message.", undefined, "warning");
+    }
   };
 
   const handleSaveEnquiry = () => {
+    if (!selectedVehicle || selectedList.length === 0) {
+      customAlert("Quotation is Empty", "Please select at least one accessory before saving as customer enquiry.", undefined, "warning");
+      return;
+    }
     const accessoryIds = Object.keys(selectedItems).join(",");
     router.push({
       pathname: "/enquiry",

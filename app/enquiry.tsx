@@ -42,25 +42,37 @@ export default function Enquiry() {
   const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
   const [accessoriesList, setAccessoriesList] = useState<Accessory[]>([]);
 
+  const rawAccessories = useMemo(() => {
+    if (Array.isArray(params.accessories)) return params.accessories.join(",");
+    return typeof params.accessories === "string" ? params.accessories : "";
+  }, [params.accessories]);
+
+  const rawVehicle = useMemo(() => {
+    const v = Array.isArray(params.vehicle) ? params.vehicle[0] : params.vehicle;
+    return Number(v) || 1;
+  }, [params.vehicle]);
+
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
-  const [vehicleId, setVehicleId] = useState<number>(Number(params.vehicle) || 1);
+  const [vehicleId, setVehicleId] = useState<number>(rawVehicle);
   const [selectedIds, setSelectedIds] = useState<number[]>(
-    (params.accessories || "").split(",").filter(Boolean).map(Number)
+    rawAccessories.split(",").filter(Boolean).map(Number)
   );
-  const [discountVal, setDiscountVal] = useState<number>(Number(params.discount) || 0);
+  const [discountVal, setDiscountVal] = useState<number>(
+    Number(Array.isArray(params.discount) ? params.discount[0] : params.discount) || 0
+  );
 
   useEffect(() => {
     loadSession().then(setUser);
     loadVehicles().then(items => {
       setVehiclesList(items);
-      if (params.vehicle) setVehicleId(Number(params.vehicle));
+      if (rawVehicle) setVehicleId(rawVehicle);
       else if (items.length > 0) setVehicleId(items[0].id);
     });
     loadAccessories().then(setAccessoriesList);
-  }, [params.vehicle]);
+  }, [rawVehicle]);
 
   const vehicle = useMemo(
     () => vehiclesList.find(v => v.id === vehicleId) || vehiclesList[0],
@@ -97,44 +109,48 @@ export default function Enquiry() {
       return;
     }
 
-    const session = await loadSession();
-    const enquiry: CustomerEnquiry = {
-      id: `ENQ-${Date.now().toString().slice(-6)}`,
-      customerName: customerName.trim(),
-      phone: phone.trim(),
-      email: email.trim(),
-      notes: notes.trim(),
-      vehicleId,
-      accessoryIds: selectedIds,
-      subtotal: partsSubtotal + labourSubtotal,
-      gst,
-      total: grandTotal,
-      discount: discountVal,
-      createdAt: new Date().toISOString(),
-      status: "new",
-      followUpAt: new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10),
-      followUpNotes: "Initial quote follow-up scheduled.",
-      createdByUserId: session?.id || "unknown",
-      createdByName: session?.name || "Dealership Executive",
-      branchName: session?.branchId === "b2" ? "Autobahn West Premium Hub" : "Autobahn Central Flagship"
-    };
+    try {
+      const session = await loadSession();
+      const enquiry: CustomerEnquiry = {
+        id: `ENQ-${Date.now().toString().slice(-6)}`,
+        customerName: customerName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        notes: notes.trim(),
+        vehicleId,
+        accessoryIds: selectedIds,
+        subtotal: partsSubtotal + labourSubtotal,
+        gst,
+        total: grandTotal,
+        discount: discountVal,
+        createdAt: new Date().toISOString(),
+        status: "new",
+        followUpAt: new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10),
+        followUpNotes: "Initial quote follow-up scheduled.",
+        createdByUserId: session?.id || "unknown",
+        createdByName: session?.name || "Dealership Executive",
+        branchName: session?.branchId === "b2" ? "Autobahn West Premium Hub" : "Autobahn Central Flagship"
+      };
 
-    await saveEnquiry(enquiry);
-    customAlert(
-      "Enquiry Saved Successfully",
-      `Customer enquiry for ${customerName} has been recorded into the CRM pipeline.`,
-      [
-        {
-          text: "View All Enquiries",
-          onPress: () => router.replace("/enquiries")
-        },
-        {
-          text: "Back to Estimator",
-          onPress: () => router.replace("/estimate")
-        }
-      ],
-      "success"
-    );
+      await saveEnquiry(enquiry);
+      customAlert(
+        "Enquiry Saved Successfully",
+        `Customer enquiry for ${customerName} has been recorded into the CRM pipeline.`,
+        [
+          {
+            text: "View All Enquiries",
+            onPress: () => router.replace("/enquiries")
+          },
+          {
+            text: "Back to Estimator",
+            onPress: () => router.replace("/estimate")
+          }
+        ],
+        "success"
+      );
+    } catch (err) {
+      customAlert("Save Error", "Unable to save enquiry right now. Please try again.", undefined, "error");
+    }
   };
 
   return (

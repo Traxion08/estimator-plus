@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import {
   Modal,
   View,
@@ -7,7 +7,8 @@ import {
   Pressable,
   Animated,
   useWindowDimensions,
-  Platform
+  Platform,
+  Alert
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "./Theme";
@@ -32,11 +33,30 @@ type Listener = (alert: AlertData | null) => void;
 const listeners = new Set<Listener>();
 
 function notify(data: AlertData | null) {
-  listeners.forEach(fn => fn(data));
+  if (listeners.size === 0 && data) {
+    // Fallback if modal host is not mounted
+    Alert.alert(
+      data.title,
+      data.message,
+      data.buttons.map(b => ({
+        text: b.text,
+        onPress: b.onPress,
+        style: b.style
+      }))
+    );
+    return;
+  }
+  listeners.forEach(fn => {
+    try {
+      fn(data);
+    } catch (e) {
+      // Safe guard against listener errors
+    }
+  });
 }
 
 function inferType(title: string, message?: string, buttons?: AlertButton[]): AlertType {
-  const combined = `${title} ${message || ""}`.toLowerCase();
+  const combined = `${title || ""} ${message || ""}`.toLowerCase();
   
   if (buttons?.some(b => b.style === "destructive") || combined.includes("delete") || combined.includes("remove")) {
     return "warning";
@@ -81,18 +101,23 @@ export function customAlert(
   buttons?: AlertButton[],
   explicitType?: AlertType
 ) {
-  const resolvedButtons: AlertButton[] =
-    buttons && buttons.length > 0 ? buttons : [{ text: "OK", style: "default" }];
+  try {
+    const resolvedButtons: AlertButton[] =
+      buttons && buttons.length > 0 ? buttons : [{ text: "OK", style: "default" }];
 
-  const type = explicitType || inferType(title, message, resolvedButtons);
+    const type = explicitType || inferType(title, message, resolvedButtons);
 
-  notify({
-    id: String(Date.now()),
-    title,
-    message,
-    type,
-    buttons: resolvedButtons
-  });
+    notify({
+      id: String(Date.now()),
+      title: title || "Notification",
+      message,
+      type,
+      buttons: resolvedButtons
+    });
+  } catch (err) {
+    // Fallback to native system alert if anything unexpected occurs
+    Alert.alert(title, message, buttons as any);
+  }
 }
 
 export const showSuccess = (title: string, message?: string, onOk?: () => void) => {
@@ -126,27 +151,29 @@ export function CustomAlertModal() {
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
   const [current, setCurrent] = useState<AlertData | null>(null);
-  const [fadeAnim] = useState(new Animated.Value(0));
-  const [scaleAnim] = useState(new Animated.Value(0.92));
+
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(0.95)).current;
+  const isNativeDriver = Platform.OS !== "web";
 
   const close = useCallback(() => {
     Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }),
-      Animated.timing(scaleAnim, { toValue: 0.95, duration: 150, useNativeDriver: true })
+      Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: isNativeDriver }),
+      Animated.timing(scaleAnim, { toValue: 0.95, duration: 150, useNativeDriver: isNativeDriver })
     ]).start(() => {
       setCurrent(null);
     });
-  }, [fadeAnim, scaleAnim]);
+  }, [fadeAnim, scaleAnim, isNativeDriver]);
 
   useEffect(() => {
     const handler: Listener = alert => {
       if (alert) {
         setCurrent(alert);
         fadeAnim.setValue(0);
-        scaleAnim.setValue(0.92);
+        scaleAnim.setValue(0.95);
         Animated.parallel([
-          Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
-          Animated.spring(scaleAnim, { toValue: 1, friction: 8, tension: 70, useNativeDriver: true })
+          Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: isNativeDriver }),
+          Animated.spring(scaleAnim, { toValue: 1, friction: 8, tension: 70, useNativeDriver: isNativeDriver })
         ]).start();
       } else {
         close();
@@ -157,7 +184,7 @@ export function CustomAlertModal() {
     return () => {
       listeners.delete(handler);
     };
-  }, [close, fadeAnim, scaleAnim]);
+  }, [close, fadeAnim, scaleAnim, isNativeDriver]);
 
   if (!current) return null;
 
@@ -165,7 +192,11 @@ export function CustomAlertModal() {
     close();
     if (btn.onPress) {
       setTimeout(() => {
-        btn.onPress?.();
+        try {
+          btn.onPress?.();
+        } catch (e) {
+          // Prevent action exceptions from crashing alert
+        }
       }, 180);
     }
   };
@@ -175,21 +206,21 @@ export function CustomAlertModal() {
       case "success":
         return {
           name: "checkmark-circle" as const,
-          color: colors.success,
+          color: colors.success || "#10B981",
           bg: mode === "dark" ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5",
           border: mode === "dark" ? "rgba(16, 185, 129, 0.3)" : "#A7F3D0"
         };
       case "error":
         return {
           name: "alert-circle" as const,
-          color: colors.primary,
+          color: colors.primary || "#DC2626",
           bg: mode === "dark" ? "rgba(239, 68, 68, 0.15)" : "#FEF2F2",
           border: mode === "dark" ? "rgba(239, 68, 68, 0.3)" : "#FECACA"
         };
       case "warning":
         return {
           name: "warning" as const,
-          color: colors.warning,
+          color: colors.warning || "#F59E0B",
           bg: mode === "dark" ? "rgba(245, 158, 11, 0.15)" : "#FFFBEB",
           border: mode === "dark" ? "rgba(245, 158, 11, 0.3)" : "#FDE68A"
         };
@@ -197,7 +228,7 @@ export function CustomAlertModal() {
       default:
         return {
           name: "information-circle" as const,
-          color: colors.info,
+          color: colors.info || "#3B82F6",
           bg: mode === "dark" ? "rgba(59, 130, 246, 0.15)" : "#EFF6FF",
           border: mode === "dark" ? "rgba(59, 130, 246, 0.3)" : "#BFDBFE"
         };
@@ -217,8 +248,7 @@ export function CustomAlertModal() {
             {
               width: cardWidth,
               backgroundColor: colors.surface,
-              borderColor: colors.borderStrong,
-              opacity: fadeAnim,
+              borderColor: colors.borderStrong || colors.border,
               transform: [{ scale: scaleAnim }]
             }
           ]}
@@ -261,16 +291,16 @@ export function CustomAlertModal() {
 
               if (isDestructive) {
                 btnBg = colors.primary;
-                btnBorder = colors.primaryDark;
+                btnBorder = colors.primaryDark || colors.primary;
                 textColor = "#FFFFFF";
               } else if (isPrimary) {
                 if (current.type === "success") {
-                  btnBg = colors.success;
-                  btnBorder = colors.success;
+                  btnBg = colors.success || "#10B981";
+                  btnBorder = colors.success || "#10B981";
                   textColor = "#FFFFFF";
                 } else {
                   btnBg = colors.primary;
-                  btnBorder = colors.primaryDark;
+                  btnBorder = colors.primaryDark || colors.primary;
                   textColor = "#FFFFFF";
                 }
               }
@@ -320,7 +350,11 @@ const styles = StyleSheet.create({
     padding: 20
   },
   backdropDismiss: {
-    ...StyleSheet.absoluteFill
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0
   },
   card: {
     borderRadius: 20,

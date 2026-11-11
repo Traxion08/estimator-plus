@@ -62,10 +62,6 @@ export default function Login() {
     setPassword(fillPass);
   };
 
-  if (busy) {
-    return <LoadingScreen message="Verifying credentials & syncing workspace..." />;
-  }
-
   return (
     <View style={[styles.page, { backgroundColor: "#0A0F1D" }]}>
       <StatusBar style="light" />

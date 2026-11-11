@@ -339,17 +339,29 @@ export function generateQuotationHtml({
 }
 
 export async function printQuotation(params: Parameters<typeof generateQuotationHtml>[0]) {
-  const html = generateQuotationHtml(params);
-  if (Platform.OS === "web") {
-    const printWindow = window.open("", "_blank", "width=900,height=960");
-    if (!printWindow) return;
-    printWindow.document.write(html);
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => {
-      printWindow.print();
-    }, 250);
-  } else {
-    await Print.printAsync({ html });
+  try {
+    const html = generateQuotationHtml(params);
+    if (Platform.OS === "web") {
+      if (typeof window === "undefined") return;
+      const printWindow = window.open("", "_blank", "width=900,height=960");
+      if (!printWindow) {
+        throw new Error("Popup window was blocked by browser. Please allow popups for quotation printing.");
+      }
+      printWindow.document.write(html);
+      printWindow.document.close();
+      printWindow.focus();
+      setTimeout(() => {
+        try {
+          printWindow.print();
+        } catch (e) {
+          // Window closed or printing cancelled
+        }
+      }, 300);
+    } else {
+      await Print.printAsync({ html });
+    }
+  } catch (err) {
+    console.warn("Print quotation caught:", err);
+    throw err;
   }
 }

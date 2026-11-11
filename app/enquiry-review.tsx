@@ -110,70 +110,91 @@ export default function EnquiryReview() {
     }
 
     setSaving(true);
-    const scheduledAt = status === "follow_up" ? new Date(followUpAt).toISOString() : item.followUpAt;
-    const updated: CustomerEnquiry = {
-      ...item,
-      status,
-      followUpAt: scheduledAt,
-      followUpNotes
-    };
+    try {
+      const scheduledAt = status === "follow_up" ? new Date(followUpAt).toISOString() : item.followUpAt;
+      const updated: CustomerEnquiry = {
+        ...item,
+        status,
+        followUpAt: scheduledAt,
+        followUpNotes
+      };
 
-    await saveEnquiry(updated);
-    setItem(updated);
+      await saveEnquiry(updated);
+      setItem(updated);
 
-    if (status === "follow_up" && scheduledAt) {
-      try {
-        await scheduleFollowUpNotification(item.customerName, scheduledAt, followUpNotes);
-      } catch (e) {
-        // notification permissions handled gracefully
+      if (status === "follow_up" && scheduledAt) {
+        try {
+          await scheduleFollowUpNotification(item.customerName, scheduledAt, followUpNotes);
+        } catch (e) {
+          // notification permissions handled gracefully
+        }
       }
-    }
 
-    setSaving(false);
-    customAlert(
-      "Enquiry Updated",
-      status === "follow_up"
-        ? "Follow-up has been scheduled with reminder notifications enabled."
-        : `Enquiry status successfully updated to ${status.toUpperCase().replace("_", " ")}.`,
-      [{ text: "Continue", style: "default" }],
-      "success"
-    );
+      setSaving(false);
+      customAlert(
+        "Enquiry Updated",
+        status === "follow_up"
+          ? "Follow-up has been scheduled with reminder notifications enabled."
+          : `Enquiry status successfully updated to ${status.toUpperCase().replace("_", " ")}.`,
+        [{ text: "Continue", style: "default" }],
+        "success"
+      );
+    } catch (err) {
+      setSaving(false);
+      customAlert("Update Error", "Unable to update enquiry status. Please try again.", undefined, "error");
+    }
   };
 
   const handlePrint = async () => {
     if (!vehicle) return;
-    const partsSub = selectedAccessories.reduce((s, a) => s + a.price, 0);
-    const labourSub = selectedAccessories.reduce((s, a) => s + a.install, 0);
+    try {
+      const partsSub = selectedAccessories.reduce((s, a) => s + a.price, 0);
+      const labourSub = selectedAccessories.reduce((s, a) => s + a.install, 0);
 
-    await printQuotation({
-      customerName: item.customerName,
-      phone: item.phone,
-      email: item.email,
-      vehicle,
-      selectedAccessories,
-      subtotal: partsSub,
-      labourTotal: labourSub,
-      gstTotal: item.gst,
-      grandTotal: item.total,
-      quoteId: item.id,
-      dateString: new Date(item.createdAt).toLocaleDateString("en-IN"),
-      salesRepName: item.createdByName,
-      branchName: item.branchName || "Autobahn Mahindra Central Flagship",
-      notes: item.notes
-    });
+      await printQuotation({
+        customerName: item.customerName,
+        phone: item.phone,
+        email: item.email,
+        vehicle,
+        selectedAccessories,
+        subtotal: partsSub,
+        labourTotal: labourSub,
+        gstTotal: item.gst,
+        grandTotal: item.total,
+        quoteId: item.id,
+        dateString: new Date(item.createdAt).toLocaleDateString("en-IN"),
+        salesRepName: item.createdByName,
+        branchName: item.branchName || "Autobahn Mahindra Central Flagship",
+        notes: item.notes
+      });
+    } catch (e) {
+      customAlert("Print Notice", "Unable to open print preview on this device.", undefined, "warning");
+    }
   };
 
   const handleCall = () => {
-    Linking.openURL(`tel:${item.phone}`);
+    try {
+      Linking.openURL(`tel:${item.phone}`).catch(() => {
+        customAlert("Call Unavailable", `Could not dial automatically. Customer phone number is: ${item.phone}`, undefined, "info");
+      });
+    } catch {
+      customAlert("Call Unavailable", `Customer phone number is: ${item.phone}`, undefined, "info");
+    }
   };
 
   const handleWhatsApp = () => {
-    const message = `Hello ${item.customerName}, following up regarding your accessories quote for ${vehicle?.model} (${formatINR(item.total)}). When would you like to confirm fitment?`;
-    const cleanPhone = item.phone.replace(/[^0-9]/g, "");
-    const url = cleanPhone.length >= 10
-      ? `https://wa.me/${cleanPhone.startsWith("91") ? cleanPhone : "91" + cleanPhone}?text=${encodeURIComponent(message)}`
-      : `https://wa.me/?text=${encodeURIComponent(message)}`;
-    Linking.openURL(url);
+    try {
+      const message = `Hello ${item.customerName}, following up regarding your accessories quote for ${vehicle?.model} (${formatINR(item.total)}). When would you like to confirm fitment?`;
+      const cleanPhone = item.phone.replace(/[^0-9]/g, "");
+      const url = cleanPhone.length >= 10
+        ? `https://wa.me/${cleanPhone.startsWith("91") ? cleanPhone : "91" + cleanPhone}?text=${encodeURIComponent(message)}`
+        : `https://wa.me/?text=${encodeURIComponent(message)}`;
+      Linking.openURL(url).catch(() => {
+        customAlert("WhatsApp Unavailable", "Could not open WhatsApp. Please ensure WhatsApp is installed on this device.", undefined, "warning");
+      });
+    } catch {
+      customAlert("Action Unavailable", "Could not launch WhatsApp messenger.", undefined, "warning");
+    }
   };
 
   return (
