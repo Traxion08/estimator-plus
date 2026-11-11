@@ -5,15 +5,15 @@ services:
     image: postgres:16-alpine
     container_name: accessory-db
     environment:
-      POSTGRES_USER: ${DB_USERNAME}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+      POSTGRES_DB: ${DB_DATABASE:-postgres}
     ports:
-      - "${DB_PORT}:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -28,13 +28,13 @@ services:
     environment:
       - API_PORT=3000
       - API_ENV=production
-      - JWT_SECRET=${JWT_SECRET}
-      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN}
+      - JWT_SECRET=${JWT_SECRET:-dev-secret-key}
+      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-7d}
       - DB_HOST=postgres
       - DB_PORT=5432
-      - DB_USERNAME=${DB_USERNAME}
-      - DB_PASSWORD=${DB_PASSWORD}
-      - DB_DATABASE=${DB_DATABASE}
+      - DB_USERNAME=${DB_USERNAME:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-password}
+      - DB_DATABASE=${DB_DATABASE:-postgres}
       - DB_SYNC=false
     ports:
       - "3000:3000"
@@ -58,11 +58,26 @@ services:
       dockerfile: Dockerfile
     container_name: accessory-web
     environment:
-      - EXPO_PUBLIC_API_URL=http://api:3000/api
+      - EXPO_PUBLIC_API_URL=http://localhost:3000/api
     ports:
       - "8080:80"
     depends_on:
       - api
+    networks:
+      - accessory-network
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    container_name: accessory-admin
+    environment:
+      - NEXT_PUBLIC_SUPABASE_URL=${EXPO_PUBLIC_SUPABASE_URL:-https://dgvmhaamsqiiwjhuacpk.supabase.co}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${EXPO_PUBLIC_SUPABASE_ANON_KEY:-sb_secret_tD0-ieKoVT-t8AoaZG3u6A_X6AUKXJs}
+      - PORT=3001
+    ports:
+      - "3001:3001"
     networks:
       - accessory-network
     restart: unless-stopped

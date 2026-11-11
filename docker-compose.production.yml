@@ -100,6 +100,27 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    container_name: accessory-admin
+    environment:
+      - NEXT_PUBLIC_SUPABASE_URL=${EXPO_PUBLIC_SUPABASE_URL:-https://dgvmhaamsqiiwjhuacpk.supabase.co}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${EXPO_PUBLIC_SUPABASE_ANON_KEY:-sb_secret_tD0-ieKoVT-t8AoaZG3u6A_X6AUKXJs}
+      - PORT=3001
+      - NODE_ENV=production
+    ports:
+      - "3001:3001"
+    networks:
+      - accessory-network
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   postgres_data:
     driver: local
