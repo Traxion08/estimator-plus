@@ -593,41 +593,64 @@ export default function Estimate() {
               </View>
 
               {/* Selected Accessories Items List */}
-              <Text style={[styles.selectedHeading, { color: colors.muted }]}>
-                SELECTED ITEMS ({selectedList.length})
-              </Text>
+              <View style={styles.selectedHeaderRow}>
+                <Text style={[styles.selectedHeading, { color: colors.muted }]}>
+                  SELECTED ITEMS ({selectedList.length})
+                </Text>
+                {selectedList.length > 3 && (
+                  <Text style={[styles.scrollHintText, { color: colors.muted }]}>
+                    ↕ Scroll to view all
+                  </Text>
+                )}
+              </View>
 
               {selectedList.length === 0 ? (
-                <View style={styles.emptySelectedBox}>
+                <View style={[styles.emptySelectedBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, borderWidth: 1 }]}>
+                  <Ionicons name="cart-outline" size={24} color={colors.muted} style={{ marginBottom: 6 }} />
                   <Text style={[styles.emptySelectedText, { color: colors.muted }]}>
                     No accessories selected yet. Choose items from the catalog to build this quotation.
                   </Text>
                 </View>
               ) : (
-                <View style={styles.selectedItemsList}>
-                  {selectedList.map(item => (
-                    <View key={item.accessory.id} style={styles.selectedRow}>
-                      <View style={{ flex: 1, paddingRight: 8 }}>
-                        <Text style={[styles.selectedItemName, { color: colors.ink }]} numberOfLines={1}>
-                          {item.accessory.name}
-                        </Text>
-                        <Text style={[styles.selectedItemQty, { color: colors.muted }]}>
-                          Qty: {item.quantity} • @ {formatINR(item.accessory.price + item.accessory.install)}
-                        </Text>
-                      </View>
-                      <Text style={[styles.selectedItemPrice, { color: colors.ink }]}>
-                        {formatINR(
-                          (item.accessory.price + item.accessory.install) * item.quantity
-                        )}
-                      </Text>
-                      <Pressable
-                        onPress={() => updateQuantity(item.accessory.id, -item.quantity)}
-                        style={styles.removeItemBtn}
+                <View style={[styles.selectedListWrapper, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}>
+                  <ScrollView
+                    style={styles.selectedItemsScrollView}
+                    contentContainerStyle={styles.selectedItemsScrollContent}
+                    nestedScrollEnabled={true}
+                    showsVerticalScrollIndicator={true}
+                  >
+                    {selectedList.map((item, idx) => (
+                      <View
+                        key={item.accessory.id}
+                        style={[
+                          styles.selectedRow,
+                          idx < selectedList.length - 1 && { borderBottomColor: colors.border, borderBottomWidth: 1 }
+                        ]}
                       >
-                        <Ionicons name="trash-outline" size={16} color="#DC2626" />
-                      </Pressable>
-                    </View>
-                  ))}
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={[styles.selectedItemName, { color: colors.ink }]} numberOfLines={1}>
+                            {item.accessory.name}
+                          </Text>
+                          <Text style={[styles.selectedItemQty, { color: colors.muted }]}>
+                            Qty: {item.quantity} • @ {formatINR(item.accessory.price + item.accessory.install)}
+                          </Text>
+                        </View>
+                        <Text style={[styles.selectedItemPrice, { color: colors.ink }]}>
+                          {formatINR(
+                            (item.accessory.price + item.accessory.install) * item.quantity
+                          )}
+                        </Text>
+                        <Pressable
+                          onPress={() => updateQuantity(item.accessory.id, -item.quantity)}
+                          style={styles.removeItemBtn}
+                          hitSlop={8}
+                          accessibilityLabel={`Remove ${item.accessory.name}`}
+                        >
+                          <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                        </Pressable>
+                      </View>
+                    ))}
+                  </ScrollView>
                 </View>
               )}
 
@@ -1084,31 +1107,52 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     marginTop: 1
   },
+  selectedHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8
+  },
   selectedHeading: {
     fontSize: 11,
     fontWeight: "800",
-    letterSpacing: 0.8,
-    marginBottom: 8
+    letterSpacing: 0.8
+  },
+  scrollHintText: {
+    fontSize: 11,
+    fontWeight: "600"
   },
   emptySelectedBox: {
     paddingVertical: 18,
-    alignItems: "center"
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    alignItems: "center",
+    marginBottom: 16
   },
   emptySelectedText: {
     fontSize: 12,
     textAlign: "center",
     lineHeight: 18
   },
-  selectedItemsList: {
-    gap: 8,
-    maxHeight: 220,
+  selectedListWrapper: {
+    maxHeight: 240,
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: "hidden",
     marginBottom: 16
+  },
+  selectedItemsScrollView: {
+    maxHeight: 240
+  },
+  selectedItemsScrollContent: {
+    paddingHorizontal: 12,
+    paddingVertical: 4
   },
   selectedRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 4
+    paddingVertical: 10
   },
   selectedItemName: {
     fontSize: 13,
@@ -1220,10 +1264,12 @@ const styles = StyleSheet.create({
   },
   clearBtn: {
     alignItems: "center",
-    paddingVertical: 6
+    paddingVertical: 10,
+    marginTop: 4
   },
   clearBtnText: {
-    fontSize: 12,
-    fontWeight: "600"
+    fontSize: 12.5,
+    fontWeight: "600",
+    textDecorationLine: "underline"
   }
 });

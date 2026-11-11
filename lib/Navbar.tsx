@@ -131,25 +131,9 @@ export function Navbar({
           </View>
         )}
 
-        {/* Right Section: Download Button, Theme Toggle, Profile Drawer */}
+        {/* Right Section: Theme Toggle, Profile Drawer */}
         <View style={styles.rightSection}>
           {rightAction}
-
-          {/* Download Android App Button with Download Symbol */}
-          <Pressable
-            onPress={() => router.push("/download")}
-            style={({ pressed }) => [
-              styles.downloadHeaderBtn,
-              pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }
-            ]}
-            accessibilityLabel="Download Android App APK"
-            testID="header-download-btn"
-          >
-            <Ionicons name="download-outline" size={17} color="#FFFFFF" />
-            {isTablet && (
-              <Text style={styles.downloadHeaderBtnText}>Download App</Text>
-            )}
-          </Pressable>
 
           {/* Theme Switcher Button */}
           <Pressable
@@ -293,30 +277,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10
-  },
-  downloadHeaderBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: "#DC2626",
-    ...Platform.select({
-      web: {
-        boxShadow: "0 2px 8px rgba(220, 38, 38, 0.35)",
-        cursor: "pointer" as any
-      },
-      default: {
-        elevation: 2
-      }
-    })
-  },
-  downloadHeaderBtnText: {
-    color: "#FFFFFF",
-    fontSize: 12.5,
-    fontWeight: "800",
-    letterSpacing: 0.2
   },
   iconBtn: {
     width: 38,

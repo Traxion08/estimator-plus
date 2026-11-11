@@ -149,19 +149,6 @@ export default function Login() {
                 </View>
               </View>
             </View>
-
-            {/* Mobile App Teaser */}
-            <Pressable
-              style={styles.apkBannerCard}
-              onPress={() => router.push("/download")}
-            >
-              <Ionicons name="logo-android" size={24} color="#10B981" />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.apkBannerTitle}>Need the Mobile App?</Text>
-                <Text style={styles.apkBannerSub}>Download official Android APK for showroom tablets</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#64748B" />
-            </Pressable>
           </View>
 
           {/* Right Column: The Login Option Container */}
@@ -259,18 +246,6 @@ export default function Login() {
                   </Pressable>
                 </View>
               </View>
-
-              {/* Download Mobile App Link */}
-              <Pressable
-                style={styles.downloadAppRow}
-                onPress={() => router.push("/download")}
-              >
-                <Ionicons name="download-outline" size={16} color="#10B981" />
-                <Text style={styles.downloadAppText}>
-                  Download Android APK for Showroom Tablet
-                </Text>
-                <Ionicons name="chevron-forward" size={14} color="#94A3B8" />
-              </Pressable>
 
               {/* Security Seal */}
               <View style={styles.securitySeal}>
@@ -452,26 +427,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     marginTop: 2
   },
-  apkBannerCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    backgroundColor: "#131A29",
-    borderWidth: 1,
-    borderColor: "#243046",
-    padding: 16,
-    borderRadius: 14
-  },
-  apkBannerTitle: {
-    color: "#F8FAFC",
-    fontSize: 13.5,
-    fontWeight: "800"
-  },
-  apkBannerSub: {
-    color: "#94A3B8",
-    fontSize: 11.5,
-    marginTop: 1
-  },
   rightCol: {
     width: "100%",
     maxWidth: 480,
@@ -609,24 +564,6 @@ const styles = StyleSheet.create({
     color: "#CBD5E1",
     fontSize: 11.5,
     fontWeight: "600"
-  },
-  downloadAppRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    backgroundColor: "rgba(16, 185, 129, 0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(16, 185, 129, 0.25)"
-  },
-  downloadAppText: {
-    color: "#CBD5E1",
-    fontSize: 12,
-    fontWeight: "700"
   },
   securitySeal: {
     flexDirection: "row",
