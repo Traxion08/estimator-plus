@@ -7,10 +7,13 @@
       "entrypoint": "Dockerfile"
     },
     "backend": {
-      "root": "backend"
+      "root": "backend",
+      "runtime": "container",
+      "entrypoint": "Dockerfile"
     },
     "admin": {
-      "root": "admin"
+      "root": "admin",
+      "framework": "nextjs"
     }
   },
   "rewrites": [
