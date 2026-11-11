@@ -15,28 +15,31 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const logoDimensions =
     size === "sm"
-      ? { width: 150, height: 66 }
+      ? { width: 160, height: 48 }
       : size === "lg"
-      ? { width: 260, height: 114 }
-      : { width: 200, height: 88 };
+      ? { width: 280, height: 80 }
+      : { width: 220, height: 60 };
 
-  const compactHeight = size === "sm" ? 30 : size === "lg" ? 44 : 36;
-  const compactWidth = Math.round(compactHeight * 1.6);
+  const compactSize = size === "sm" ? 32 : size === "lg" ? 48 : 38;
 
   return (
     <View style={[styles.container, centered && styles.centered]}>
       {!compact ? (
         <Image
-          source={require("../assets/autoestimator-logo.png")}
+          source={
+            lightMode
+              ? require("../assets/autobahn-logo-light.png")
+              : require("../assets/autobahn-logo.png")
+          }
           style={[styles.logo, logoDimensions]}
           resizeMode="contain"
         />
       ) : (
         <Image
-          source={require("../assets/autoestimator-logo.png")}
+          source={require("../assets/autobahn-mark.png")}
           style={[
             styles.compact,
-            { width: compactWidth, height: compactHeight }
+            { width: compactSize, height: compactSize, borderRadius: compactSize / 4 }
           ]}
           resizeMode="contain"
         />
