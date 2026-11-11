@@ -115,7 +115,7 @@ export function Navbar({
             <Pressable onPress={() => router.replace("/")} style={styles.brandRow}>
               <BrandLogo compact lightMode={mode === "light"} />
               <View style={styles.brandTextCol}>
-                <Text style={[styles.brandTitle, { color: colors.ink }]}>AUTOBAHN</Text>
+                <Text style={[styles.brandTitle, { color: colors.ink }]}>AUTOESTIMATOR</Text>
                 <Text style={[styles.brandSub, { color: colors.primary }]}>MAHINDRA</Text>
               </View>
             </Pressable>

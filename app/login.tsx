@@ -17,6 +17,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { customAlert } from "../lib/CustomAlert";
 import { authenticate } from "../data/store";
 import { BrandLogo } from "../lib/BrandLogo";
+import { LoadingScreen } from "../lib/LoadingScreen";
 import { PasswordEye } from "../lib/PasswordEye";
 import { useTheme } from "../lib/Theme";
 
@@ -61,6 +62,10 @@ export default function Login() {
     setPassword(fillPass);
   };
 
+  if (busy) {
+    return <LoadingScreen message="Verifying credentials & syncing workspace..." />;
+  }
+
   return (
     <View style={[styles.page, { backgroundColor: "#0A0F1D" }]}>
       <StatusBar style="light" />
@@ -70,7 +75,7 @@ export default function Login() {
         <Pressable onPress={() => router.replace("/")} style={styles.topBrandRow}>
           <BrandLogo compact lightMode={false} />
           <View style={styles.topBrandTextCol}>
-            <Text style={styles.topBrandTitle}>AUTOBAHN</Text>
+            <Text style={styles.topBrandTitle}>AUTOESTIMATOR</Text>
             <Text style={styles.topBrandSub}>MAHINDRA</Text>
           </View>
         </Pressable>

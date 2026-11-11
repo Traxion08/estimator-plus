@@ -1,23 +1,38 @@
 {
   "expo": {
-    "name": "Autobahn Mahindra",
-    "slug": "accessory-estimator",
+    "name": "Autoestimator",
+    "slug": "autoestimator",
     "version": "1.0.0",
     "icon": "./assets/icon.png",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
-    "scheme": "accessoryestimator",
+    "userInterfaceStyle": "dark",
+    "scheme": "autoestimator",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0F1D"
+    },
     "plugins": [
       "expo-router",
       "expo-sharing",
       "expo-notifications"
     ],
     "android": {
-      "package": "com.company.accessoryestimator",
+      "package": "com.company.autoestimator",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#d71920"
+        "backgroundColor": "#0A0F1D"
+      },
+      "splash": {
+        "image": "./assets/splash.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#0A0F1D"
       }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "backgroundColor": "#0A0F1D"
     },
     "extra": {
       "router": {},

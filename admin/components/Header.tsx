@@ -30,7 +30,7 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
         </button>
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold text-gray-200 hidden sm:inline">
-            Autobahn Mahindra
+            Autoestimator
           </span>
           <span className="text-gray-400 hidden sm:inline">/</span>
           <span className="text-sm text-gray-300 font-medium">Control Portal</span>

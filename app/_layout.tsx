@@ -1,9 +1,10 @@
 import { Stack, usePathname, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { loadSession, AppUser } from "../data/store";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
 import { ThemeProvider } from "../lib/Theme";
 import { CustomAlertModal } from "../lib/CustomAlert";
+import { LoadingScreen } from "../lib/LoadingScreen";
 
 export default function Layout() {
   const pathname = usePathname();
@@ -20,11 +21,7 @@ export default function Layout() {
   }, [session, pathname]);
 
   if (session === undefined) {
-    return (
-      <View style={styles.loadingScreen}>
-        <ActivityIndicator size="large" color="#DC2626" />
-      </View>
-    );
+    return <LoadingScreen message="Loading Autoestimator workspace..." />;
   }
 
   return (

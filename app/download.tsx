@@ -95,7 +95,7 @@ export default function DownloadPage() {
 
   const handleShareWhatsApp = () => {
     const text = encodeURIComponent(
-      `🚗 *Autobahn Mahindra Accessories Estimator*\n\nDownload the official Android mobile app for dealership staff:\n${activeApkUrl}\n\n• Live Real-time Supabase Cloud Sync\n• Customer Quotations & PDF Generator\n• Stock & Pricing Updates`
+      `🚗 *Autoestimator - Mahindra Accessories Suite*\n\nDownload the official Android mobile app for dealership staff:\n${activeApkUrl}\n\n• Live Real-time Supabase Cloud Sync\n• Customer Quotations & PDF Generator\n• Stock & Pricing Updates`
     );
     Linking.openURL(`https://wa.me/?text=${text}`);
   };
@@ -133,7 +133,7 @@ export default function DownloadPage() {
       step: "3",
       icon: "checkmark-circle-outline" as const,
       title: "Tap Install & Open",
-      desc: "Tap Open -> Install. Once installed, launch the Autobahn Mahindra workspace."
+      desc: "Tap Open -> Install. Once installed, launch the Autoestimator workspace."
     },
     {
       step: "4",
@@ -165,9 +165,9 @@ export default function DownloadPage() {
               </View>
             </View>
 
-            <BrandLogo size="md" lightMode={false} centered />
+            <BrandLogo size="lg" lightMode={false} centered />
 
-            <Text style={styles.heroTitle}>Autobahn Mahindra Mobile Estimator</Text>
+            <Text style={styles.heroTitle}>Autoestimator Mobile Suite</Text>
             <Text style={styles.heroSubtitle}>
               Direct install for dealership tablets & sales executive smartphones with 24/7 cloud sync.
             </Text>
@@ -325,7 +325,7 @@ export default function DownloadPage() {
               Install Directly on Android Phone or Tablet
             </Text>
             <Text style={[styles.pwaDesc, { color: colors.muted }]}>
-              Avoid APK parsing errors. Install the official Autobahn Mahindra app directly to your phone's home screen with one tap from your mobile browser:
+              Avoid APK parsing errors. Install the official Autoestimator app directly to your phone's home screen with one tap from your mobile browser:
             </Text>
           </View>
 
@@ -418,7 +418,7 @@ export default function DownloadPage() {
               Official Mahindra Dealership Internal Build
             </Text>
             <Text style={[styles.securityNoticeDesc, { color: colors.muted }]}>
-              This application is signed for Autobahn Mahindra internal use. It securely connects to your dealership's private cloud database and uses SSL encryption for all customer quotation data.
+              This application is signed for Autoestimator internal use. It securely connects to your dealership's private cloud database and uses SSL encryption for all customer quotation data.
             </Text>
           </View>
         </View>

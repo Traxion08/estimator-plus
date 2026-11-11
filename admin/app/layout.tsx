@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Autobahn Mahindra — Super Admin Dashboard',
-  description: 'Accessories Estimator & CRM Admin Portal for Autobahn Mahindra',
+  title: 'Autoestimator — Super Admin Dashboard',
+  description: 'Mahindra Accessories Estimator & CRM Admin Portal — Autoestimator',
 }
 
 export default function RootLayout({

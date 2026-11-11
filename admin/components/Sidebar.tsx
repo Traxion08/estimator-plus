@@ -72,15 +72,14 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         {/* Brand logo header */}
         <div className="h-16 flex items-center justify-between px-5 border-b border-gray-800">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center text-white shadow-md shadow-red-700/40">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/admin/logo.png" alt="Autoestimator Logo" className="w-9 h-6 object-contain" />
             <div className="flex flex-col">
               <span className="text-sm font-black tracking-wider text-white">
-                AUTOBAHN
+                AUTOESTIMATOR
               </span>
               <span className="text-[10px] font-semibold text-red-500 tracking-widest uppercase -mt-1">
-                Mahindra Admin
+                Super Admin
               </span>
             </div>
           </Link>

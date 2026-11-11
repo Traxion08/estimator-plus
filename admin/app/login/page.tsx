@@ -101,11 +101,12 @@ export default function LoginPage() {
       <div className="w-full max-w-md relative z-10">
         {/* Brand Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-red-600 to-red-500 shadow-lg shadow-red-900/40 mb-4 border border-red-400/30">
-            <ShieldCheck className="w-9 h-9 text-white" />
+          <div className="inline-flex items-center justify-center p-2 rounded-2xl bg-gray-900 shadow-xl shadow-red-950/40 mb-4 border border-gray-800">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/admin/logo.png" alt="Autoestimator Logo" className="w-24 h-12 object-contain" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-white flex items-center justify-center gap-2">
-            <span>AUTOBAHN</span>
+            <span>AUTOESTIMATOR</span>
             <span className="text-red-500 font-extrabold">MAHINDRA</span>
           </h1>
           <p className="text-xs tracking-widest text-gray-400 uppercase font-semibold mt-1">
