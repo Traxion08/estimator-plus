@@ -35,11 +35,12 @@ export default function DownloadPage() {
   const [isEditingUrl, setIsEditingUrl] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-  // Compute default local/hosted download URL
-  const defaultApkUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/downloads/autobahn-mahindra.apk`
-      : "/downloads/autobahn-mahindra.apk";
+  // Official EAS Build Preview APK artifact (signed Android binary)
+  const OFFICIAL_EAS_APK_URL =
+    "https://expo.dev/artifacts/eas/hvlCPcfyfoHPCx0Lh7jFk21ctqywLM_qyXf_FcZA6Fo.apk";
+
+  // Compute default download URL (points to official signed EAS cloud artifact)
+  const defaultApkUrl = OFFICIAL_EAS_APK_URL;
 
   const activeApkUrl = customUrl.trim() || defaultApkUrl;
 
