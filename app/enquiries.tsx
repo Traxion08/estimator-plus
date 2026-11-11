@@ -29,6 +29,7 @@ import {
   subscribeToRealtime
 } from "../data/store";
 import { Navbar } from "../lib/Navbar";
+import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation } from "../lib/QuotationPdf";
 
@@ -194,25 +195,26 @@ export default function Enquiries() {
     if (await Sharing.isAvailableAsync()) {
       await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: "Export Quote" });
     } else {
-      Alert.alert("Export saved", uri);
+      customAlert("Export Saved", `CSV quotation export file saved to device storage:\n${filename}`, undefined, "success");
     }
   };
 
   const handleDelete = (item: CustomerEnquiry) => {
-    Alert.alert(
-      "Delete Enquiry",
-      `Are you sure you want to delete the quotation for ${item.customerName}?`,
+    customAlert(
+      "Delete Customer Enquiry",
+      `Are you sure you want to permanently delete the quotation record for ${item.customerName}?`,
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Delete",
+          text: "Delete Record",
           style: "destructive",
           onPress: async () => {
             await deleteEnquiry(item.id);
             await refresh();
           }
         }
-      ]
+      ],
+      "warning"
     );
   };
 

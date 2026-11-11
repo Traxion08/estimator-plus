@@ -23,6 +23,7 @@ import {
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
+import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR } from "../lib/QuotationPdf";
 
@@ -92,7 +93,7 @@ export default function Enquiry() {
 
   const submit = async () => {
     if (!customerName.trim() || !phone.trim()) {
-      Alert.alert("Required Information", "Please enter the customer name and phone number.");
+      customAlert("Required Information", "Please enter the customer name and contact phone number.", undefined, "warning");
       return;
     }
 
@@ -119,16 +120,21 @@ export default function Enquiry() {
     };
 
     await saveEnquiry(enquiry);
-    Alert.alert("Enquiry Saved", `Customer enquiry for ${customerName} has been recorded successfully.`, [
-      {
-        text: "View All Enquiries",
-        onPress: () => router.replace("/enquiries")
-      },
-      {
-        text: "Back to Estimator",
-        onPress: () => router.replace("/estimate")
-      }
-    ]);
+    customAlert(
+      "Enquiry Saved Successfully",
+      `Customer enquiry for ${customerName} has been recorded into the CRM pipeline.`,
+      [
+        {
+          text: "View All Enquiries",
+          onPress: () => router.replace("/enquiries")
+        },
+        {
+          text: "Back to Estimator",
+          onPress: () => router.replace("/estimate")
+        }
+      ],
+      "success"
+    );
   };
 
   return (

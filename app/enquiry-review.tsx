@@ -11,6 +11,7 @@ import {
   useWindowDimensions
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { customAlert } from "../lib/CustomAlert";
 import {
   Accessory,
   CustomerEnquiry,
@@ -104,7 +105,7 @@ export default function EnquiryReview() {
 
   const updateStatus = async (status: CustomerEnquiry["status"]) => {
     if (status === "follow_up" && !followUpAt) {
-      Alert.alert("Follow-up date required", "Please set a follow-up date for the reminder.");
+      customAlert("Follow-up Date Required", "Please select or type a follow-up date for the reminder.", undefined, "warning");
       return;
     }
 
@@ -129,11 +130,13 @@ export default function EnquiryReview() {
     }
 
     setSaving(false);
-    Alert.alert(
+    customAlert(
       "Enquiry Updated",
       status === "follow_up"
         ? "Follow-up has been scheduled with reminder notifications enabled."
-        : `Enquiry status updated to ${status.toUpperCase()}.`
+        : `Enquiry status successfully updated to ${status.toUpperCase().replace("_", " ")}.`,
+      [{ text: "Continue", style: "default" }],
+      "success"
     );
   };
 

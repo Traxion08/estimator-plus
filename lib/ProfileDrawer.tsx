@@ -89,6 +89,7 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
         accessibilityLabel="Open user menu"
         style={({ pressed }) => [
           styles.profileButton,
+          !isDesktop && styles.profileButtonMobile,
           { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
           pressed && { opacity: 0.8 }
         ]}
@@ -327,22 +328,37 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-    borderRadius: 24,
+    height: 38,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 20,
     borderWidth: 1
   },
+  profileButtonMobile: {
+    width: 38,
+    height: 38,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    borderRadius: 19,
+    justifyContent: "center"
+  },
   avatarCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center"
   },
   avatarText: {
     color: "#FFFFFF",
     fontSize: 12,
-    fontWeight: "800"
+    fontWeight: "800",
+    ...Platform.select({
+      android: {
+        includeFontPadding: false
+      }
+    }),
+    textAlign: "center"
   },
   userLabelWrap: {
     paddingRight: 6

@@ -22,6 +22,7 @@ import {
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
+import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation } from "../lib/QuotationPdf";
 import * as Linking from "expo-linking";
@@ -195,7 +196,7 @@ export default function Estimate() {
 
   const handlePrint = async () => {
     if (!selectedVehicle || selectedList.length === 0) {
-      Alert.alert("Quotation empty", "Please select at least one accessory before printing.");
+      customAlert("Quotation is Empty", "Please select at least one accessory before printing official quotation.", undefined, "warning");
       return;
     }
     await printQuotation({
@@ -220,7 +221,7 @@ export default function Estimate() {
 
   const handleShareWhatsApp = () => {
     if (!selectedVehicle || selectedList.length === 0) {
-      Alert.alert("Quotation empty", "Please select at least one accessory to share.");
+      customAlert("Quotation is Empty", "Please select at least one accessory to share estimate via WhatsApp.", undefined, "warning");
       return;
     }
     const lines = [

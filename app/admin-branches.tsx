@@ -23,6 +23,7 @@ import {
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
+import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 
 export default function AdminBranches() {
@@ -68,7 +69,7 @@ export default function AdminBranches() {
 
   const handleAddBranch = async () => {
     if (!name.trim() || !city.trim()) {
-      Alert.alert("Input required", "Please enter both the branch name and city.");
+      customAlert("Input Required", "Please enter both the branch name and city location.", undefined, "warning");
       return;
     }
 
@@ -88,7 +89,7 @@ export default function AdminBranches() {
     setAddress("");
     setShowAddForm(false);
     await refresh();
-    Alert.alert("Branch Added", `${newBranch.name} in ${newBranch.city} has been created.`);
+    customAlert("Branch Added", `${newBranch.name} in ${newBranch.city} has been created.`, undefined, "success");
   };
 
   const startEditBranch = (branch: Branch) => {
@@ -101,7 +102,7 @@ export default function AdminBranches() {
 
   const handleSaveEditBranch = async (branch: Branch) => {
     if (!editName.trim() || !editCity.trim()) {
-      Alert.alert("Input required", "Branch name and city cannot be empty.");
+      customAlert("Input Required", "Branch name and city cannot be empty.", undefined, "warning");
       return;
     }
 
@@ -116,27 +117,32 @@ export default function AdminBranches() {
     await saveBranch(updated);
     setEditingBranchId(null);
     await refresh();
-    Alert.alert("Branch Updated", `${updated.name} has been updated.`);
+    customAlert("Branch Updated", `${updated.name} has been updated successfully.`, undefined, "success");
   };
 
   const handleDelete = (branch: Branch) => {
     const assignedUsers = users.filter(u => u.branchId === branch.id);
     const warningMsg =
       assignedUsers.length > 0
-        ? `Warning: ${assignedUsers.length} staff member(s) are currently stationed at ${branch.name}. If you delete this branch, their location assignment will need to be updated.\n\nAre you sure you want to delete ${branch.name}?`
-        : `Are you sure you want to delete ${branch.name}?`;
+        ? `Warning: ${assignedUsers.length} staff member(s) are stationed at ${branch.name}.\n\nAre you sure you want to delete this branch?`
+        : `Are you sure you want to permanently delete ${branch.name}?`;
 
-    Alert.alert("Delete Showroom Branch", warningMsg, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete Branch",
-        style: "destructive",
-        onPress: async () => {
-          await deleteBranch(branch.id);
-          await refresh();
+    customAlert(
+      "Delete Showroom Branch",
+      warningMsg,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete Branch",
+          style: "destructive",
+          onPress: async () => {
+            await deleteBranch(branch.id);
+            await refresh();
+          }
         }
-      }
-    ]);
+      ],
+      "warning"
+    );
   };
 
   return (

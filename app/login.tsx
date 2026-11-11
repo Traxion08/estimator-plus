@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
+import { customAlert } from "../lib/CustomAlert";
 import { authenticate } from "../data/store";
 import { BrandLogo } from "../lib/BrandLogo";
 import { PasswordEye } from "../lib/PasswordEye";
@@ -32,7 +33,7 @@ export default function Login() {
 
   const submit = async () => {
     if (!email.trim() || !password) {
-      Alert.alert("Input required", "Please enter both email and password.");
+      customAlert("Credentials Required", "Please enter both your dealership email and password.", undefined, "warning");
       return;
     }
     setBusy(true);
@@ -40,16 +41,18 @@ export default function Login() {
       const user = await authenticate(email, password);
       setBusy(false);
       if (!user) {
-        Alert.alert(
-          "Authentication failed",
-          "Invalid email or password. Please check your credentials."
+        customAlert(
+          "Authentication Failed",
+          "Invalid email or password. Please verify your credentials or select a quick staff demo profile below.",
+          undefined,
+          "error"
         );
         return;
       }
       router.replace("/");
     } catch {
       setBusy(false);
-      Alert.alert("Error", "Unable to sign in. Please try again.");
+      customAlert("Connection Error", "Unable to sign in. Please verify your internet connection and try again.", undefined, "error");
     }
   };
 

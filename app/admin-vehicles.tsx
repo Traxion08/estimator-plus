@@ -21,6 +21,7 @@ import {
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
+import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 
 export default function Vehicles() {
@@ -59,7 +60,7 @@ export default function Vehicles() {
 
   const handleAddVehicle = async () => {
     if (!model.trim() || !variant.trim()) {
-      Alert.alert("Incomplete fields", "Please enter both model name and variant.");
+      customAlert("Incomplete Fields", "Please enter both vehicle model name and variant.", undefined, "warning");
       return;
     }
 
@@ -79,11 +80,11 @@ export default function Vehicles() {
     setVariant("");
     setShowAddForm(false);
     await refresh();
-    Alert.alert("Vehicle Added", `${newVehicle.model} ${newVehicle.variant} added to master catalog.`);
+    customAlert("Vehicle Added", `${newVehicle.model} ${newVehicle.variant} added to master catalog.`, undefined, "success");
   };
 
   const handleDelete = (v: Vehicle) => {
-    Alert.alert(
+    customAlert(
       "Delete Vehicle",
       `Are you sure you want to remove ${v.model} ${v.variant} from master data?`,
       [
@@ -96,7 +97,8 @@ export default function Vehicles() {
             await refresh();
           }
         }
-      ]
+      ],
+      "warning"
     );
   };
 

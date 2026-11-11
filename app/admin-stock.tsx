@@ -27,6 +27,7 @@ import {
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
+import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 
 export default function AdminStock() {
@@ -107,7 +108,7 @@ export default function AdminStock() {
   const saveInward = async () => {
     const qty = Number(quantity);
     if (!selectedAccId || !Number.isFinite(qty) || qty <= 0) {
-      Alert.alert("Invalid Input", "Please select an accessory and enter a valid quantity.");
+      customAlert("Invalid Input", "Please select an accessory and enter a valid quantity greater than zero.", undefined, "warning");
       return;
     }
 
@@ -127,7 +128,7 @@ export default function AdminStock() {
     setReference("");
     setNotes("");
     await refresh();
-    Alert.alert("Stock Recorded", `Received ${qty} units of stock into warehouse.`);
+    customAlert("Stock Recorded", `Received ${qty} units of stock into warehouse inventory.`, undefined, "success");
   };
 
   const quickAdjust = async (accId: number, delta: number) => {
@@ -179,7 +180,7 @@ export default function AdminStock() {
     if (await Sharing.isAvailableAsync()) {
       await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: "Export Stock Inventory" });
     } else {
-      Alert.alert("Stock exported", uri);
+      customAlert("Stock Export Saved", `Inventory CSV file saved to device storage:\n${filename}`, undefined, "success");
     }
   };
 

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { loadSession, AppUser } from "../data/store";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { ThemeProvider } from "../lib/Theme";
+import { CustomAlertModal } from "../lib/CustomAlert";
 
 export default function Layout() {
   const pathname = usePathname();
@@ -29,6 +30,7 @@ export default function Layout() {
   return (
     <ThemeProvider>
       <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
+      <CustomAlertModal />
     </ThemeProvider>
   );
 }

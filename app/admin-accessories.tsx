@@ -24,6 +24,7 @@ import {
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
+import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR } from "../lib/QuotationPdf";
 
@@ -86,7 +87,7 @@ export default function Accessories() {
     const tax = Number(gst) || 18;
 
     if (!name.trim() || !category.trim() || !Number.isFinite(selling) || selling < 0) {
-      Alert.alert("Incomplete Form", "Please enter an accessory name, category, and valid selling price.");
+      customAlert("Incomplete Form", "Please enter an accessory name, category, and valid selling price.", undefined, "warning");
       return;
     }
 
@@ -111,7 +112,7 @@ export default function Accessories() {
     setDescription("");
     setShowAddForm(false);
     await refresh();
-    Alert.alert("Accessory Added", `${newAccessory.name} has been added to master catalog.`);
+    customAlert("Accessory Added", `${newAccessory.name} has been added to master catalog.`, undefined, "success");
   };
 
   const beginEdit = (item: Accessory) => {
@@ -127,7 +128,7 @@ export default function Accessories() {
     const tax = Number(editGst);
 
     if (!Number.isFinite(selling) || selling < 0 || !Number.isFinite(fitment) || fitment < 0) {
-      Alert.alert("Invalid input", "Selling price and fitment must be positive numbers.");
+      customAlert("Invalid Input", "Selling price and fitment charges must be positive numbers.", undefined, "warning");
       return;
     }
 
@@ -141,10 +142,11 @@ export default function Accessories() {
     await saveAccessory(updated);
     setEditingId(null);
     await refresh();
+    customAlert("Accessory Updated", `${item.name} pricing updated successfully.`, undefined, "success");
   };
 
   const handleDelete = (item: Accessory) => {
-    Alert.alert(
+    customAlert(
       "Delete Accessory",
       `Are you sure you want to delete ${item.name} from master catalog?`,
       [
@@ -157,7 +159,8 @@ export default function Accessories() {
             await refresh();
           }
         }
-      ]
+      ],
+      "warning"
     );
   };
 

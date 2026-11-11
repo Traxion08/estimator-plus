@@ -26,6 +26,7 @@ import {
 import { useTheme } from "../lib/Theme";
 import { PasswordEye } from "../lib/PasswordEye";
 import { Navbar } from "../lib/Navbar";
+import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 
 type PermissionKey =
@@ -99,12 +100,12 @@ export default function AdminUsers() {
   const handleCreateUser = async () => {
     if (!canManageUsers) return;
     if (!name.trim() || !email.trim() || password.length < 6) {
-      Alert.alert("Input Error", "Please provide a name, email, and password of at least 6 characters.");
+      customAlert("Input Error", "Please provide a name, valid email, and password of at least 6 characters.", undefined, "warning");
       return;
     }
 
     if (users.some(u => u.email.toLowerCase() === email.trim().toLowerCase())) {
-      Alert.alert("Duplicate Account", "An account with this email already exists.");
+      customAlert("Duplicate Account", "An account with this email address already exists.", undefined, "error");
       return;
     }
 
@@ -130,7 +131,7 @@ export default function AdminUsers() {
     setPassword("");
     setShowAddForm(false);
     await refresh();
-    Alert.alert("Account Created", `${newUser.name} has been assigned to branch location.`);
+    customAlert("Account Created", `${newUser.name} has been successfully assigned to staff roster.`, undefined, "success");
   };
 
   const startEdit = (user: AppUser) => {
@@ -144,11 +145,11 @@ export default function AdminUsers() {
   const saveEdit = async (user: AppUser) => {
     if (!canManageUsers) return;
     if (!editName.trim()) {
-      Alert.alert("Name required", "Please enter a valid staff name.");
+      customAlert("Name Required", "Please enter a valid staff member name.", undefined, "warning");
       return;
     }
     if (editPassword && editPassword.length < 6) {
-      Alert.alert("Password too short", "Password must be at least 6 characters.");
+      customAlert("Password Too Short", "Password must be at least 6 characters.", undefined, "warning");
       return;
     }
 
@@ -163,7 +164,7 @@ export default function AdminUsers() {
     await saveUser(updated);
     setEditingId(null);
     await refresh();
-    Alert.alert("Updated", `Staff profile and location updated successfully.`);
+    customAlert("Staff Updated", `Staff profile and permissions updated successfully.`, undefined, "success");
   };
 
   const togglePermission = async (user: AppUser, key: PermissionKey) => {
@@ -178,23 +179,24 @@ export default function AdminUsers() {
 
   const handleDeleteUser = (u: AppUser) => {
     if (u.role === "super_admin") {
-      Alert.alert("Cannot Delete", "The primary Super Admin account cannot be deleted.");
+      customAlert("Action Prohibited", "The primary Super Admin account cannot be deleted.", undefined, "error");
       return;
     }
-    Alert.alert(
+    customAlert(
       "Delete Staff Account",
-      `Are you sure you want to remove ${u.name} (${u.email})?`,
+      `Are you sure you want to permanently delete ${u.name} (${u.email})?`,
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Delete",
+          text: "Delete Account",
           style: "destructive",
           onPress: async () => {
             await deleteUser(u.id);
             await refresh();
           }
         }
-      ]
+      ],
+      "warning"
     );
   };
 

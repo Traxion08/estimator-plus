@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, StyleSheet, Pressable, useWindowDimensions, Platform } from "react-native";
 import { router, usePathname } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "./Theme";
 import { AppUser } from "../data/store";
 import { BrandLogo } from "./BrandLogo";
@@ -26,6 +27,7 @@ export function Navbar({
 }: NavbarProps) {
   const { colors, mode, toggle } = useTheme();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isDesktop = width >= 900;
   const isTablet = width >= 640;
   const pathname = usePathname();
@@ -58,25 +60,58 @@ export function Navbar({
 
   const canAccessEnquiries = user?.role === "super_admin" || user?.canViewEnquiries;
 
+  const topInset = Math.max(insets.top, Platform.OS === "android" ? 4 : 0);
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-      <View style={styles.inner}>
-        {/* Left Section: Back / Logo */}
-        <View style={styles.leftSection}>
-          {showBack ? (
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: colors.surface,
+          borderBottomColor: colors.border,
+          paddingTop: topInset
+        }
+      ]}
+    >
+      <View style={[styles.inner, { height: isDesktop ? 64 : 56 }]}>
+        {/* Leading Content: Back Button + Title (when sub-screen) OR Brand Logo (when top-level) */}
+        {showBack ? (
+          <View style={styles.backTitleGroup}>
             <Pressable
               onPress={handleBack}
               style={({ pressed }) => [
-                styles.backBtn,
+                styles.iconBtn,
                 { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
                 pressed && { opacity: 0.7 }
               ]}
               accessibilityLabel="Go back"
+              hitSlop={8}
             >
               <Ionicons name="arrow-back" size={20} color={colors.ink} />
-              <Text style={[styles.backText, { color: colors.ink }]}>Back</Text>
             </Pressable>
-          ) : (
+
+            {title ? (
+              <View style={styles.titleWrap}>
+                <Text
+                  style={[styles.screenTitle, { color: colors.ink }]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {title}
+                </Text>
+                {subtitle ? (
+                  <Text
+                    style={[styles.screenSubtitle, { color: colors.muted }]}
+                    numberOfLines={1}
+                  >
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        ) : (
+          <View style={styles.leftSection}>
             <Pressable onPress={() => router.replace("/")} style={styles.brandRow}>
               <BrandLogo compact lightMode={mode === "light"} />
               <View style={styles.brandTextCol}>
@@ -84,54 +119,45 @@ export function Navbar({
                 <Text style={[styles.brandSub, { color: colors.primary }]}>MAHINDRA</Text>
               </View>
             </Pressable>
-          )}
 
-          {/* Desktop Navigation Links */}
-          {isDesktop && (
-            <View style={styles.desktopNav}>
-              {navLinks.map(link => {
-                if (link.requireAdmin && !canAccessAdmin) return null;
-                if (link.requireEnquiryAccess && !canAccessEnquiries) return null;
-                const isActive = pathname === link.route;
-                return (
-                  <Pressable
-                    key={link.route}
-                    onPress={() => router.push(link.route as any)}
-                    style={[
-                      styles.navLink,
-                      isActive && { backgroundColor: colors.primaryLight, borderColor: colors.primary }
-                    ]}
-                  >
-                    <Ionicons
-                      name={link.icon}
-                      size={16}
-                      color={isActive ? colors.primary : colors.muted}
-                    />
-                    <Text
+            {/* Desktop Navigation Links */}
+            {isDesktop && (
+              <View style={styles.desktopNav}>
+                {navLinks.map(link => {
+                  if (link.requireAdmin && !canAccessAdmin) return null;
+                  if (link.requireEnquiryAccess && !canAccessEnquiries) return null;
+                  const isActive = pathname === link.route;
+                  return (
+                    <Pressable
+                      key={link.route}
+                      onPress={() => router.push(link.route as any)}
                       style={[
-                        styles.navLinkText,
-                        { color: isActive ? colors.primary : colors.inkSecondary }
+                        styles.navLink,
+                        isActive && { backgroundColor: colors.primaryLight, borderColor: colors.primary }
                       ]}
                     >
-                      {link.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-        </View>
-
-        {/* Center Title (on mobile/tablet when not showing brand) */}
-        {!isDesktop && title && (
-          <View style={styles.centerSection} pointerEvents="box-none">
-            <Text style={[styles.centerTitle, { color: colors.ink }]} numberOfLines={1}>
-              {title}
-            </Text>
+                      <Ionicons
+                        name={link.icon}
+                        size={16}
+                        color={isActive ? colors.primary : colors.muted}
+                      />
+                      <Text
+                        style={[
+                          styles.navLinkText,
+                          { color: isActive ? colors.primary : colors.inkSecondary }
+                        ]}
+                      >
+                        {link.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
           </View>
         )}
 
-        {/* Right Section: Theme Toggle, Profile Drawer */}
+        {/* Right Section: Action, Theme Toggle, Profile Drawer */}
         <View style={styles.rightSection}>
           {rightAction}
 
@@ -197,11 +223,38 @@ const styles = StyleSheet.create({
     maxWidth: 1200,
     width: "100%",
     alignSelf: "center",
-    height: 64,
     paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between"
+  },
+  backTitleGroup: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginRight: 10
+  },
+  titleWrap: {
+    flex: 1,
+    justifyContent: "center"
+  },
+  screenTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    letterSpacing: -0.2,
+    ...Platform.select({
+      android: {
+        includeFontPadding: false
+      }
+    }),
+    lineHeight: 22
+  },
+  screenSubtitle: {
+    fontSize: 11,
+    fontWeight: "500",
+    marginTop: 1,
+    lineHeight: 14
   },
   leftSection: {
     flexDirection: "row",
@@ -220,28 +273,20 @@ const styles = StyleSheet.create({
   brandTitle: {
     fontSize: 16,
     fontWeight: "900",
-    letterSpacing: 2.5,
-    lineHeight: 18
+    letterSpacing: 2.2,
+    lineHeight: 18,
+    ...Platform.select({
+      android: {
+        includeFontPadding: false
+      }
+    })
   },
   brandSub: {
     fontSize: 9,
     fontWeight: "700",
-    letterSpacing: 3.5,
-    lineHeight: 13,
+    letterSpacing: 3.2,
+    lineHeight: 12,
     textTransform: "uppercase" as const
-  },
-  backBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1
-  },
-  backText: {
-    fontSize: 14,
-    fontWeight: "700"
   },
   desktopNav: {
     flexDirection: "row",
@@ -262,16 +307,6 @@ const styles = StyleSheet.create({
   navLinkText: {
     fontSize: 13,
     fontWeight: "700"
-  },
-  centerSection: {
-    flex: 1,
-    paddingHorizontal: 8,
-    alignItems: "center"
-  },
-  centerTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    textAlign: "center"
   },
   rightSection: {
     flexDirection: "row",

@@ -18,6 +18,7 @@ import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
+import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { BrandLogo } from "../lib/BrandLogo";
 import { loadSession, AppUser } from "../data/store";
@@ -54,10 +55,10 @@ export default function DownloadPage() {
   const handleSaveCustomUrl = async () => {
     if (customUrl.trim()) {
       await AsyncStorage.setItem(CUSTOM_APK_URL_KEY, customUrl.trim());
-      Alert.alert("URL Updated", "Mobile APK download URL has been updated.");
+      customAlert("URL Updated", "Mobile APK download URL has been successfully updated.", undefined, "success");
     } else {
       await AsyncStorage.removeItem(CUSTOM_APK_URL_KEY);
-      Alert.alert("Reset", "Download URL restored to default server APK package.");
+      customAlert("Reset to Default", "Download URL restored to official server APK package.", undefined, "info");
     }
     setIsEditingUrl(false);
   };
@@ -82,13 +83,13 @@ export default function DownloadPage() {
         }, 1500);
       } else {
         Linking.openURL(activeApkUrl).catch(() => {
-          Alert.alert("Download Initiated", "Check your mobile browser downloads.");
+          customAlert("Download Initiated", "Check your mobile browser notifications or download drawer.", undefined, "info");
         });
         setDownloading(false);
       }
     } catch (e) {
       setDownloading(false);
-      Alert.alert("Download Triggered", "If download doesn't start, please copy the direct APK link below.");
+      customAlert("Download Link Ready", "If download doesn't start automatically, copy the direct APK link below.", undefined, "info");
     }
   };
 
@@ -105,7 +106,7 @@ export default function DownloadPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 3000);
     } else {
-      Alert.alert("APK Link", activeApkUrl);
+      customAlert("Direct APK Link", activeApkUrl, undefined, "info");
     }
   };
 
