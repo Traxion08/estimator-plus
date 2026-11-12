@@ -20,8 +20,6 @@ import { BrandLogo } from "../lib/BrandLogo";
 import { PasswordEye } from "../lib/PasswordEye";
 import { useTheme } from "../lib/Theme";
 
-type StaffRole = "super_admin" | "sales_rep" | "manager";
-
 export default function Login() {
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
@@ -790,72 +788,6 @@ const styles = StyleSheet.create({
   sslBadgeText: {
     color: "#10B981",
     fontSize: 10,
-    fontWeight: "800"
-  },
-  // Role Tabs
-  roleTabsWrap: {
-    marginBottom: 20
-  },
-  roleTabsLabel: {
-    color: "#64748B",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1,
-    marginBottom: 8
-  },
-  roleTabsRow: {
-    flexDirection: "row",
-    gap: 8
-  },
-  roleTab: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-    backgroundColor: "rgba(24, 34, 56, 0.6)",
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    borderWidth: 1
-  },
-  roleTabActiveAdmin: {
-    backgroundColor: "rgba(239, 68, 68, 0.18)",
-    borderColor: "#EF4444",
-    ...Platform.select({
-      web: { boxShadow: "0 0 10px rgba(239, 68, 68, 0.35)" }
-    })
-  },
-  roleTabActiveManager: {
-    backgroundColor: "rgba(0, 240, 255, 0.16)",
-    borderColor: "#00F0FF",
-    ...Platform.select({
-      web: { boxShadow: "0 0 10px rgba(0, 240, 255, 0.3)" }
-    })
-  },
-  roleTabActiveSales: {
-    backgroundColor: "rgba(245, 158, 11, 0.16)",
-    borderColor: "#F59E0B",
-    ...Platform.select({
-      web: { boxShadow: "0 0 10px rgba(245, 158, 11, 0.3)" }
-    })
-  },
-  roleTabText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#94A3B8"
-  },
-  roleTabTextActiveAdmin: {
-    color: "#FFFFFF",
-    fontWeight: "800"
-  },
-  roleTabTextActiveManager: {
-    color: "#FFFFFF",
-    fontWeight: "800"
-  },
-  roleTabTextActiveSales: {
-    color: "#FFFFFF",
     fontWeight: "800"
   },
   // Form

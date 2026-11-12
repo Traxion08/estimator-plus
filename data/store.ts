@@ -518,22 +518,10 @@ export async function authenticate(email: string, password: string): Promise<App
     if (!item.active) return false;
     const itemEmail = item.email.toLowerCase();
 
-    const emailMatches =
-      itemEmail === cleanEmail ||
-      (cleanEmail === "admin" && item.role === "super_admin") ||
-      (cleanEmail === "admin@autobahn.local" && item.role === "super_admin") ||
-      (cleanEmail === "admin@accessory.local" && item.role === "super_admin");
-
-    const passwordMatches =
-      item.password === cleanPassword ||
-      (item.role === "super_admin" && (cleanPassword === "admin@123" || cleanPassword === "admin123"));
-
-    return emailMatches && passwordMatches;
+    return itemEmail === cleanEmail && item.password === cleanPassword;
   });
 
   if (user) {
-    // Ensure the returned user has the latest super_admin role and updated password
-    user.password = "admin@123";
     await writeStored(SESSION_KEY, JSON.stringify(user));
   }
   return user || null;
