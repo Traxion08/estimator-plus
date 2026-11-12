@@ -69,9 +69,9 @@ export default function Enquiries() {
 
     // Realtime live sync across devices
     const unsubscribe = subscribeToRealtime((table) => {
-      if (table === "enquiries") {
-        loadEnquiries().then(setItems);
-      }
+      if (table === "enquiries") loadEnquiries().then(setItems);
+      if (table === "vehicles") loadVehicles().then(setVehiclesList);
+      if (table === "accessories") loadAccessories().then(setAccessoryList);
     });
     return unsubscribe;
   }, []);
@@ -88,7 +88,7 @@ export default function Enquiries() {
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter(item => {
-      const vehicle = vehiclesList.find(v => v.id === item.vehicleId);
+      const vehicle = vehiclesList.find(v => String(v.id) === String(item.vehicleId));
       const text = `${item.customerName} ${item.phone} ${item.email || ""} ${vehicle?.model || ""} ${vehicle?.variant || ""} ${item.notes || ""}`.toLowerCase();
       const matchesSearch = !q || text.includes(q);
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
@@ -99,13 +99,13 @@ export default function Enquiries() {
   if (!allowed) return <View style={[styles.screen, { backgroundColor: colors.background }]} />;
 
   const handlePrint = async (item: CustomerEnquiry) => {
-    const vehicle = vehiclesList.find(v => v.id === item.vehicleId) || {
+    const vehicle = vehiclesList.find(v => String(v.id) === String(item.vehicleId)) || {
       id: item.vehicleId,
       model: "Mahindra Vehicle",
       variant: "Standard",
       year: 2026
     };
-    const selected = accessoryList.filter(a => item.accessoryIds.includes(a.id));
+    const selected = accessoryList.filter(a => item.accessoryIds.map(String).includes(String(a.id)));
     const partsSub = selected.reduce((s, a) => s + a.price, 0);
     const labourSub = selected.reduce((s, a) => s + a.install, 0);
 
@@ -132,7 +132,7 @@ export default function Enquiries() {
   };
 
   const handleWhatsApp = (item: CustomerEnquiry) => {
-    const vehicle = vehiclesList.find(v => v.id === item.vehicleId);
+    const vehicle = vehiclesList.find(v => String(v.id) === String(item.vehicleId));
     const message = `Hello ${item.customerName}, greeting from Autobahn Mahindra! Here is your official accessories estimate for ${vehicle?.model || "your vehicle"} ${vehicle?.variant || ""}: Grand Total ${formatINR(item.total)}. Please let us know if you would like to proceed with fitment!`;
     const cleanPhone = item.phone.replace(/[^0-9]/g, "");
     const url = cleanPhone.length >= 10
@@ -146,8 +146,8 @@ export default function Enquiries() {
   };
 
   const exportCsv = async (item: CustomerEnquiry) => {
-    const vehicle = vehiclesList.find(v => v.id === item.vehicleId);
-    const selected = accessoryList.filter(a => item.accessoryIds.includes(a.id));
+    const vehicle = vehiclesList.find(v => String(v.id) === String(item.vehicleId));
+    const selected = accessoryList.filter(a => item.accessoryIds.map(String).includes(String(a.id)));
     const rows = [
       ["QUOTATION ID", item.id],
       ["Customer Name", item.customerName],
@@ -339,7 +339,7 @@ export default function Enquiries() {
         ) : (
           <View style={styles.enquiryGrid}>
             {filteredItems.map(item => {
-              const vehicle = vehiclesList.find(v => v.id === item.vehicleId);
+              const vehicle = vehiclesList.find(v => String(v.id) === String(item.vehicleId));
               const isFollowUpDue =
                 item.status === "follow_up" &&
                 item.followUpAt &&

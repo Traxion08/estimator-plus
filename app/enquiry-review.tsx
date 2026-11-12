@@ -69,12 +69,12 @@ export default function EnquiryReview() {
   }, [id]);
 
   const vehicle = useMemo(
-    () => vehiclesList.find(v => v.id === item?.vehicleId),
+    () => vehiclesList.find(v => String(v.id) === String(item?.vehicleId)),
     [vehiclesList, item]
   );
 
   const selectedAccessories = useMemo(
-    () => accessoriesList.filter(a => item?.accessoryIds.includes(a.id)),
+    () => accessoriesList.filter(a => item?.accessoryIds.map(String).includes(String(a.id))),
     [accessoriesList, item]
   );
 

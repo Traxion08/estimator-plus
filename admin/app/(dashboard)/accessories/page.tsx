@@ -68,6 +68,17 @@ export default function AccessoriesPage() {
 
   useEffect(() => {
     fetchData()
+
+    const channel = supabase
+      .channel('admin-accessories-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'accessories' }, () => {
+        fetchData()
+      })
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [])
 
   const handleOpenAdd = () => {

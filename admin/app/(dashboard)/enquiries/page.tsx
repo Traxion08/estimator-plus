@@ -60,6 +60,17 @@ export default function EnquiriesPage() {
 
   useEffect(() => {
     fetchEnquiries()
+
+    const channel = supabase
+      .channel('admin-enquiries-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'enquiries' }, () => {
+        fetchEnquiries()
+      })
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [])
 
   const handleStatusChange = async (enquiryId: string, newStatus: string) => {

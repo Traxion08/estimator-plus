@@ -333,8 +333,19 @@ export default function Home() {
             </View>
 
             <View style={styles.recentList}>
-              {enquiries.slice(0, 3).map(item => {
-                const vehicle = vehicleList.find(v => v.id === item.vehicleId);
+              {enquiries.length === 0 ? (
+                <View style={[styles.recentCard, { backgroundColor: colors.surface, borderColor: colors.border, paddingVertical: 20, alignItems: "center", justifyContent: "center" }]}>
+                  <Ionicons name="document-text-outline" size={28} color={colors.muted} />
+                  <Text style={{ color: colors.ink, fontWeight: "600", fontSize: 14, marginTop: 6 }}>
+                    No Customer Quotations Yet
+                  </Text>
+                  <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2, textAlign: "center" }}>
+                    Create your first estimate in the Estimator to see real-time sync in action.
+                  </Text>
+                </View>
+              ) : (
+                enquiries.slice(0, 3).map(item => {
+                  const vehicle = vehicleList.find(v => String(v.id) === String(item.vehicleId));
                 return (
                   <Pressable
                     key={item.id}
@@ -387,7 +398,7 @@ export default function Home() {
                     </View>
                   </Pressable>
                 );
-              })}
+              }))}
             </View>
           </View>
         )}

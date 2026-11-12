@@ -18,60 +18,7 @@ import {
   Search,
 } from 'lucide-react'
 
-const SIMULATED_PRESENCE: ActiveSession[] = [
-  {
-    id: 's-1',
-    user_id: 'u1',
-    name: 'Autobahn Super Admin',
-    email: 'admin@autobahn.local',
-    role: 'super_admin',
-    branch_name: 'Autobahn Central Flagship',
-    platform: 'Desktop Chrome',
-    current_screen: 'Admin Dashboard',
-    last_seen_at: new Date().toISOString(),
-    is_online: true,
-    request_count: 84,
-  },
-  {
-    id: 's-2',
-    user_id: 'u2',
-    name: 'Rahul Sharma',
-    email: 'rahul.sharma@autobahn.local',
-    role: 'user',
-    branch_name: 'Autobahn Central Flagship',
-    platform: 'Android App (APK)',
-    current_screen: 'Estimator: XUV 3XO AX5',
-    last_seen_at: new Date(Date.now() - 40000).toISOString(),
-    is_online: true,
-    request_count: 52,
-  },
-  {
-    id: 's-3',
-    user_id: 'u3',
-    name: 'Priya Nair',
-    email: 'priya.nair@autobahn.local',
-    role: 'user',
-    branch_name: 'Autobahn West Premium Hub',
-    platform: 'Android App (APK)',
-    current_screen: 'Reviewing Quotation #ENQ-901',
-    last_seen_at: new Date(Date.now() - 110000).toISOString(),
-    is_online: true,
-    request_count: 38,
-  },
-  {
-    id: 's-4',
-    user_id: 'u4',
-    name: 'Vikash Patel',
-    email: 'vikash.patel@autobahn.local',
-    role: 'user',
-    branch_name: 'Autobahn City Express',
-    platform: 'Mobile Web (Safari)',
-    current_screen: 'Estimator: Scorpio N Z8',
-    last_seen_at: new Date(Date.now() - 420000).toISOString(),
-    is_online: false,
-    request_count: 19,
-  },
-]
+const SIMULATED_PRESENCE: ActiveSession[] = []
 
 export default function OnlineUsersMonitor() {
   const [sessions, setSessions] = useState<ActiveSession[]>([])

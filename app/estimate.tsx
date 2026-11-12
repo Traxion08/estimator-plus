@@ -18,7 +18,8 @@ import {
   loadAccessories,
   loadVehicles,
   loadSession,
-  AppUser
+  AppUser,
+  subscribeToRealtime
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
@@ -37,8 +38,8 @@ export default function Estimate() {
   const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
   const [accessoryList, setAccessoryList] = useState<Accessory[]>([]);
 
-  const [selectedVehicleId, setSelectedVehicleId] = useState<number>(1);
-  const [selectedItems, setSelectedItems] = useState<Record<number, number>>({});
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | number>("");
+  const [selectedItems, setSelectedItems] = useState<Record<string, number>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [vehicleSearch, setVehicleSearch] = useState("");
@@ -48,22 +49,40 @@ export default function Estimate() {
     loadSession().then(setUser);
     loadVehicles().then(items => {
       setVehiclesList(items);
-      if (items.length > 0 && !items.some(v => v.id === selectedVehicleId)) {
+      if (items.length > 0 && !items.some(v => String(v.id) === String(selectedVehicleId))) {
         setSelectedVehicleId(items[0].id);
       }
     });
     loadAccessories().then(setAccessoryList);
-  }, []);
+
+    // Live real-time sync with Supabase
+    const unsubscribe = subscribeToRealtime((table) => {
+      if (table === "vehicles") {
+        loadVehicles().then(items => {
+          setVehiclesList(items);
+          if (items.length > 0 && !items.some(v => String(v.id) === String(selectedVehicleId))) {
+            setSelectedVehicleId(items[0].id);
+          }
+        });
+      }
+      if (table === "accessories") {
+        loadAccessories().then(setAccessoryList);
+      }
+    });
+
+    return unsubscribe;
+  }, [selectedVehicleId]);
 
   const selectedVehicle = useMemo(
-    () => vehiclesList.find(v => v.id === selectedVehicleId) || vehiclesList[0],
+    () => vehiclesList.find(v => String(v.id) === String(selectedVehicleId)) || vehiclesList[0],
     [vehiclesList, selectedVehicleId]
   );
 
   // Compatible accessories for selected vehicle
   const compatibleAccessories = useMemo(() => {
+    if (!selectedVehicleId) return accessoryList;
     return accessoryList.filter(
-      a => !a.vehicleIds || a.vehicleIds.length === 0 || a.vehicleIds.includes(selectedVehicleId)
+      a => !a.vehicleIds || a.vehicleIds.length === 0 || a.vehicleIds.map(String).includes(String(selectedVehicleId))
     );
   }, [accessoryList, selectedVehicleId]);
 
@@ -103,27 +122,29 @@ export default function Estimate() {
   }, [vehiclesList, vehicleSearch]);
 
   // Toggle accessory
-  const toggleItem = (id: number) => {
+  const toggleItem = (id: string | number) => {
+    const key = String(id);
     setSelectedItems(prev => {
       const next = { ...prev };
-      if (next[id]) {
-        delete next[id];
+      if (next[key]) {
+        delete next[key];
       } else {
-        next[id] = 1;
+        next[key] = 1;
       }
       return next;
     });
   };
 
-  const updateQuantity = (id: number, delta: number) => {
+  const updateQuantity = (id: string | number, delta: number) => {
+    const key = String(id);
     setSelectedItems(prev => {
-      const current = prev[id] || 0;
+      const current = prev[key] || 0;
       const nextQty = current + delta;
       const next = { ...prev };
       if (nextQty <= 0) {
-        delete next[id];
+        delete next[key];
       } else {
-        next[id] = nextQty;
+        next[key] = nextQty;
       }
       return next;
     });
@@ -133,12 +154,11 @@ export default function Estimate() {
   const selectedList = useMemo(() => {
     return Object.keys(selectedItems)
       .map(idStr => {
-        const id = Number(idStr);
-        const accessory = accessoryList.find(a => a.id === id);
+        const accessory = accessoryList.find(a => String(a.id) === String(idStr));
         if (!accessory) return null;
         return {
           accessory,
-          quantity: selectedItems[id] || 1
+          quantity: selectedItems[idStr] || 1
         };
       })
       .filter(Boolean) as { accessory: Accessory; quantity: number }[];
@@ -166,7 +186,7 @@ export default function Estimate() {
 
   // Bundle Presets
   const applyPreset = (presetName: string) => {
-    const newItems: Record<number, number> = { ...selectedItems };
+    const newItems: Record<string, number> = { ...selectedItems };
     if (presetName === "protection") {
       compatibleAccessories.forEach(a => {
         if (
@@ -175,19 +195,19 @@ export default function Estimate() {
           a.name.includes("Mud") ||
           a.name.includes("Cover")
         ) {
-          newItems[a.id] = 1;
+          newItems[String(a.id)] = 1;
         }
       });
     } else if (presetName === "tech") {
       compatibleAccessories.forEach(a => {
         if (a.category === "Electronics" || a.name.includes("Camera") || a.name.includes("Charg")) {
-          newItems[a.id] = 1;
+          newItems[String(a.id)] = 1;
         }
       });
     } else if (presetName === "styling") {
       compatibleAccessories.forEach(a => {
         if (a.category === "Styling" || a.name.includes("Visor") || a.name.includes("Scuff")) {
-          newItems[a.id] = 1;
+          newItems[String(a.id)] = 1;
         }
       });
     }
@@ -231,7 +251,7 @@ export default function Estimate() {
     try {
       const lines = [
         `*AUTOESTIMATOR - MAHINDRA ACCESSORIES ESTIMATE*`,
-        `Vehicle: *${selectedVehicle.model} ${selectedVehicle.variant}* (${selectedVehicle.year})`,
+        `Vehicle: *${selectedVehicle?.model || "Mahindra Vehicle"} ${selectedVehicle?.variant || ""}* (${selectedVehicle?.year || 2026})`,
         `---------------------------------`,
         ...selectedList.map(
           item =>
@@ -318,24 +338,31 @@ export default function Estimate() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.vehicleScroll}
               >
-                {filteredVehicles.map(v => {
-                  const isSelected = selectedVehicleId === v.id;
-                  return (
-                    <Pressable
-                      key={v.id}
-                      style={[
-                        styles.vehicleCard,
-                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                        isSelected && {
-                          borderColor: colors.primary,
-                          backgroundColor: colors.softPrimary,
-                          borderWidth: 2
-                        }
-                      ]}
-                      onPress={() => {
-                        setSelectedVehicleId(v.id);
-                      }}
-                    >
+                {filteredVehicles.length === 0 ? (
+                  <View style={{ paddingVertical: 16, paddingHorizontal: 12 }}>
+                    <Text style={{ color: colors.muted, fontSize: 13 }}>
+                      No vehicles in catalog yet. Add vehicles in the Super Admin Console to start generating estimates.
+                    </Text>
+                  </View>
+                ) : (
+                  filteredVehicles.map(v => {
+                    const isSelected = String(selectedVehicleId) === String(v.id);
+                    return (
+                      <Pressable
+                        key={String(v.id)}
+                        style={[
+                          styles.vehicleCard,
+                          { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                          isSelected && {
+                            borderColor: colors.primary,
+                            backgroundColor: colors.softPrimary,
+                            borderWidth: 2
+                          }
+                        ]}
+                        onPress={() => {
+                          setSelectedVehicleId(v.id);
+                        }}
+                      >
                       <View style={styles.vehicleCardTop}>
                         <Ionicons
                           name="car-sport"
@@ -376,7 +403,7 @@ export default function Estimate() {
                       </View>
                     </Pressable>
                   );
-                })}
+                }))}
               </ScrollView>
             </View>
 
@@ -491,13 +518,13 @@ export default function Estimate() {
                   </View>
                 ) : (
                   filteredAccessories.map(item => {
-                    const quantity = selectedItems[item.id] || 0;
+                    const quantity = selectedItems[String(item.id)] || 0;
                     const isSelected = quantity > 0;
                     const totalLinePrice = (item.price + item.install) * (quantity || 1);
 
                     return (
                       <View
-                        key={item.id}
+                        key={String(item.id)}
                         style={[
                           styles.accCard,
                           { backgroundColor: colors.surface, borderColor: colors.border },

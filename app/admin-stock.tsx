@@ -47,7 +47,7 @@ export default function AdminStock() {
 
   // Form states
   const [showInwardForm, setShowInwardForm] = useState(false);
-  const [selectedAccId, setSelectedAccId] = useState<number>(1);
+  const [selectedAccId, setSelectedAccId] = useState<string | number>("");
   const [quantity, setQuantity] = useState("10");
   const [supplier, setSupplier] = useState("");
   const [receivedAt, setReceivedAt] = useState(new Date().toISOString().slice(0, 10));
@@ -78,9 +78,10 @@ export default function AdminStock() {
 
   // Compute stock totals per accessory
   const stockTotals = useMemo(() => {
-    const totals: Record<number, number> = {};
+    const totals: Record<string, number> = {};
     records.forEach(r => {
-      totals[r.accessoryId] = (totals[r.accessoryId] || 0) + r.quantity;
+      const key = String(r.accessoryId);
+      totals[key] = (totals[key] || 0) + r.quantity;
     });
     return totals;
   }, [records]);
@@ -96,7 +97,7 @@ export default function AdminStock() {
   const visibleAccessories = useMemo(() => {
     const q = query.trim().toLowerCase();
     return accessoryList.filter(a => {
-      const stock = stockTotals[a.id] || 0;
+      const stock = stockTotals[String(a.id)] || 0;
       const text = `${a.name} ${a.code} ${a.category}`.toLowerCase();
       const matchesQuery = !q || text.includes(q);
       const matchesCategory = categoryFilter === "all" || a.category === categoryFilter;
@@ -112,9 +113,11 @@ export default function AdminStock() {
       return;
     }
 
+    const targetAcc = accessoryList.find(a => String(a.id) === String(selectedAccId));
     const newRecord: StockRecord = {
       id: `STK-${Date.now().toString().slice(-6)}`,
       accessoryId: selectedAccId,
+      accessoryName: targetAcc?.name || "Mahindra Genuine Accessory",
       quantity: qty,
       supplier: supplier.trim() || "Mahindra Genuine Logistics",
       receivedAt: receivedAt.trim() || new Date().toISOString().slice(0, 10),
@@ -131,7 +134,7 @@ export default function AdminStock() {
     customAlert("Stock Recorded", `Received ${qty} units of stock into warehouse inventory.`, undefined, "success");
   };
 
-  const quickAdjust = async (accId: number, delta: number) => {
+  const quickAdjust = async (accId: string | number, delta: number) => {
     const record: StockRecord = {
       id: `ADJ-${Date.now().toString().slice(-6)}`,
       accessoryId: accId,
@@ -151,7 +154,7 @@ export default function AdminStock() {
     ];
 
     accessoryList.forEach(a => {
-      const current = stockTotals[a.id] || 0;
+      const current = stockTotals[String(a.id)] || 0;
       const status = current <= 0 ? "OUT OF STOCK" : current <= 3 ? "LOW STOCK" : "IN STOCK";
       rows.push([a.code, a.name, a.category, String(current), String(a.price), `${a.gst}%`, status]);
     });
@@ -233,10 +236,10 @@ export default function AdminStock() {
                 <Text style={[styles.fieldLabel, { color: colors.ink }]}>Choose Accessory *</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.accChoiceScroll}>
                   {accessoryList.map(a => {
-                    const isSelected = selectedAccId === a.id;
+                    const isSelected = String(selectedAccId) === String(a.id);
                     return (
                       <Pressable
-                        key={a.id}
+                        key={String(a.id)}
                         style={[
                           styles.accChoiceChip,
                           { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
@@ -250,7 +253,7 @@ export default function AdminStock() {
                             { color: isSelected ? "#FFFFFF" : colors.ink }
                           ]}
                         >
-                          {a.name} ({stockTotals[a.id] || 0} left)
+                          {a.name} ({stockTotals[String(a.id)] || 0} left)
                         </Text>
                       </Pressable>
                     );
@@ -390,7 +393,7 @@ export default function AdminStock() {
         {/* Inventory Cards List */}
         <View style={styles.inventoryList}>
           {visibleAccessories.map(item => {
-            const currentStock = stockTotals[item.id] || 0;
+            const currentStock = stockTotals[String(item.id)] || 0;
             const isLowStock = currentStock <= 3 && currentStock > 0;
             const isOutOfStock = currentStock <= 0;
 

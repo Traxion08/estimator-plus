@@ -72,6 +72,17 @@ export default function UsersPage() {
 
   useEffect(() => {
     fetchData()
+
+    const channel = supabase
+      .channel('admin-users-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_users' }, () => {
+        fetchData()
+      })
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [])
 
   const handleOpenAdd = () => {

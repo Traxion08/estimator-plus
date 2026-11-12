@@ -51,7 +51,7 @@ export default function Accessories() {
   const [description, setDescription] = useState("");
 
   // Edit in-place state
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | number | null>(null);
   const [editPrice, setEditPrice] = useState("");
   const [editInstall, setEditInstall] = useState("");
   const [editGst, setEditGst] = useState("");
@@ -357,7 +357,7 @@ export default function Accessories() {
         {/* Accessory Cards Grid */}
         <View style={styles.itemsGrid}>
           {visibleItems.map(item => {
-            const isEditing = editingId === item.id;
+            const isEditing = editingId !== null && String(editingId) === String(item.id);
             return (
               <View
                 key={item.id}

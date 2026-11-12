@@ -164,6 +164,18 @@ export default function DashboardPage() {
   useEffect(() => {
     setMounted(true)
     fetchDashboardData()
+
+    // Real-time Supabase listener for live dashboard metrics
+    const channel = supabase
+      .channel('admin-dashboard-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public' }, () => {
+        fetchDashboardData()
+      })
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [])
 
   const handleRefresh = () => {

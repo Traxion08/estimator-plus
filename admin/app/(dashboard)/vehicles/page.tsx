@@ -59,6 +59,17 @@ export default function VehiclesPage() {
 
   useEffect(() => {
     fetchVehicles()
+
+    const channel = supabase
+      .channel('admin-vehicles-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'vehicles' }, () => {
+        fetchVehicles()
+      })
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [])
 
   const handleOpenAdd = () => {

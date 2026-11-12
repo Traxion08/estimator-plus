@@ -49,16 +49,16 @@ export default function Enquiry() {
 
   const rawVehicle = useMemo(() => {
     const v = Array.isArray(params.vehicle) ? params.vehicle[0] : params.vehicle;
-    return Number(v) || 1;
+    return v || "";
   }, [params.vehicle]);
 
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
-  const [vehicleId, setVehicleId] = useState<number>(rawVehicle);
-  const [selectedIds, setSelectedIds] = useState<number[]>(
-    rawAccessories.split(",").filter(Boolean).map(Number)
+  const [vehicleId, setVehicleId] = useState<string | number>(rawVehicle);
+  const [selectedIds, setSelectedIds] = useState<string[]>(
+    rawAccessories.split(",").filter(Boolean).map(String)
   );
   const [discountVal, setDiscountVal] = useState<number>(
     Number(Array.isArray(params.discount) ? params.discount[0] : params.discount) || 0
@@ -75,18 +75,18 @@ export default function Enquiry() {
   }, [rawVehicle]);
 
   const vehicle = useMemo(
-    () => vehiclesList.find(v => v.id === vehicleId) || vehiclesList[0],
+    () => vehiclesList.find(v => String(v.id) === String(vehicleId)) || vehiclesList[0],
     [vehiclesList, vehicleId]
   );
 
   const availableAccessories = useMemo(() => {
     return accessoriesList.filter(
-      a => !a.vehicleIds || a.vehicleIds.length === 0 || a.vehicleIds.includes(vehicleId)
+      a => !a.vehicleIds || a.vehicleIds.length === 0 || a.vehicleIds.map(String).includes(String(vehicleId))
     );
   }, [accessoriesList, vehicleId]);
 
   const chosenAccessories = useMemo(() => {
-    return availableAccessories.filter(a => selectedIds.includes(a.id));
+    return availableAccessories.filter(a => selectedIds.includes(String(a.id)));
   }, [availableAccessories, selectedIds]);
 
   const partsSubtotal = chosenAccessories.reduce((sum, a) => sum + a.price, 0);
@@ -97,9 +97,10 @@ export default function Enquiry() {
   }, 0);
   const grandTotal = Math.round(taxable + gst);
 
-  const toggleAccessory = (id: number) => {
+  const toggleAccessory = (id: string | number) => {
+    const key = String(id);
     setSelectedIds(ids =>
-      ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]
+      ids.includes(key) ? ids.filter(item => item !== key) : [...ids, key]
     );
   };
 
@@ -244,32 +245,38 @@ export default function Enquiry() {
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Text style={[styles.sectionTitle, { color: colors.ink }]}>Selected Vehicle</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vScroll}>
-                {vehiclesList.map(v => {
-                  const isSelected = v.id === vehicleId;
-                  return (
-                    <Pressable
-                      key={v.id}
-                      style={[
-                        styles.vOption,
-                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                        isSelected && {
-                          borderColor: colors.primary,
-                          backgroundColor: colors.softPrimary,
-                          borderWidth: 2
-                        }
-                      ]}
-                      onPress={() => {
-                        setVehicleId(v.id);
-                        setSelectedIds([]);
-                      }}
-                    >
-                      <Text style={[styles.vModel, { color: isSelected ? colors.primary : colors.ink }]}>
-                        {v.model}
-                      </Text>
-                      <Text style={[styles.vVariant, { color: colors.muted }]}>{v.variant}</Text>
-                    </Pressable>
-                  );
-                })}
+                {vehiclesList.length === 0 ? (
+                  <Text style={{ color: colors.muted, fontSize: 13, padding: 8 }}>
+                    No vehicles available in master catalog.
+                  </Text>
+                ) : (
+                  vehiclesList.map(v => {
+                    const isSelected = String(v.id) === String(vehicleId);
+                    return (
+                      <Pressable
+                        key={String(v.id)}
+                        style={[
+                          styles.vOption,
+                          { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                          isSelected && {
+                            borderColor: colors.primary,
+                            backgroundColor: colors.softPrimary,
+                            borderWidth: 2
+                          }
+                        ]}
+                        onPress={() => {
+                          setVehicleId(v.id);
+                          setSelectedIds([]);
+                        }}
+                      >
+                        <Text style={[styles.vModel, { color: isSelected ? colors.primary : colors.ink }]}>
+                          {v.model}
+                        </Text>
+                        <Text style={[styles.vVariant, { color: colors.muted }]}>{v.variant}</Text>
+                      </Pressable>
+                    );
+                  })
+                )}
               </ScrollView>
             </View>
           </View>
@@ -290,10 +297,10 @@ export default function Enquiry() {
               {/* Items List */}
               <View style={styles.accList}>
                 {availableAccessories.map(a => {
-                  const isChecked = selectedIds.includes(a.id);
+                  const isChecked = selectedIds.includes(String(a.id));
                   return (
                     <Pressable
-                      key={a.id}
+                      key={String(a.id)}
                       style={[
                         styles.accRow,
                         { borderColor: colors.border },

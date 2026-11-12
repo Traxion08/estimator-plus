@@ -63,6 +63,17 @@ export default function InventoryPage() {
 
   useEffect(() => {
     fetchData()
+
+    const channel = supabase
+      .channel('admin-inventory-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_records' }, () => {
+        fetchData()
+      })
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [])
 
   const handleOpenAdd = () => {
