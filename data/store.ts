@@ -12,6 +12,15 @@ export type Vehicle = {
   active?: boolean;
 };
 
+export type AccessoryVariant = {
+  id?: string;
+  color: string;
+  colorCode?: string; // hex color e.g. '#1a1a1a'
+  sku: string;
+  price: number;
+  inStock?: boolean;
+};
+
 export type Accessory = {
   id: string | number;
   name: string;
@@ -23,6 +32,8 @@ export type Accessory = {
   vehicleIds: (string | number)[];
   description?: string;
   inStock?: boolean;
+  hasVariants?: boolean;
+  variants?: AccessoryVariant[];
 };
 
 export type StockRecord = {
@@ -262,18 +273,50 @@ export async function loadAccessories(): Promise<Accessory[]> {
   try {
     const { data, error } = await supabase.from("accessories").select("*").order("name", { ascending: true });
     if (!error && Array.isArray(data)) {
-      accessories = data.map((a: any) => ({
-        id: a.id,
-        name: a.name,
-        code: a.code,
-        category: a.category || "General",
-        price: Number(a.price) || 0,
-        install: Number(a.install_cost) || 0,
-        gst: Number(a.gst_percent) || 18,
-        vehicleIds: Array.isArray(a.compatible_vehicles) ? a.compatible_vehicles.map(String) : [],
-        description: a.description || "",
-        inStock: a.in_stock !== false
-      }));
+      accessories = data.map((a: any) => {
+        let variants: AccessoryVariant[] = [];
+        let descriptionText = a.description || "";
+        if (Array.isArray(a.variants)) {
+          variants = a.variants.map((v: any) => ({
+            id: v.id || v.sku,
+            color: v.color || "Standard",
+            colorCode: v.color_code || v.colorCode || "#222222",
+            sku: v.sku || a.code,
+            price: Number(v.price) || Number(a.price) || 0,
+            inStock: v.in_stock !== false && v.inStock !== false
+          }));
+        } else if (typeof a.description === "string" && a.description.startsWith("{")) {
+          try {
+            const parsed = JSON.parse(a.description);
+            if (parsed && Array.isArray(parsed.variants)) {
+              variants = parsed.variants.map((v: any) => ({
+                id: v.id || v.sku,
+                color: v.color || "Standard",
+                colorCode: v.color_code || v.colorCode || "#222222",
+                sku: v.sku || a.code,
+                price: Number(v.price) || Number(a.price) || 0,
+                inStock: v.in_stock !== false && v.inStock !== false
+              }));
+              descriptionText = parsed.summary || "";
+            }
+          } catch {}
+        }
+
+        return {
+          id: a.id,
+          name: a.name,
+          code: a.code,
+          category: a.category || "General",
+          price: Number(a.price) || 0,
+          install: Number(a.install_cost) || 0,
+          gst: Number(a.gst_percent) || 18,
+          vehicleIds: Array.isArray(a.compatible_vehicles) ? a.compatible_vehicles.map(String) : [],
+          description: descriptionText,
+          inStock: a.in_stock !== false,
+          hasVariants: variants.length > 0,
+          variants: variants
+        };
+      });
       await writeStored(ACCESSORIES_KEY, JSON.stringify(accessories));
       return accessories;
     }
@@ -302,6 +345,22 @@ export async function saveAccessory(accessory: Accessory): Promise<void> {
   await writeStored(ACCESSORIES_KEY, JSON.stringify(current));
 
   try {
+    let descToSave = accessory.description || "";
+    if (accessory.variants && accessory.variants.length > 0) {
+      descToSave = JSON.stringify({
+        summary: accessory.description || "",
+        variants: accessory.variants.map(v => ({
+          id: v.id || v.sku,
+          color: v.color,
+          color_code: v.colorCode || "#222222",
+          sku: v.sku,
+          price: Number(v.price) || 0,
+          in_stock: v.inStock !== false
+        })),
+        has_variants: true
+      });
+    }
+
     await supabase.from("accessories").upsert({
       id: String(accessory.id),
       name: accessory.name,
@@ -311,7 +370,7 @@ export async function saveAccessory(accessory: Accessory): Promise<void> {
       install_cost: accessory.install,
       gst_percent: accessory.gst || 18,
       compatible_vehicles: (accessory.vehicleIds || []).map(String),
-      description: accessory.description || "",
+      description: descToSave,
       in_stock: accessory.inStock !== false,
       active: true
     });

@@ -20,6 +20,15 @@ export interface Vehicle {
   created_at?: string
 }
 
+export interface AccessoryVariant {
+  id?: string
+  color: string
+  color_code?: string // Hex string e.g. '#1a1a1a'
+  sku: string
+  price: number
+  in_stock?: boolean
+}
+
 export interface Accessory {
   id: string
   name: string
@@ -32,6 +41,8 @@ export interface Accessory {
   description?: string | null
   compatible_vehicles: string[]
   active: boolean
+  has_variants?: boolean
+  variants?: AccessoryVariant[]
   created_at?: string
 }
 

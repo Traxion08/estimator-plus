@@ -42,6 +42,7 @@ export default function Estimate() {
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | number>("");
   const [selectedItems, setSelectedItems] = useState<Record<string, number>>({});
+  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [vehicleSearch, setVehicleSearch] = useState("");
@@ -170,13 +171,25 @@ export default function Estimate() {
       .map(idStr => {
         const accessory = accessoryList.find(a => String(a.id) === String(idStr));
         if (!accessory) return null;
+        const variantSku = selectedVariants[idStr];
+        const activeVariant =
+          accessory.variants?.find(v => v.sku === variantSku) || accessory.variants?.[0];
+        const effectiveAccessory: Accessory = activeVariant
+          ? {
+              ...accessory,
+              name: `${accessory.name} (${activeVariant.color})`,
+              code: activeVariant.sku || accessory.code,
+              price: Number(activeVariant.price) || accessory.price,
+            }
+          : accessory;
         return {
-          accessory,
-          quantity: selectedItems[idStr] || 1
+          accessory: effectiveAccessory,
+          quantity: selectedItems[idStr] || 1,
+          selectedVariant: activeVariant,
         };
       })
-      .filter(Boolean) as { accessory: Accessory; quantity: number }[];
-  }, [selectedItems, accessoryList]);
+      .filter(Boolean) as { accessory: Accessory; quantity: number; selectedVariant?: any }[];
+  }, [selectedItems, accessoryList, selectedVariants]);
 
   const partsSubtotal = selectedList.reduce(
     (sum, item) => sum + item.accessory.price * item.quantity,
@@ -568,7 +581,11 @@ export default function Estimate() {
                   filteredAccessories.map(item => {
                     const quantity = selectedItems[String(item.id)] || 0;
                     const isSelected = quantity > 0;
-                    const totalLinePrice = (item.price + item.install) * (quantity || 1);
+                    const activeVariant =
+                      item.variants?.find(v => v.sku === selectedVariants[String(item.id)]) ||
+                      item.variants?.[0];
+                    const itemPrice = activeVariant ? Number(activeVariant.price) || item.price : item.price;
+                    const totalLinePrice = (itemPrice + item.install) * (quantity || 1);
 
                     return (
                       <View
@@ -589,19 +606,80 @@ export default function Estimate() {
                                 {item.category}
                               </Text>
                             </View>
-                            <Text style={[styles.skuText, { color: colors.muted }]}>{item.code}</Text>
+                            <Text style={[styles.skuText, { color: colors.muted }]}>
+                              {activeVariant ? activeVariant.sku : item.code}
+                            </Text>
                           </View>
 
-                          <Text style={[styles.accName, { color: colors.ink }]}>{item.name}</Text>
+                          <Text style={[styles.accName, { color: colors.ink }]}>
+                            {item.name}
+                            {activeVariant ? ` (${activeVariant.color})` : ''}
+                          </Text>
                           {item.description && (
                             <Text style={[styles.accDesc, { color: colors.muted }]} numberOfLines={2}>
                               {item.description}
                             </Text>
                           )}
 
+                          {item.variants && item.variants.length > 0 && (
+                            <View style={styles.variantContainer}>
+                              <Text style={[styles.variantHeader, { color: colors.muted }]}>
+                                Color Shade: {activeVariant ? activeVariant.color : ''}
+                              </Text>
+                              <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                contentContainerStyle={styles.variantScroll}
+                              >
+                                {item.variants.map((v) => {
+                                  const isChosen =
+                                    (selectedVariants[String(item.id)] || item.variants![0].sku) === v.sku;
+                                  return (
+                                    <Pressable
+                                      key={v.sku}
+                                      onPress={() => {
+                                        setSelectedVariants((prev) => ({
+                                          ...prev,
+                                          [String(item.id)]: v.sku,
+                                        }));
+                                      }}
+                                      style={[
+                                        styles.variantChip,
+                                        {
+                                          backgroundColor: isChosen
+                                            ? colors.softPrimary
+                                            : colors.surfaceSubtle,
+                                          borderColor: isChosen ? colors.primary : colors.border,
+                                        },
+                                      ]}
+                                    >
+                                      <View
+                                        style={[
+                                          styles.variantColorDot,
+                                          { backgroundColor: v.colorCode || '#333' },
+                                        ]}
+                                      />
+                                      <Text
+                                        style={[
+                                          styles.variantChipText,
+                                          {
+                                            color: isChosen ? colors.primary : colors.inkSecondary,
+                                          },
+                                          isChosen && { fontWeight: '700' },
+                                        ]}
+                                      >
+                                        {v.color} ({formatINR(v.price)})
+                                      </Text>
+                                    </Pressable>
+                                  );
+                                })}
+                              </ScrollView>
+                            </View>
+                          )}
+
                           <View style={styles.priceBreakdownRow}>
                             <Text style={[styles.partPrice, { color: colors.muted }]}>
-                              Part: {formatINR(item.price)}
+                              Part: {formatINR(itemPrice)}
                             </Text>
                             <Text style={[styles.installPrice, { color: colors.muted }]}>
                               Fitment: {item.install > 0 ? formatINR(item.install) : "Free"}
@@ -1141,6 +1219,39 @@ const styles = StyleSheet.create({
   gstTag: {
     fontSize: 11.5,
     fontWeight: "600"
+  },
+  variantContainer: {
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  variantHeader: {
+    fontSize: 11,
+    fontWeight: "600",
+    marginBottom: 4,
+  },
+  variantScroll: {
+    flexDirection: "row",
+    gap: 6,
+    paddingVertical: 2,
+  },
+  variantChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  variantColorDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.2)",
+  },
+  variantChipText: {
+    fontSize: 10.5,
   },
   accCardRight: {
     alignItems: "flex-end",
