@@ -214,7 +214,7 @@ export default function AdminBranches() {
                 <Text style={[styles.fieldLabel, { color: colors.ink }]}>Showroom Branch Name *</Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
-                  placeholder="e.g. Autobahn South Flagship"
+                  placeholder="e.g. Autobahn Q1"
                   placeholderTextColor={colors.muted}
                   value={name}
                   onChangeText={setName}
@@ -226,7 +226,7 @@ export default function AdminBranches() {
                   <Text style={[styles.fieldLabel, { color: colors.ink }]}>City / Region *</Text>
                   <TextInput
                     style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
-                    placeholder="e.g. Mumbai, Pune, Navi Mumbai"
+                    placeholder="e.g. Kochi, Kottayam"
                     placeholderTextColor={colors.muted}
                     value={city}
                     onChangeText={setCity}

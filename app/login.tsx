@@ -240,7 +240,7 @@ export default function Login() {
                 </View>
                 <View style={styles.pillarTextCol}>
                   <Text style={styles.pillarHeading}>Multi-Branch Tracking</Text>
-                  <Text style={styles.pillarDesc}>Central Flagship & West Premium Hub pipeline sync.</Text>
+                  <Text style={styles.pillarDesc}>Kochi, Kottayam & Ambattkavu pipeline sync.</Text>
                 </View>
               </View>
             </View>

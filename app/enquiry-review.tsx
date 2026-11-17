@@ -28,6 +28,7 @@ import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation } from "../lib/QuotationPdf";
+import { GeminiCrmDealCloser } from "../lib/GeminiCrmDealCloser";
 import * as Linking from "expo-linking";
 
 export default function EnquiryReview() {
@@ -164,7 +165,7 @@ export default function EnquiryReview() {
         quoteId: item.id,
         dateString: new Date(item.createdAt).toLocaleDateString("en-IN"),
         salesRepName: item.createdByName,
-        branchName: item.branchName || "Autobahn Mahindra Central Flagship",
+        branchName: item.branchName || "Autobahn Q1",
         notes: item.notes
       });
     } catch (e) {
@@ -342,6 +343,16 @@ export default function EnquiryReview() {
                 </Pressable>
               </View>
             </View>
+
+            {/* Gemini AI Deal Intelligence & WhatsApp Closer */}
+            <GeminiCrmDealCloser
+              enquiry={item}
+              vehicle={vehicle}
+              accessories={accessoriesList}
+              onAppendNotes={(text) =>
+                setFollowUpNotes(prev => (prev ? `${prev}\n\n${text}` : text))
+              }
+            />
           </View>
 
           {/* Right Column: CRM Follow-Up Scheduler & Status Workflow */}

@@ -46,7 +46,7 @@ export default function OnlineUsersMonitor() {
             name: d.user_name || 'Staff Consultant',
             email: d.email || '',
             role: d.role || 'user',
-            branch_name: d.branch_name || 'Autobahn Central Flagship',
+            branch_name: d.branch_name || 'Autobahn Q1',
             platform: d.platform || 'Android App (APK)',
             current_screen: d.current_screen || '/estimate',
             last_seen_at: d.last_seen_at,
@@ -208,7 +208,7 @@ export default function OnlineUsersMonitor() {
           </div>
           <div>
             <div className="text-xl font-black text-white">3 Branches</div>
-            <div className="text-[11px] text-gray-400 font-medium">Mumbai, Pune, Thane</div>
+            <div className="text-[11px] text-gray-400 font-medium">Kochi, Kottayam Hubs</div>
           </div>
         </div>
       </div>

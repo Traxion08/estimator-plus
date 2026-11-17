@@ -35,6 +35,13 @@ A modern, cross-platform enterprise web and mobile application designed for Mahi
 - **Dealership Branches**: Manage showroom and service centre locations across Mumbai, Pune, and Thane.
 - **Analytics & Revenue Reports**: Real-time sales leaderboards, pipeline values by representative, and accessory demand charts by vehicle model.
 
+### 5. Gemini 3.8 Flash AI Copilot & CRM Intelligence
+- **AI Accessory Consultant**: One-click intelligent bundle curation tailored to specific Mahindra models (Thar Roxx, Scorpio N, XUV 700, 3XO) and lifestyle personas (*Monsoon & All-Weather Armor*, *Off-Road & Adventure Shield*, *Executive Luxury & Tech*, or custom customer prompts).
+- **Executive Sales Pitch & Dealer Tips**: Auto-generates convincing dealership closing points and margin/fitment tips for sales representatives.
+- **Real-Time Cross-Sell Engine**: Dynamically analyzes the quotation cart to recommend missing essential accessories with one-click "+ Add to Quote".
+- **AI CRM Deal Intelligence**: Analyzes leads in enquiry review, scores deal conversion probability (Hot / Warm / Cooling), predicts customer objections with persuasive rebuttals, and generates 3 tailored WhatsApp messages (*Urgency*, *OEM Value & Safety*, *Consultative Check-in*) ready to send in one tap.
+- **Google AI Studio Key Manager**: In-app modal with test connection feature and direct link to obtain free API keys.
+
 ---
 
 ## 👥 Default Demo Staff Accounts

@@ -16,10 +16,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { AppUser, clearSession, Branch, loadBranches } from "../data/store";
 import { useTheme } from "./Theme";
 import { ThemeSwitch } from "./ThemeSwitch";
+import { GeminiApiKeyModal } from "./GeminiApiKeyModal";
 
 export function ProfileDrawer({ user }: { user: AppUser | null }) {
   const [open, setOpen] = useState(false);
   const [userBranch, setUserBranch] = useState<Branch | null>(null);
+  const [geminiKeyModalVisible, setGeminiKeyModalVisible] = useState(false);
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
@@ -27,13 +29,20 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
   const slideX = useRef(new Animated.Value(drawerWidth)).current;
 
   useEffect(() => {
-    if (user?.branchId) {
-      loadBranches().then(branches => {
-        const found = branches.find(b => b.id === user.branchId);
-        if (found) setUserBranch(found);
-      });
-    }
-  }, [user?.branchId]);
+    loadBranches().then(branches => {
+      const found = branches.find(b => b.id === user?.branchId);
+      if (found) {
+        setUserBranch(found);
+      } else if (user?.role === "super_admin") {
+        setUserBranch({
+          id: "all",
+          name: "All Dealership Locations",
+          city: "Kerala Flagship",
+          active: true
+        });
+      }
+    });
+  }, [user]);
 
   const closeDrawer = () => {
     Animated.timing(slideX, {
@@ -287,6 +296,23 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                 <Ionicons name="chevron-forward" size={18} color={colors.muted} />
               </Pressable>
 
+              <Pressable
+                style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                onPress={() => {
+                  closeDrawer();
+                  setGeminiKeyModalVisible(true);
+                }}
+              >
+                <View style={[styles.menuIconBox, { backgroundColor: colors.primaryGlow }]}>
+                  <Ionicons name="sparkles" size={18} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.menuText, { color: colors.ink, fontWeight: "700" }]}>Gemini 3.8 Flash AI</Text>
+                  <Text style={{ fontSize: 11, color: colors.muted, marginTop: 1 }}>Configure Google AI Studio Key</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </Pressable>
+
               <View style={[styles.menuItem, { justifyContent: "space-between" }]}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                   <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
@@ -319,6 +345,11 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
           </Animated.View>
         </View>
       </Modal>
+
+      <GeminiApiKeyModal
+        visible={geminiKeyModalVisible}
+        onClose={() => setGeminiKeyModalVisible(false)}
+      />
     </>
   );
 }

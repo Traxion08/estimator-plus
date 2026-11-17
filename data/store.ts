@@ -645,7 +645,7 @@ export async function recordHeartbeat(user: AppUser | null, currentScreen: strin
     userName: user.name,
     email: user.email,
     role: user.role,
-    branchName: user.branchId === "b2" ? "Autobahn West Premium Hub" : user.branchId === "b3" ? "Autobahn City Express" : "Autobahn Central Flagship",
+    branchName: user.branchId === "b2" ? "Autobahn Mahindra Kottayam" : user.branchId === "b3" ? "Autobahn Mahindra CV Ambattkavu" : "Autobahn Q1",
     platform,
     currentScreen,
     lastSeenAt: new Date().toISOString(),

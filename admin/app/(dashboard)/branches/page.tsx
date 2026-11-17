@@ -310,7 +310,7 @@ export default function BranchesPage() {
                   required
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g. Autobahn Central Flagship"
+                  placeholder="e.g. Autobahn Q1"
                   className="w-full px-3 py-2 bg-gray-950 border border-gray-800 rounded-xl text-xs text-white focus:outline-none focus:ring-2 focus:ring-red-600"
                 />
               </div>
@@ -324,7 +324,7 @@ export default function BranchesPage() {
                   required
                   value={formData.city}
                   onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                  placeholder="e.g. Mumbai, Pune, Thane"
+                  placeholder="e.g. Kochi, Kottayam"
                   className="w-full px-3 py-2 bg-gray-950 border border-gray-800 rounded-xl text-xs text-white focus:outline-none focus:ring-2 focus:ring-red-600"
                 />
               </div>

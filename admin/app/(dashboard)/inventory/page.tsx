@@ -80,7 +80,7 @@ export default function InventoryPage() {
     setFormData({
       accessory_id: accessories[0]?.id || '',
       quantity: 1,
-      supplier: 'Mahindra OEM Pune',
+      supplier: 'Mahindra OEM Spares Hub',
       reference: 'PO-' + new Date().getFullYear() + '-' + Math.floor(100 + Math.random() * 900),
       notes: '',
       inward_date: new Date().toISOString().split('T')[0],
@@ -430,7 +430,7 @@ export default function InventoryPage() {
                   required
                   value={formData.supplier}
                   onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
-                  placeholder="e.g. Mahindra OEM Pune"
+                  placeholder="e.g. Mahindra OEM Spares Hub"
                   className="w-full px-3 py-2 bg-gray-950 border border-gray-800 rounded-xl text-xs text-white focus:outline-none focus:ring-2 focus:ring-red-600"
                 />
               </div>

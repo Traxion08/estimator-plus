@@ -269,7 +269,7 @@ export default function DashboardPage() {
               {loading ? '—' : stats.totalBranches}
             </div>
             <div className="text-xs text-gray-300 mt-1">
-              Mumbai, Pune & Thane Hubs
+              Kochi & Kottayam Dealership Hubs
             </div>
           </div>
           <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500/5 rounded-full blur-2xl pointer-events-none" />

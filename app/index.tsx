@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { router } from "expo-router";
 import {
   View,
@@ -14,7 +14,9 @@ import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import {
   AppUser,
+  Branch,
   CustomerEnquiry,
+  loadBranches,
   loadEnquiries,
   loadSession,
   loadStock,
@@ -40,6 +42,7 @@ export default function Home() {
   const [stockTotal, setStockTotal] = useState(0);
   const [vehicleList, setVehicleList] = useState<Vehicle[]>([]);
   const [accessoriesCount, setAccessoriesCount] = useState(0);
+  const [branchesList, setBranchesList] = useState<Branch[]>([]);
 
   useEffect(() => {
     loadSession().then(setUser);
@@ -47,6 +50,7 @@ export default function Home() {
     loadStock().then(items => setStockTotal(items.reduce((s, i) => s + i.quantity, 0)));
     loadVehicles().then(setVehicleList);
     loadAccessories().then(items => setAccessoriesCount(items.length));
+    loadBranches().then(setBranchesList);
 
     // Live real-time sync across web & mobile devices
     const unsubscribe = subscribeToRealtime((table) => {
@@ -54,10 +58,23 @@ export default function Home() {
       if (table === "stock_records") loadStock().then(items => setStockTotal(items.reduce((s, i) => s + i.quantity, 0)));
       if (table === "vehicles") loadVehicles().then(setVehicleList);
       if (table === "accessories") loadAccessories().then(items => setAccessoriesCount(items.length));
+      if (table === "branches") loadBranches().then(setBranchesList);
     });
 
     return unsubscribe;
   }, []);
+
+  const currentBranchLabel = useMemo(() => {
+    if (!user) return "Autobahn Mahindra Dealership";
+    const userBranch = branchesList.find(b => b.id === user.branchId);
+    if (userBranch) {
+      return `${userBranch.name} • ${userBranch.city}`;
+    }
+    if (user.role === "super_admin") {
+      return "All Dealership Branches • Kerala Flagship";
+    }
+    return "Autobahn Q1 • Kochi";
+  }, [user, branchesList]);
 
   const dueFollowUps = enquiries.filter(
     e => e.status === "follow_up" && e.followUpAt && new Date(e.followUpAt).getTime() <= Date.now() + 86400000
@@ -117,9 +134,7 @@ export default function Home() {
                   <Text style={[styles.liveText, { color: colors.success }]}>PORTAL ACTIVE</Text>
                 </View>
                 <Text style={[styles.branchText, { color: colors.muted }]}>
-                  {user?.branchId === "b2"
-                    ? "Autobahn West Premium Hub • Pune"
-                    : "Autobahn Central Flagship • Mumbai"}
+                  {currentBranchLabel}
                 </Text>
               </View>
               <Text style={[styles.greeting, { color: colors.ink }]}>

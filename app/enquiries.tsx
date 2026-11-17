@@ -126,7 +126,7 @@ export default function Enquiries() {
         year: "numeric"
       }),
       salesRepName: item.createdByName || "Sales Consultant",
-      branchName: item.branchName || "Autobahn Mahindra Central Flagship",
+      branchName: item.branchName || "Autobahn Q1",
       notes: item.notes
     });
   };

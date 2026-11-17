@@ -130,7 +130,7 @@ export default function Enquiry() {
         followUpNotes: "Initial quote follow-up scheduled.",
         createdByUserId: session?.id || "unknown",
         createdByName: session?.name || "Dealership Executive",
-        branchName: session?.branchId === "b2" ? "Autobahn West Premium Hub" : "Autobahn Central Flagship"
+        branchName: session?.branchId === "b2" ? "Autobahn Mahindra Kottayam" : session?.branchId === "b3" ? "Autobahn Mahindra CV Ambattkavu" : "Autobahn Q1"
       };
 
       await saveEnquiry(enquiry);
