@@ -12,7 +12,7 @@ import {
   Linking
 } from "react-native";
 import { router } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppUser, clearSession, Branch, loadBranches } from "../data/store";
 import { useTheme } from "./Theme";
 import { ThemeSwitch } from "./ThemeSwitch";

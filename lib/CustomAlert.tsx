@@ -10,7 +10,7 @@ import {
   Platform,
   Alert
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTheme } from "./Theme";
 
 export type AlertType = "success" | "error" | "warning" | "info";
