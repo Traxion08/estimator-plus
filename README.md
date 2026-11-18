@@ -1,44 +1,36 @@
 # Accessory Estimator
 
-Accessory Estimator is a cross-platform dealership app for creating accessory quotations and managing customer follow-ups, catalog data, branches, staff, and stock. It includes a responsive web app, an Android app built with Expo, and a separate administration dashboard.
+Accessory Estimator is a dealership application for preparing vehicle accessory quotations and handling related enquiry, catalog, branch, and stock workflows. The repository contains an Expo mobile/web client, a separate Next.js administration dashboard, and a NestJS API.
 
-## Project overview
+## Applications
 
-- **Expo client:** React Native and Expo Router; supports vehicle/accessory selection, quote calculations, PDF export, WhatsApp sharing, CRM follow-ups, local notifications, and theme switching.
-- **Administration dashboard:** Next.js app for catalog, inventory, enquiry, branch, user, and reporting workflows.
-- **NestJS API:** Separate PostgreSQL-backed service with JWT authentication, REST endpoints, health checks, and Socket.IO events.
-- **Data services:** The Expo client and dashboard currently access Supabase directly. They are **not connected to the NestJS API**; the API is a separate implementation and its PostgreSQL data is not the clients' current data source.
+- **Expo client (`app/`, `lib/`)** — React Native with Expo Router. Staff can browse vehicles and compatible accessories, build and price quotations, review enquiries, export quotations as PDFs, and share them through WhatsApp.
+- **Administration dashboard (`admin/`)** — Next.js tools for managing accessories, vehicles, branches, inventory, enquiries, users, reports, and system data.
+- **API (`backend/`)** — NestJS REST and Socket.IO services with PostgreSQL persistence, JWT authentication, and a database-aware health endpoint.
 
-## Repository deployment configuration
+## Architecture and data flow
 
-- `vercel.json` describes a Vercel multi-service deployment for the Expo app, API, and admin dashboard.
-- `render.yaml` describes a separate free-tier Render deployment for the NestJS API.
-- `docker-compose.production.yml` describes a self-hosted PostgreSQL, API, web, and admin stack.
+The Expo client and administration dashboard currently connect directly to Supabase, including its Realtime service. They do **not** use the NestJS API. The API is a separate implementation backed by PostgreSQL; its data and authentication are not currently integrated with the client applications.
 
-These files show intended deployment configurations only. They do not confirm that a production deployment is active, healthy, or configured as a backup. The Render free plan may sleep when idle and is not a high-availability backup.
+`supabase-schema.sql` describes the Supabase schema used by the clients. The API's PostgreSQL schema is managed separately, and no production migration set is checked in.
 
 ## Run locally
 
-Install the root dependencies and start the Expo app:
+Install the Expo client dependencies from the repository root and start the web app:
 
 ```bash
 npm ci
 npm run web
 ```
 
-For Android:
+For Android development and a static web export:
 
 ```bash
 npm run android
-```
-
-Build the static web app:
-
-```bash
 npm run build
 ```
 
-The admin app and backend have separate dependencies:
+The administration dashboard and API have independent dependencies:
 
 ```bash
 cd admin
@@ -54,23 +46,27 @@ npm run start:dev
 
 ## Configuration
 
-Copy `.env.example` to `.env` and set values for the services you run. The Expo and Next.js Supabase URL/key variables are public build-time configuration; use only a Supabase publishable/anon key there. **Never place a Supabase secret/service-role key in client configuration.**
+Use `.env.example` as the variable-name reference. The Expo client requires `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. The dashboard requires `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. These are public client-side values; never use a Supabase `service_role` or secret key in either app.
 
-The backend requires a private `DATABASE_URL` (or the `DB_*` connection variables) and a `JWT_SECRET` of at least 32 characters in production. Set `ALLOWED_ORIGINS` to the exact browser origins allowed to call the API. Docker builds need the Supabase public URL and publishable/anon key at build time.
+The API requires a private `DATABASE_URL` (or its documented `DB_*` connection settings) and a `JWT_SECRET` of at least 32 characters in production. Configure `ALLOWED_ORIGINS` with the exact browser origins allowed to call the API.
+
+## Deployment
+
+- `vercel.json` describes a Vercel multi-service deployment for the Expo client, API, and dashboard.
+- `render.yaml` describes a separate Render deployment for the API.
+- `Dockerfile`, `admin/Dockerfile`, and the Compose files describe container builds and a self-hosted stack.
+
+These files describe deployment configuration; they do not prove that every hosted project is healthy or that one project is a failover for another. Check each provider's live deployment status, logs, domains, and environment settings before changing production routing.
 
 ## Production readiness
 
-The project is **not production-ready as currently structured**:
+The current architecture is **not ready for production use with real customer data**:
 
-- The mobile client and admin dashboard bypass the NestJS API and connect directly to Supabase.
-- `supabase-schema.sql` grants anonymous full access to every table, including user and enquiry data, and stores demo passwords as plain text. These policies and authentication flows must be replaced before real customer data is used.
-- The NestJS service has no checked-in database migrations. Production schema provisioning and upgrade procedures need to be added before the API can be deployed against a fresh database.
-- Previously committed deployment/client configuration contained credential-looking Supabase, database, and JWT values. The current files no longer embed those values, but removing them from the working tree does not invalidate Git history: rotate the affected Supabase keys, database password, and JWT secret before deployment.
-- The backend and admin/demo authentication paths need a unified, server-validated authorization design. Do not rely on client-side roles or demo credentials for access control.
-- Production availability and performance have not been verified against live deployments. Configure database backups, monitoring, rate limits, HTTPS, and a recovery plan before launch.
+- The Supabase policies in `supabase-schema.sql` grant overly broad anonymous access, and demo credentials are stored in plaintext. Replace these policies and authentication flows before exposing customer data.
+- The mobile client and dashboard bypass the NestJS API, leaving separate data and authorization paths to reconcile.
+- The API has no checked-in database migrations or documented production schema-upgrade process.
+- Client-side role checks and demo authentication are not a substitute for server-validated authorization.
+- Credential-looking values were previously committed. Removing them from current files does not remove them from Git history; rotate affected keys, passwords, and JWT secrets.
+- Backups, monitoring, rate limits, recovery procedures, and live latency/availability checks still need to be established.
 
-The backend health endpoint is `GET /api/health`; it checks the PostgreSQL connection. Docker Compose health checks use that route. Production startup rejects a missing/short JWT secret, and TypeORM schema synchronization is disabled in production.
-
-## Performance and deployment checks
-
-Builds and local tests can validate the checked-out code, but they do not measure live service latency or verify a Vercel/Render deployment. Review deployment status, logs, domains, and backup/failover behavior in the hosting accounts before treating any deployment as production or as a backup.
+The API health route is `GET /api/health`; it checks the PostgreSQL connection. Production API startup rejects a missing or short JWT secret, and TypeORM schema synchronization is disabled in production.
