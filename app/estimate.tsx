@@ -26,8 +26,6 @@ import { Navbar } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation } from "../lib/QuotationPdf";
-import { GeminiAdvisorModal } from "../lib/GeminiAdvisorModal";
-import { GeminiCrossSellCard } from "../lib/GeminiCrossSellCard";
 import * as Linking from "expo-linking";
 
 export default function Estimate() {
@@ -47,18 +45,6 @@ export default function Estimate() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [vehicleSearch, setVehicleSearch] = useState("");
   const [discountAmount, setDiscountAmount] = useState<string>("0");
-  const [geminiModalVisible, setGeminiModalVisible] = useState(false);
-
-  const handleApplyGeminiPackage = (packageItems: Record<string, number>) => {
-    setSelectedItems(prev => ({
-      ...prev,
-      ...packageItems
-    }));
-  };
-
-  const handleAddCrossSellItem = (id: number | string) => {
-    updateQuantity(id, 1);
-  };
 
   useEffect(() => {
     loadSession().then(setUser);
@@ -333,33 +319,6 @@ export default function Estimate() {
         <View style={[styles.mainLayout, isDesktop && styles.desktopLayout]}>
           {/* Left Column: Vehicle & Accessories Selection */}
           <View style={[styles.leftColumn, isDesktop && styles.desktopLeftCol]}>
-            {/* Gemini AI Advisor Top Hero Banner */}
-            <View style={[styles.aiHeroBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <View style={styles.aiHeroLeft}>
-                <View style={[styles.aiHeroIconWrap, { backgroundColor: colors.primaryGlow }]}>
-                  <Ionicons name="sparkles" size={20} color={colors.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <Text style={[styles.aiHeroTitle, { color: colors.ink }]}>Gemini AI Accessory Consultant</Text>
-                    <View style={[styles.aiHeroPill, { backgroundColor: colors.backgroundSecondary, borderColor: colors.border }]}>
-                      <Text style={[styles.aiHeroPillText, { color: colors.primary }]}>Gemini 3.8 Flash</Text>
-                    </View>
-                  </View>
-                  <Text style={[styles.aiHeroSubtitle, { color: colors.muted }]}>
-                    Auto-curate Monsoon, Off-Road, Tech & Value packs tailored to {selectedVehicle?.model || "Mahindra models"} with custom sales pitches.
-                  </Text>
-                </View>
-              </View>
-              <Pressable
-                style={[styles.aiHeroActionBtn, { backgroundColor: colors.primary }]}
-                onPress={() => setGeminiModalVisible(true)}
-              >
-                <Ionicons name="sparkles" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-                <Text style={styles.aiHeroActionBtnText}>Launch AI Advisor</Text>
-              </Pressable>
-            </View>
-
             {/* Step 1: Vehicle Selection */}
             <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <View style={styles.sectionHeader}>
@@ -505,13 +464,6 @@ export default function Estimate() {
                 >
                   <Ionicons name="sparkles-outline" size={14} color={colors.warning} />
                   <Text style={[styles.presetBtnText, { color: colors.ink }]}>Styling Pack</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.presetBtn, { backgroundColor: colors.primaryGlow, borderColor: colors.primary }]}
-                  onPress={() => setGeminiModalVisible(true)}
-                >
-                  <Ionicons name="sparkles" size={14} color={colors.primary} />
-                  <Text style={[styles.presetBtnText, { color: colors.primary }]}>✨ Gemini AI Advisor</Text>
                 </Pressable>
               </View>
 
@@ -822,14 +774,6 @@ export default function Estimate() {
                 </View>
               )}
 
-              {/* Gemini AI Cross-Sell Recommendations */}
-              <GeminiCrossSellCard
-                vehicle={selectedVehicle || null}
-                selectedIds={Object.keys(selectedItems)}
-                allAccessories={compatibleAccessories}
-                onAddAccessory={handleAddCrossSellItem}
-              />
-
               {/* Calculations Box */}
               <View style={[styles.calcBox, { borderTopColor: colors.border }]}>
                 <View style={styles.calcRow}>
@@ -939,15 +883,6 @@ export default function Estimate() {
       </ScrollView>
 
       <BottomBar user={user} />
-
-      <GeminiAdvisorModal
-        visible={geminiModalVisible}
-        onClose={() => setGeminiModalVisible(false)}
-        vehicle={selectedVehicle || null}
-        accessories={compatibleAccessories}
-        onApplyPackage={handleApplyGeminiPackage}
-        currentSelectedMap={selectedItems}
-      />
     </View>
   );
 }
@@ -1490,59 +1425,4 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     textDecorationLine: "underline"
   },
-  aiHeroBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: 12,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 16
-  },
-  aiHeroLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    flex: 1,
-    minWidth: 260
-  },
-  aiHeroIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    justifyContent: "center",
-    alignItems: "center"
-  },
-  aiHeroTitle: {
-    fontSize: 14,
-    fontWeight: "700"
-  },
-  aiHeroPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 1,
-    borderRadius: 10,
-    borderWidth: 1
-  },
-  aiHeroPillText: {
-    fontSize: 10,
-    fontWeight: "700"
-  },
-  aiHeroSubtitle: {
-    fontSize: 12,
-    marginTop: 2
-  },
-  aiHeroActionBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    height: 36,
-    borderRadius: 8
-  },
-  aiHeroActionBtnText: {
-    color: "#FFFFFF",
-    fontSize: 12.5,
-    fontWeight: "700"
-  }
 });

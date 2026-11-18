@@ -4,7 +4,7 @@ services:
     container_name: accessory-db
     environment:
       POSTGRES_USER: ${DB_USERNAME:-accessory_user}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-secure_password}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       POSTGRES_DB: ${DB_DATABASE:-accessory_estimator}
     ports:
       - "${DB_PORT:-5432}:5432"
@@ -37,7 +37,7 @@ services:
       - API_PORT=${API_PORT:-3000}
       - API_ENV=${API_ENV:-production}
       - NODE_ENV=${NODE_ENV:-production}
-      - JWT_SECRET=${JWT_SECRET}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
       - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-24h}
       - DB_HOST=postgres
       - DB_PORT=5432
@@ -57,7 +57,7 @@ services:
       - ./backend/src:/app/src
       - ./backend/dist:/app/dist
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -77,6 +77,8 @@ services:
       dockerfile: Dockerfile
       args:
         EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-http://localhost:3000/api}
+        EXPO_PUBLIC_SUPABASE_URL: ${EXPO_PUBLIC_SUPABASE_URL:-https://dgvmhaamsqiiwjhuacpk.supabase.co}
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: ${EXPO_PUBLIC_SUPABASE_ANON_KEY}
     container_name: accessory-web
     environment:
       - EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL:-http://localhost:3000/api}
@@ -104,10 +106,13 @@ services:
     build:
       context: ./admin
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-https://dgvmhaamsqiiwjhuacpk.supabase.co}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
     container_name: accessory-admin
     environment:
-      - NEXT_PUBLIC_SUPABASE_URL=${EXPO_PUBLIC_SUPABASE_URL:-https://dgvmhaamsqiiwjhuacpk.supabase.co}
-      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${EXPO_PUBLIC_SUPABASE_ANON_KEY:-sb_secret_tD0-ieKoVT-t8AoaZG3u6A_X6AUKXJs}
+      - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL:-https://dgvmhaamsqiiwjhuacpk.supabase.co}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
       - PORT=3001
       - NODE_ENV=production
     ports:

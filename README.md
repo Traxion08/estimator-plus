@@ -1,91 +1,76 @@
-# Autobahn Mahindra — Genuine Accessory Estimator & CRM Portal
+# Accessory Estimator
 
-A modern, cross-platform enterprise web and mobile application designed for Mahindra & Mahindra authorised dealerships. It provides an intuitive estimate builder, real-time GST & fitment calculations, official PDF quotation generation, follow-up CRM scheduling, inventory stock management, and a Super Admin master data console.
+Accessory Estimator is a cross-platform dealership app for creating accessory quotations and managing customer follow-ups, catalog data, branches, staff, and stock. It includes a responsive web app, an Android app built with Expo, and a separate administration dashboard.
 
----
+## Project overview
 
-## 🚀 Key Features
+- **Expo client:** React Native and Expo Router; supports vehicle/accessory selection, quote calculations, PDF export, WhatsApp sharing, CRM follow-ups, local notifications, and theme switching.
+- **Administration dashboard:** Next.js app for catalog, inventory, enquiry, branch, user, and reporting workflows.
+- **NestJS API:** Separate PostgreSQL-backed service with JWT authentication, REST endpoints, health checks, and Socket.IO events.
+- **Data services:** The Expo client and dashboard currently access Supabase directly. They are **not connected to the NestJS API**; the API is a separate implementation and its PostgreSQL data is not the clients' current data source.
 
-### 1. Modern Responsive UI/UX (Web & Android)
-- **Universal Design**: Seamlessly adapts from mobile touchscreens (thumb-friendly bottom bar, touch targets ≥ 44px) to tablet and widescreen desktop displays (dual-column layout with sticky invoice sheet and top navigation bar).
-- **Automotive Brand Aesthetic**: Autobahn Racing Red (`#DC2626`), obsidian dark slate canvas, refined typography, and high-contrast card styling.
-- **Dynamic Dark / Light Mode**: Instant one-click theme toggle accessible anywhere in the app, with persistent theme storage.
+## Repository deployment configuration
 
-### 2. Quotation & Estimate Builder
-- **Step 1: Vehicle Selector**: Browse and search active Mahindra models (Scorpio N, Thar Roxx, XUV 3XO, XUV 700, Bolero Neo) with variant, fuel, transmission, and model year badges.
-- **Step 2: Accessory Catalog**: Filter by category (Interior, Exterior, Electronics, Protection, Styling, Car Care) or search by name and SKU code.
-- **1-Click Quick Packs**: Instant bundle selection (`Protection Pack`, `Tech Pack`, `Styling Pack`).
-- **Interactive Stepper**: Add, remove, and adjust accessory quantities on the fly.
-- **Sticky Live Quotation Sheet**: Itemized pricing breakdown with parts subtotal, fitment/labor charges, 18% GST calculation, customizable dealer discount, and Grand Total.
-- **Official PDF Quotation & Print**: Professional dealership letterhead with quote number, customer details, vehicle specifications, itemized pricing table, warranty terms, and signature blocks.
-- **WhatsApp Share**: Automatically formatted quotation text ready to send directly to customers.
+- `vercel.json` describes a Vercel multi-service deployment for the Expo app, API, and admin dashboard.
+- `render.yaml` describes a separate free-tier Render deployment for the NestJS API.
+- `docker-compose.production.yml` describes a self-hosted PostgreSQL, API, web, and admin stack.
 
-### 3. Customer Enquiries & CRM Follow-up Management
-- **Search & Status Filtering**: Filter by `All`, `New Leads`, `Follow-up Due`, `Contacted`, and `Closed / Won Deals`.
-- **Follow-up Due Alerts**: Top banner highlights overdue or urgent calls due today.
-- **Interactive Review & Scheduling**: Schedule follow-up dates with 1-click presets (`Today`, `Tomorrow`, `In 3 Days`, `Next Week`), log call notes, and trigger local reminder notifications.
-- **Direct Calling & WhatsApp**: 1-click `tel:` calling and pre-filled WhatsApp customer follow-up messages.
-- **CSV Data Export**: Export quotation and enquiry records to CSV files.
+These files show intended deployment configurations only. They do not confirm that a production deployment is active, healthy, or configured as a backup. The Render free plan may sleep when idle and is not a high-availability backup.
 
-### 4. Master Data & Admin Console
-- **Vehicle Master**: Add, update, and manage vehicle models, variants, fuel types (Diesel, Petrol, Electric), transmission, and active status.
-- **Accessory Master**: Manage the genuine accessories catalog with in-place price editing (selling price, fitment charges, GST %), SKU codes, and category tagging.
-- **Stock & Inventory**: Track warehouse stock units, receive new supplier deliveries, monitor low/out-of-stock items (≤ 3 units), quick quantity adjustments (+ / -), and CSV inventory export.
-- **Users & Permissions Matrix**: Multi-role support (`Super Admin`, `Branch Manager`, `Sales Executive`) with granular toggle switches for module access permissions.
-- **Dealership Branches**: Manage showroom and service centre locations across Mumbai, Pune, and Thane.
-- **Analytics & Revenue Reports**: Real-time sales leaderboards, pipeline values by representative, and accessory demand charts by vehicle model.
+## Run locally
 
-### 5. Gemini 3.8 Flash AI Copilot & CRM Intelligence
-- **AI Accessory Consultant**: One-click intelligent bundle curation tailored to specific Mahindra models (Thar Roxx, Scorpio N, XUV 700, 3XO) and lifestyle personas (*Monsoon & All-Weather Armor*, *Off-Road & Adventure Shield*, *Executive Luxury & Tech*, or custom customer prompts).
-- **Executive Sales Pitch & Dealer Tips**: Auto-generates convincing dealership closing points and margin/fitment tips for sales representatives.
-- **Real-Time Cross-Sell Engine**: Dynamically analyzes the quotation cart to recommend missing essential accessories with one-click "+ Add to Quote".
-- **AI CRM Deal Intelligence**: Analyzes leads in enquiry review, scores deal conversion probability (Hot / Warm / Cooling), predicts customer objections with persuasive rebuttals, and generates 3 tailored WhatsApp messages (*Urgency*, *OEM Value & Safety*, *Consultative Check-in*) ready to send in one tap.
-- **Google AI Studio Key Manager**: In-app modal with test connection feature and direct link to obtain free API keys.
+Install the root dependencies and start the Expo app:
 
----
-
-## 👥 Default Demo Staff Accounts
-
-| Role | Name | Email | Password | Permissions |
-|---|---|---|---|---|
-| **Super Admin** | Vikram Malhotra | `admin@accessory.local` | `admin123` | Full access to every module and master |
-| **Branch Manager** | Rohit Deshmukh | `manager@accessory.local` | `manager123` | Quotations, Stock Inward, Price Management, Reports |
-| **Sales Executive** | Priya Sharma | `sales@accessory.local` | `sales123` | Estimate Builder, Customer Enquiries & Quotes |
-
-*Note: You can switch between demo accounts instantly from the login screen using the **Quick Demo Account Selector**.*
-
----
-
-## 🛠️ Technology Stack
-- **Framework**: React Native 0.86 with Expo SDK 57
-- **Routing**: Expo Router v57 (file-based navigation)
-- **Web Engine**: `react-native-web` v0.21
-- **Icons**: `@expo/vector-icons` (Ionicons)
-- **Document Generation**: `expo-print` & `expo-sharing`
-- **State & Storage**: AsyncStorage (cross-platform storage for Web & Native)
-- **Type Safety**: TypeScript 5.8 with strict mode
-
----
-
-## 💻 How to Run
-
-### 1. Web Application (Browser Access)
 ```bash
-# Start the Expo web development server
+npm ci
 npm run web
-
-# Or build the static web export for deployment
-npm run web:export
 ```
-The application will launch on `http://localhost:8081` with desktop-optimized layout.
 
-### 2. Android Mobile Application
+For Android:
+
 ```bash
-# Start the Expo development server
-npx expo start
-
-# Or specifically for Android emulator
 npm run android
 ```
-- Install **Expo Go** on your Android phone.
-- Scan the QR code displayed in your terminal or browser to run the native application.
+
+Build the static web app:
+
+```bash
+npm run build
+```
+
+The admin app and backend have separate dependencies:
+
+```bash
+cd admin
+pnpm install --frozen-lockfile
+pnpm run dev
+```
+
+```bash
+cd backend
+npm ci
+npm run start:dev
+```
+
+## Configuration
+
+Copy `.env.example` to `.env` and set values for the services you run. The Expo and Next.js Supabase URL/key variables are public build-time configuration; use only a Supabase publishable/anon key there. **Never place a Supabase secret/service-role key in client configuration.**
+
+The backend requires a private `DATABASE_URL` (or the `DB_*` connection variables) and a `JWT_SECRET` of at least 32 characters in production. Set `ALLOWED_ORIGINS` to the exact browser origins allowed to call the API. Docker builds need the Supabase public URL and publishable/anon key at build time.
+
+## Production readiness
+
+The project is **not production-ready as currently structured**:
+
+- The mobile client and admin dashboard bypass the NestJS API and connect directly to Supabase.
+- `supabase-schema.sql` grants anonymous full access to every table, including user and enquiry data, and stores demo passwords as plain text. These policies and authentication flows must be replaced before real customer data is used.
+- The NestJS service has no checked-in database migrations. Production schema provisioning and upgrade procedures need to be added before the API can be deployed against a fresh database.
+- Previously committed deployment/client configuration contained credential-looking Supabase, database, and JWT values. The current files no longer embed those values, but removing them from the working tree does not invalidate Git history: rotate the affected Supabase keys, database password, and JWT secret before deployment.
+- The backend and admin/demo authentication paths need a unified, server-validated authorization design. Do not rely on client-side roles or demo credentials for access control.
+- Production availability and performance have not been verified against live deployments. Configure database backups, monitoring, rate limits, HTTPS, and a recovery plan before launch.
+
+The backend health endpoint is `GET /api/health`; it checks the PostgreSQL connection. Docker Compose health checks use that route. Production startup rejects a missing/short JWT secret, and TypeORM schema synchronization is disabled in production.
+
+## Performance and deployment checks
+
+Builds and local tests can validate the checked-out code, but they do not measure live service latency or verify a Vercel/Render deployment. Review deployment status, logs, domains, and backup/failover behavior in the hosting accounts before treating any deployment as production or as a backup.

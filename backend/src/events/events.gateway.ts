@@ -12,7 +12,9 @@ import { Logger } from '@nestjs/common';
 
 @WebSocketGateway({
   cors: {
-    origin: process.env.ALLOWED_ORIGINS?.split(',') || '*',
+    origin:
+      process.env.ALLOWED_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean) ||
+      (process.env.NODE_ENV === 'production' ? false : '*'),
     credentials: true,
   },
   transports: ['websocket', 'polling'],

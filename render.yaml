@@ -8,13 +8,15 @@ services:
     startCommand: node dist/main.js
     envVars:
       - key: DATABASE_URL
-        value: postgresql://postgres:dro5P4HSQ1G2YQly@db.dgvmhaamsqiiwjhuacpk.supabase.co:5432/postgres
+        sync: false
       - key: DB_SYNC
-        value: "true"
+        value: "false"
       - key: DB_SSL
         value: "true"
       - key: JWT_SECRET
-        value: autobahn-mahindra-super-secret-jwt-key-2026
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
       - key: JWT_EXPIRES_IN
         value: 7d
       - key: NODE_ENV

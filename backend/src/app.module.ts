@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
@@ -18,30 +18,65 @@ import { HealthController } from './health/health.controller';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env', '../.env'],
-    }),
-    TypeOrmModule.forRoot({
-      type: 'postgres',
-      ...(process.env.DATABASE_URL
-        ? {
-            url: process.env.DATABASE_URL,
-            ssl: { rejectUnauthorized: false },
+      validate: environment => {
+        if (environment.NODE_ENV === 'production') {
+          const jwtSecret = environment.JWT_SECRET?.trim();
+          const hasDatabaseUrl = Boolean(environment.DATABASE_URL);
+          const hasDatabaseSettings = Boolean(
+            environment.DB_HOST &&
+              environment.DB_USERNAME &&
+              environment.DB_PASSWORD &&
+              environment.DB_DATABASE,
+          );
+
+          if (!jwtSecret || jwtSecret.length < 32) {
+            throw new Error('JWT_SECRET must be configured with at least 32 characters in production.');
           }
-        : {
-            host: process.env.DB_HOST || 'localhost',
-            port: parseInt(process.env.DB_PORT || '5432', 10),
-            username: process.env.DB_USERNAME || 'accessory_user',
-            password: process.env.DB_PASSWORD || 'password',
-            database: process.env.DB_DATABASE || 'accessory_estimator',
-            ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
-          }),
-      entities: [__dirname + '/**/*.entity{.ts,.js}'],
-      synchronize: process.env.DB_SYNC === 'true',
-      logging: process.env.NODE_ENV !== 'production',
+          if (environment.DB_SYNC === 'true') {
+            throw new Error('DB_SYNC must be disabled in production; use reviewed schema migrations.');
+          }
+          if (!hasDatabaseUrl && !hasDatabaseSettings) {
+            throw new Error('Configure DATABASE_URL or all DB_* connection variables in production.');
+          }
+        }
+        return environment;
+      },
     }),
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'dev-secret-key',
-      signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN || '24h') as any },
-      global: true,
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const isProduction = config.get('NODE_ENV') === 'production';
+        const databaseUrl = config.get<string>('DATABASE_URL');
+        return {
+          type: 'postgres' as const,
+          ...(databaseUrl
+            ? {
+                url: databaseUrl,
+                ssl: { rejectUnauthorized: true },
+              }
+            : {
+                host: config.get<string>('DB_HOST', 'localhost'),
+                port: Number.parseInt(config.get('DB_PORT', '5432'), 10),
+                username: config.get<string>('DB_USERNAME', 'accessory_user'),
+                password: config.get<string>('DB_PASSWORD', 'password'),
+                database: config.get<string>('DB_DATABASE', 'accessory_estimator'),
+                ssl: config.get('DB_SSL') === 'true' ? { rejectUnauthorized: true } : false,
+              }),
+          entities: [__dirname + '/**/*.entity{.ts,.js}'],
+          synchronize: !isProduction && config.get('DB_SYNC') === 'true',
+          logging: !isProduction,
+        };
+      },
+    }),
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.get('JWT_SECRET') || 'dev-secret-key',
+        signOptions: { expiresIn: config.get('JWT_EXPIRES_IN', '24h') as any },
+        global: true,
+      }),
     }),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     AuthModule,
