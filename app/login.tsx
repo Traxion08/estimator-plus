@@ -13,7 +13,7 @@ import {
   Animated
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { customAlert } from "../lib/CustomAlert";
 import { authenticate } from "../data/store";
 import { BrandLogo } from "../lib/BrandLogo";

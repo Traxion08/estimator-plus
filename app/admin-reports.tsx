@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions } from "react-native";
 import { useEffect, useState, useMemo } from "react";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppUser, CustomerEnquiry, loadEnquiries, loadSession, loadVehicles, Vehicle } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
