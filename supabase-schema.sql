@@ -94,6 +94,20 @@ CREATE TABLE IF NOT EXISTS public.enquiries (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 7. USER PRESENCE TABLE (online session heartbeat tracker)
+CREATE TABLE IF NOT EXISTS public.user_presence (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id TEXT NOT NULL UNIQUE,
+  user_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user',
+  branch_name TEXT,
+  platform TEXT DEFAULT 'Web Browser',
+  current_screen TEXT DEFAULT '/',
+  last_seen_at TIMESTAMPTZ DEFAULT NOW(),
+  is_online BOOLEAN DEFAULT true
+);
+
 -- ------------------------------------------------------------------------------
 -- ENABLE SUPABASE REALTIME REPLICATION (Instant push notifications on any change)
 -- ------------------------------------------------------------------------------
@@ -102,6 +116,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.accessories;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.vehicles;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.stock_records;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.app_users;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.user_presence;
 
 -- ------------------------------------------------------------------------------
 -- ROW LEVEL SECURITY (Permissive for beta - anyone with anon key can read/write)
@@ -112,6 +127,7 @@ ALTER TABLE public.branches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stock_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.enquiries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_presence ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Allow public on vehicles" ON public.vehicles FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow public on accessories" ON public.accessories FOR ALL USING (true) WITH CHECK (true);
@@ -119,6 +135,7 @@ CREATE POLICY "Allow public on branches" ON public.branches FOR ALL USING (true)
 CREATE POLICY "Allow public on app_users" ON public.app_users FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow public on stock_records" ON public.stock_records FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow public on enquiries" ON public.enquiries FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public on user_presence" ON public.user_presence FOR ALL USING (true) WITH CHECK (true);
 
 -- ------------------------------------------------------------------------------
 -- SEED INITIAL MAHINDRA DATA
@@ -171,4 +188,68 @@ INSERT INTO public.stock_records (id, accessory_id, accessory_name, quantity, su
   ('s5', '10', 'Side Foot Steps (Aluminium Running Boards)', 3, 'OffRoad Spares', 'PO-2026-095', 'Low stock warning - Scorpio N / Thar'),
   ('s6', '7', 'Illuminated LED Scuff Plates', 10, 'Mahindra OEM Pune', 'PO-2026-099', 'High demand on XUV700 deliveries'),
   ('s7', '14', 'High-Bass Compact Under-Seat Subwoofer', 5, 'SoundWave Audio', 'PO-2026-103', 'Subwoofer units with wiring harness')
+ON CONFLICT (id) DO NOTHING;
+
+-- =============================
+-- NEW STOCK/ASSET MANAGEMENT TABLES
+-- =============================
+
+-- 8. ASSETS TABLE: represents any stockable item (accessories, vehicles, other assets)
+CREATE TABLE IF NOT EXISTS public.assets (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT UNIQUE NOT NULL,
+  category TEXT NOT NULL,
+  segment TEXT, -- optional: passenger, commercial, ev, x-mart etc.
+  description TEXT,
+  location_id TEXT, -- FK to locations
+  quantity INTEGER NOT NULL DEFAULT 0,
+  unit_price NUMERIC(12,2) NOT NULL DEFAULT 0,
+  gst_percent NUMERIC(5,2) DEFAULT 18,
+  active BOOLEAN DEFAULT true,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 9. LOCATIONS TABLE: physical storage locations (warehouses, showrooms, branches)
+CREATE TABLE IF NOT EXISTS public.locations (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  branch_id TEXT NOT NULL,
+  address TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 10. TRANSACTIONS TABLE: stock movements (inbound, outbound, adjustments)
+CREATE TABLE IF NOT EXISTS public.transactions (
+  id TEXT PRIMARY KEY,
+  asset_id TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('IN','OUT','ADJUST')),
+  quantity INTEGER NOT NULL,
+  reference TEXT,
+  notes TEXT,
+  performed_by TEXT NOT NULL,
+  performed_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Enable Row Level Security for new tables
+ALTER TABLE public.assets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.locations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+
+-- Simple permissive policies (adjust later for RBAC)
+CREATE POLICY "Allow public on assets" ON public.assets FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public on locations" ON public.locations FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public on transactions" ON public.transactions FOR ALL USING (true) WITH CHECK (true);
+
+-- Seed example locations (optional)
+INSERT INTO public.locations (id, name, branch_id, address) VALUES
+  ('loc1', 'Main Warehouse', 'b1', 'Andheri Link Road, Mumbai'),
+  ('loc2', 'Pune Showroom', 'b2', 'Baner Road, Pune')
+ON CONFLICT (id) DO NOTHING;
+
+-- Seed example assets (optional)
+INSERT INTO public.assets (id, name, code, category, segment, location_id, quantity, unit_price) VALUES
+  ('asset1', '7D All-Weather Floor Mats', 'MAT-7D-01', 'Interior', 'Passenger', 'loc1', 18, 5500),
+  ('asset2', 'Premium Nappa Leather Seat Covers', 'SC-NAP-02', 'Interior', 'Commercial', 'loc2', 6, 14500)
 ON CONFLICT (id) DO NOTHING;
