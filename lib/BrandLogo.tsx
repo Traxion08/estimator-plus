@@ -21,7 +21,7 @@ export function BrandLogo({
       : { width: 180, height: 88 };
 
   const compactHeight = size === "sm" ? 26 : size === "lg" ? 40 : 32;
-  const compactWidth = Math.round(compactHeight * 2.05);
+  const compactWidth = Math.round(compactHeight * 2.16);
 
   return (
     <View style={[styles.container, centered && styles.centered]}>
