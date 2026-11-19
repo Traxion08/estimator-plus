@@ -272,9 +272,12 @@ export default function Login() {
 
               <View style={styles.cardHeader}>
                 <View style={styles.cardHeaderRow}>
-                  <View>
-                    <Text style={styles.cardTitle}>Staff Sign In</Text>
-                    <Text style={styles.cardSub}>Dealership authentication required</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                    <BrandLogo compact size="sm" />
+                    <View>
+                      <Text style={styles.cardTitle}>Staff Sign In</Text>
+                      <Text style={styles.cardSub}>Dealership authentication required</Text>
+                    </View>
                   </View>
                   <View style={styles.sslBadge}>
                     <Ionicons name="lock-closed" size={13} color="#10B981" />
