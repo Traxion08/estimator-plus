@@ -342,6 +342,7 @@ export default function EnquiryReview() {
                 </Pressable>
               </View>
             </View>
+          </View>
 
           {/* Right Column: CRM Follow-Up Scheduler & Status Workflow */}
           <View style={[styles.rightCol, isDesktop && styles.desktopRightCol]}>
