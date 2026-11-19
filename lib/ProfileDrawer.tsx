@@ -6,6 +6,7 @@ import {
   Pressable,
   Text,
   View,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   Platform,
@@ -16,12 +17,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { AppUser, clearSession, Branch, loadBranches } from "../data/store";
 import { useTheme } from "./Theme";
 import { ThemeSwitch } from "./ThemeSwitch";
-import { GeminiApiKeyModal } from "./GeminiApiKeyModal";
 
 export function ProfileDrawer({ user }: { user: AppUser | null }) {
   const [open, setOpen] = useState(false);
   const [userBranch, setUserBranch] = useState<Branch | null>(null);
-  const [geminiKeyModalVisible, setGeminiKeyModalVisible] = useState(false);
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
@@ -163,172 +162,176 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
 
             <View style={[styles.rule, { backgroundColor: colors.border }]} />
 
-            {/* Menu Items */}
-            <View style={styles.menuList}>
-              <Pressable
-                style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
-                onPress={() => {
-                  closeDrawer();
-                  router.push("/");
-                }}
-              >
-                <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                  <Ionicons name="speedometer-outline" size={18} color={colors.primary} />
-                </View>
-                <Text style={[styles.menuText, { color: colors.ink }]}>Dashboard</Text>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-              </Pressable>
-
-              <Pressable
-                style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
-                onPress={() => {
-                  closeDrawer();
-                  router.push("/estimate");
-                }}
-              >
-                <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                  <Ionicons name="calculator-outline" size={18} color={colors.primary} />
-                </View>
-                <Text style={[styles.menuText, { color: colors.ink }]}>New Estimate</Text>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-              </Pressable>
-
-              {(user?.role === "super_admin" || user?.canViewEnquiries) && (
+            {/* Menu Items - Scrollable so it never overflows or gets stuck */}
+            <ScrollView
+              style={styles.drawerScrollView}
+              contentContainerStyle={styles.drawerScrollContent}
+              showsVerticalScrollIndicator={true}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View style={styles.menuList}>
                 <Pressable
                   style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
                   onPress={() => {
                     closeDrawer();
-                    router.push("/enquiries");
+                    router.push("/");
                   }}
                 >
                   <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                    <Ionicons name="document-text-outline" size={18} color={colors.primary} />
+                    <Ionicons name="speedometer-outline" size={18} color={colors.primary} />
                   </View>
-                  <Text style={[styles.menuText, { color: colors.ink }]}>Customer Enquiries</Text>
+                  <Text style={[styles.menuText, { color: colors.ink }]}>Dashboard</Text>
                   <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                 </Pressable>
-              )}
 
-              {user?.role === "super_admin" && (
-                <>
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.menuItem,
-                      { backgroundColor: "rgba(220, 38, 38, 0.08)", borderColor: "rgba(220, 38, 38, 0.25)", borderWidth: 1, borderRadius: 12 },
-                      pressed && { opacity: 0.8 }
-                    ]}
-                    onPress={() => {
-                      closeDrawer();
-                      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                        window.location.href = '/admin';
-                      } else {
-                        Linking.openURL('/admin');
-                      }
-                    }}
-                  >
-                    <View style={[styles.menuIconBox, { backgroundColor: "#DC2626" }]}>
-                      <Ionicons name="speedometer-outline" size={18} color="#FFFFFF" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.menuText, { color: colors.ink, fontWeight: "700" }]}>Web Admin Dashboard</Text>
-                      <Text style={{ fontSize: 10.5, color: "#DC2626", fontWeight: "600", marginTop: 1 }}>System Health & Database ↗</Text>
-                    </View>
-                    <Ionicons name="open-outline" size={16} color="#DC2626" />
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
-                    onPress={() => {
-                      closeDrawer();
-                      router.push("/admin-users");
-                    }}
-                  >
-                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                      <Ionicons name="people-outline" size={18} color={colors.primary} />
-                    </View>
-                    <Text style={[styles.menuText, { color: colors.ink }]}>Staff & Locations</Text>
-                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
-                    onPress={() => {
-                      closeDrawer();
-                      router.push("/admin-branches");
-                    }}
-                  >
-                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                      <Ionicons name="business-outline" size={18} color={colors.primary} />
-                    </View>
-                    <Text style={[styles.menuText, { color: colors.ink }]}>Dealership Branches</Text>
-                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-                  </Pressable>
-                </>
-              )}
-
-              {canAccessAdmin && (
                 <Pressable
                   style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
                   onPress={() => {
                     closeDrawer();
-                    router.push("/admin");
+                    router.push("/estimate");
                   }}
                 >
                   <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                    <Ionicons name="settings-outline" size={18} color={colors.primary} />
+                    <Ionicons name="calculator-outline" size={18} color={colors.primary} />
                   </View>
-                  <Text style={[styles.menuText, { color: colors.ink }]}>Admin Console</Text>
+                  <Text style={[styles.menuText, { color: colors.ink }]}>New Estimate</Text>
                   <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                 </Pressable>
-              )}
 
-              <Pressable
-                style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
-                onPress={() => {
-                  closeDrawer();
-                  router.push("/download");
-                }}
-              >
-                <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                  <Ionicons name="download-outline" size={18} color="#DC2626" />
-                </View>
-                <Text style={[styles.menuText, { color: colors.ink }]}>Download Android App</Text>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-              </Pressable>
+                {(user?.role === "super_admin" || user?.canViewEnquiries) && (
+                  <Pressable
+                    style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                    onPress={() => {
+                      closeDrawer();
+                      router.push("/enquiries");
+                    }}
+                  >
+                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Ionicons name="document-text-outline" size={18} color={colors.primary} />
+                    </View>
+                    <Text style={[styles.menuText, { color: colors.ink }]}>Customer Enquiries</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </Pressable>
+                )}
 
-              <Pressable
-                style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
-                onPress={() => {
-                  closeDrawer();
-                  setGeminiKeyModalVisible(true);
-                }}
-              >
-                <View style={[styles.menuIconBox, { backgroundColor: colors.primaryGlow }]}>
-                  <Ionicons name="sparkles" size={18} color={colors.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.menuText, { color: colors.ink, fontWeight: "700" }]}>Gemini 3.8 Flash AI</Text>
-                  <Text style={{ fontSize: 11, color: colors.muted, marginTop: 1 }}>Configure Google AI Studio Key</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-              </Pressable>
+                {(user?.role === "super_admin" || user?.role === "admin" || user?.canManageStock) && (
+                  <Pressable
+                    style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                    onPress={() => {
+                      closeDrawer();
+                      router.push("/admin-assets");
+                    }}
+                  >
+                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Ionicons name="layers-outline" size={18} color="#3B82F6" />
+                    </View>
+                    <Text style={[styles.menuText, { color: colors.ink }]}>Stock & Asset Master</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </Pressable>
+                )}
 
-              <View style={[styles.menuItem, { justifyContent: "space-between" }]}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                {user?.role === "super_admin" && (
+                  <>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.menuItem,
+                        { backgroundColor: "rgba(220, 38, 38, 0.08)", borderColor: "rgba(220, 38, 38, 0.25)", borderWidth: 1, borderRadius: 12 },
+                        pressed && { opacity: 0.8 }
+                      ]}
+                      onPress={() => {
+                        closeDrawer();
+                        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                          window.location.href = '/admin';
+                        } else {
+                          Linking.openURL('/admin');
+                        }
+                      }}
+                    >
+                      <View style={[styles.menuIconBox, { backgroundColor: "#DC2626" }]}>
+                        <Ionicons name="speedometer-outline" size={18} color="#FFFFFF" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.menuText, { color: colors.ink, fontWeight: "700" }]}>Web Admin Dashboard</Text>
+                        <Text style={{ fontSize: 10.5, color: "#DC2626", fontWeight: "600", marginTop: 1 }}>System Health & Database ↗</Text>
+                      </View>
+                      <Ionicons name="open-outline" size={16} color="#DC2626" />
+                    </Pressable>
+
+                    <Pressable
+                      style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                      onPress={() => {
+                        closeDrawer();
+                        router.push("/admin-users");
+                      }}
+                    >
+                      <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                        <Ionicons name="people-outline" size={18} color={colors.primary} />
+                      </View>
+                      <Text style={[styles.menuText, { color: colors.ink }]}>Staff & Locations</Text>
+                      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                    </Pressable>
+
+                    <Pressable
+                      style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                      onPress={() => {
+                        closeDrawer();
+                        router.push("/admin-branches");
+                      }}
+                    >
+                      <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                        <Ionicons name="business-outline" size={18} color={colors.primary} />
+                      </View>
+                      <Text style={[styles.menuText, { color: colors.ink }]}>Dealership Branches</Text>
+                      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                    </Pressable>
+                  </>
+                )}
+
+                {canAccessAdmin && (
+                  <Pressable
+                    style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                    onPress={() => {
+                      closeDrawer();
+                      router.push("/admin");
+                    }}
+                  >
+                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Ionicons name="settings-outline" size={18} color={colors.primary} />
+                    </View>
+                    <Text style={[styles.menuText, { color: colors.ink }]}>Admin Console</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </Pressable>
+                )}
+
+                <Pressable
+                  style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                  onPress={() => {
+                    closeDrawer();
+                    router.push("/download");
+                  }}
+                >
                   <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                    <Ionicons
-                      name={mode === "dark" ? "sunny-outline" : "moon-outline"}
-                      size={18}
-                      color={colors.primary}
-                    />
+                    <Ionicons name="download-outline" size={18} color="#DC2626" />
                   </View>
-                  <Text style={[styles.menuText, { color: colors.ink }]}>Dark Appearance</Text>
+                  <Text style={[styles.menuText, { color: colors.ink }]}>Download Android App</Text>
+                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                </Pressable>
+
+                <View style={[styles.menuItem, { justifyContent: "space-between" }]}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Ionicons
+                        name={mode === "dark" ? "sunny-outline" : "moon-outline"}
+                        size={18}
+                        color={colors.primary}
+                      />
+                    </View>
+                    <Text style={[styles.menuText, { color: colors.ink }]}>Dark Appearance</Text>
+                  </View>
+                  <ThemeSwitch />
                 </View>
-                <ThemeSwitch />
               </View>
-            </View>
-
-            <View style={{ flex: 1 }} />
+            </ScrollView>
 
             {/* Sign Out */}
             <Pressable
@@ -346,10 +349,6 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
         </View>
       </Modal>
 
-      <GeminiApiKeyModal
-        visible={geminiKeyModalVisible}
-        onClose={() => setGeminiKeyModalVisible(false)}
-      />
     </>
   );
 }
@@ -484,7 +483,15 @@ const styles = StyleSheet.create({
   },
   rule: {
     height: 1,
-    marginVertical: 20
+    marginVertical: 16
+  },
+  drawerScrollView: {
+    flex: 1,
+    marginHorizontal: -8,
+    paddingHorizontal: 8
+  },
+  drawerScrollContent: {
+    paddingBottom: 20
   },
   menuList: {
     gap: 4

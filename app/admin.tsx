@@ -187,26 +187,20 @@ export default function Admin() {
                 { backgroundColor: colors.surface, borderColor: colors.border },
                 pressed && { transform: [{ translateY: -2 }] }
               ]}
-              onPress={() => {
-                if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                  window.location.href = '/assets';
-                } else {
-                  Linking.openURL('https://autobahnestimator.vercel.app/assets');
-                }
-              }}
+              onPress={() => router.push("/admin-assets")}
             >
               <View style={[styles.iconBox, { backgroundColor: "rgba(59, 130, 246, 0.15)" }]}>
                 <Ionicons name="layers-outline" size={24} color="#3B82F6" />
               </View>
               <View style={styles.cardInfo}>
-                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Asset & Parts System</Text>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Asset & Stock Master</Text>
                 <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Multi-segment stock (Passenger, Commercial, EV, X-MART), locations, & Excel import
+                  Manage Passenger, Commercial fleet, EV stock, X-MART parts, and quick movements
                 </Text>
               </View>
               <View style={styles.countTag}>
                 <Text style={[styles.countTagText, { color: "#3B82F6" }]}>
-                  Web Portal ↗
+                  Active System
                 </Text>
               </View>
             </Pressable>
