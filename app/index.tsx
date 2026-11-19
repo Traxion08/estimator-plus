@@ -335,6 +335,40 @@ export default function Home() {
               <Ionicons name="arrow-forward-circle-outline" size={24} color={colors.inkSecondary} />
             </Pressable>
           )}
+
+          {/* Web Admin Portal & Telemetry (Super Admin Only) */}
+          {user?.role === "super_admin" && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.actionCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && { transform: [{ translateY: -2 }] }
+              ]}
+              onPress={() => {
+                if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                  window.location.href = '/admin';
+                } else {
+                  Linking.openURL('/admin');
+                }
+              }}
+            >
+              <View style={[styles.actionIconWrapper, { backgroundColor: colors.primary }]}>
+                <Ionicons name="hardware-chip-outline" size={26} color="#FFFFFF" />
+              </View>
+              <View style={styles.actionCardBody}>
+                <View style={styles.actionHeaderRow}>
+                  <Text style={[styles.actionCardTitle, { color: colors.ink }]}>Web Admin & System Health</Text>
+                  <View style={[styles.miniBadge, { backgroundColor: colors.primaryLight }]}>
+                    <Text style={[styles.miniBadgeText, { color: colors.primary }]}>TELEMETRY ↗</Text>
+                  </View>
+                </View>
+                <Text style={[styles.actionCardDesc, { color: colors.muted }]}>
+                  Inspect Next.js app router telemetry, live Supabase cloud database ping, and active staff presence.
+                </Text>
+              </View>
+              <Ionicons name="arrow-forward-circle-outline" size={24} color={colors.primary} />
+            </Pressable>
+          )}
         </View>
 
         {/* Recent Enquiries Section */}

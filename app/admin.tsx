@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions } from "react-native";
+import { View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions, Platform, Linking } from "react-native";
 import { useEffect, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
@@ -87,6 +87,29 @@ export default function Admin() {
             <Text style={[styles.bannerSub, { color: colors.muted }]}>
               Manage genuine vehicle compatibility, pricing structures, warehouse inventory, staff roles, and quotation reporting.
             </Text>
+
+            {isSuperAdmin && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.portalBannerBtn,
+                  { backgroundColor: colors.softPrimary, borderColor: colors.primary },
+                  pressed && { opacity: 0.8 }
+                ]}
+                onPress={() => {
+                  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                    window.location.href = '/admin';
+                  } else {
+                    Linking.openURL('/admin');
+                  }
+                }}
+              >
+                <Ionicons name="speedometer-outline" size={15} color={colors.primary} />
+                <Text style={[styles.portalBannerBtnText, { color: colors.primary }]}>
+                  Launch Live Infrastructure & Database Telemetry
+                </Text>
+                <Ionicons name="open-outline" size={14} color={colors.primary} />
+              </Pressable>
+            )}
           </View>
 
           <View style={[styles.pipelineBox, { backgroundColor: colors.surfaceSubtle }]}>
@@ -100,6 +123,37 @@ export default function Admin() {
         <Text style={[styles.sectionHeading, { color: colors.muted }]}>MASTER DATA & MODULES</Text>
 
         <View style={styles.grid}>
+          {/* Web Admin Portal & System Health (Super Admin Only) */}
+          {isSuperAdmin && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.moduleCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && { transform: [{ translateY: -2 }] }
+              ]}
+              onPress={() => {
+                if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                  window.location.href = '/admin';
+                } else {
+                  Linking.openURL('/admin');
+                }
+              }}
+            >
+              <View style={[styles.iconBox, { backgroundColor: colors.softPrimary }]}>
+                <Ionicons name="hardware-chip-outline" size={24} color={colors.primary} />
+              </View>
+              <View style={styles.cardInfo}>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Control Portal & System Health</Text>
+                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
+                  Next.js infrastructure telemetry, Supabase database clusters, and online user presence
+                </Text>
+              </View>
+              <View style={[styles.countTag, { backgroundColor: colors.softPrimary }]}>
+                <Text style={[styles.countTagText, { color: colors.primary, fontWeight: "700" }]}>Portal ↗</Text>
+              </View>
+            </Pressable>
+          )}
+
           {/* Vehicles Master */}
           {user?.role !== "user" && (
             <Pressable
@@ -375,6 +429,21 @@ const styles = StyleSheet.create({
     marginTop: 4,
     lineHeight: 19,
     maxWidth: 540
+  },
+  portalBannerBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    alignSelf: "flex-start",
+    marginTop: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  portalBannerBtnText: {
+    fontSize: 12,
+    fontWeight: "700"
   },
   pipelineBox: {
     padding: 16,
