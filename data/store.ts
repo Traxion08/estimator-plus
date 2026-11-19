@@ -6,7 +6,8 @@ export type Vehicle = {
   model: string;
   variant: string;
   year: number;
-  category?: "SUV" | "Compact SUV" | "Off-Road" | "MUV" | string;
+  category?: "SUV" | "Compact SUV" | "Off-Road" | "MUV" | "Commercial" | "EV" | "X-MART" | string;
+  segment?: "passenger" | "commercial" | "ev" | "xmart";
   fuel?: "Diesel" | "Petrol" | "Electric" | string;
   transmission?: "Automatic" | "Manual" | string;
   active?: boolean;
@@ -30,6 +31,7 @@ export type Accessory = {
   install: number;
   gst: number;
   vehicleIds: (string | number)[];
+  segment?: "passenger" | "commercial" | "ev" | "xmart" | "all";
   description?: string;
   inStock?: boolean;
   hasVariants?: boolean;
@@ -94,6 +96,7 @@ export type Branch = {
   active: boolean;
   phone?: string;
   address?: string;
+  branchType?: "passenger" | "commercial" | "ev" | "xmart" | "multi";
 };
 
 export const defaultVehicles: Vehicle[] = [];
@@ -101,9 +104,11 @@ export const defaultVehicles: Vehicle[] = [];
 export const defaultAccessories: Accessory[] = [];
 
 export const defaultBranches: Branch[] = [
-  { id: "b1", name: "Autobahn Q1", city: "Kochi", active: true, phone: "+91 98200 11223", address: "Nippon Toyota Q1 Mall" },
-  { id: "b2", name: "Autobahn Mahindra Kottayam", city: "Kottayam", active: true, phone: "+91 98200 44556", address: "Kottayam" },
-  { id: "b3", name: "Autobahn Mahindra CV Ambattkavu", city: "Kochi", active: true, phone: "+91 98200 77889", address: "Kalamassery highway" }
+  { id: "b1", name: "Autobahn Q1 (Passenger)", city: "Kochi", active: true, phone: "+91 98200 11223", address: "Nippon Toyota Q1 Mall", branchType: "passenger" },
+  { id: "b2", name: "Autobahn Mahindra Kottayam (Passenger)", city: "Kottayam", active: true, phone: "+91 98200 44556", address: "Kottayam", branchType: "passenger" },
+  { id: "b3", name: "Autobahn Mahindra CV Ambattkavu (Commercial)", city: "Kochi", active: true, phone: "+91 98200 77889", address: "Kalamassery highway", branchType: "commercial" },
+  { id: "b4", name: "Autobahn X-MART Kalamassery (Pre-Owned)", city: "Kochi", active: true, phone: "+91 98200 99881", address: "Kalamassery Junction", branchType: "xmart" },
+  { id: "b5", name: "Autobahn EV Hub Maradu (Electric)", city: "Kochi", active: true, phone: "+91 98200 33445", address: "NH-66 Maradu, Kochi", branchType: "ev" }
 ];
 
 export const defaultUsers: AppUser[] = [
@@ -302,11 +307,20 @@ export async function loadAccessories(): Promise<Accessory[]> {
           } catch {}
         }
 
+        let seg: "passenger" | "commercial" | "ev" | "xmart" | "all" = (a as any).segment || "passenger";
+        if (typeof a.description === "string" && a.description.startsWith("{")) {
+          try {
+            const parsed = JSON.parse(a.description);
+            if (parsed.segment) seg = parsed.segment;
+          } catch {}
+        }
+
         return {
           id: a.id,
           name: a.name,
           code: a.code,
           category: a.category || "General",
+          segment: seg,
           price: Number(a.price) || 0,
           install: Number(a.install_cost) || 0,
           gst: Number(a.gst_percent) || 18,
@@ -361,7 +375,7 @@ export async function saveAccessory(accessory: Accessory): Promise<void> {
       });
     }
 
-    await supabase.from("accessories").upsert({
+    const payload: any = {
       id: String(accessory.id),
       name: accessory.name,
       code: accessory.code,
@@ -373,7 +387,16 @@ export async function saveAccessory(accessory: Accessory): Promise<void> {
       description: descToSave,
       in_stock: accessory.inStock !== false,
       active: true
-    });
+    };
+    if (accessory.segment) {
+      payload.segment = accessory.segment;
+    }
+
+    const { error } = await supabase.from("accessories").upsert(payload);
+    if (error && error.message?.includes("segment")) {
+      delete payload.segment;
+      await supabase.from("accessories").upsert(payload);
+    }
   } catch {}
 }
 

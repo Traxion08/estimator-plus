@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { router } from "expo-router";
 import {
-  Alert,
+  ActivityIndicator,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -14,7 +14,6 @@ import {
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
 import {
   Accessory,
   StockRecord,
@@ -22,13 +21,21 @@ import {
   loadSession,
   loadStock,
   saveStock,
-  deleteStock,
   AppUser
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
+import {
+  DealershipSegment,
+  ExcelParseSummary,
+  downloadInventoryExcelTemplate,
+  executeInventoryExcelImport,
+  exportInventoryToExcel,
+  getSegmentBadge,
+  parseInventoryExcelData
+} from "../lib/excelInventory";
 
 export default function AdminStock() {
   const { colors, mode } = useTheme();
@@ -44,8 +51,9 @@ export default function AdminStock() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "low">("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [segmentFilter, setSegmentFilter] = useState<"all" | DealershipSegment>("all");
 
-  // Form states
+  // Single Manual Inward Form states
   const [showInwardForm, setShowInwardForm] = useState(false);
   const [selectedAccId, setSelectedAccId] = useState<string | number>("");
   const [quantity, setQuantity] = useState("10");
@@ -54,8 +62,21 @@ export default function AdminStock() {
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
 
+  // Excel Import states & modal
+  const fileInputRef = useRef<any>(null);
+  const [isParsingExcel, setIsParsingExcel] = useState(false);
+  const [importSummary, setImportSummary] = useState<ExcelParseSummary | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [upsertCatalogChecked, setUpsertCatalogChecked] = useState(true);
+  const [recordStockChecked, setRecordStockChecked] = useState(true);
+
   const refresh = async () => {
-    const loadedRecords = await loadStock();
+    const [loadedAccessories, loadedRecords] = await Promise.all([
+      loadAccessories(),
+      loadStock()
+    ]);
+    setAccessoryList(loadedAccessories);
     setRecords(loadedRecords);
   };
 
@@ -98,13 +119,27 @@ export default function AdminStock() {
     const q = query.trim().toLowerCase();
     return accessoryList.filter(a => {
       const stock = stockTotals[String(a.id)] || 0;
-      const text = `${a.name} ${a.code} ${a.category}`.toLowerCase();
+      const seg = (a as any).segment || "passenger";
+      const text = `${a.name} ${a.code} ${a.category} ${seg}`.toLowerCase();
       const matchesQuery = !q || text.includes(q);
       const matchesCategory = categoryFilter === "all" || a.category === categoryFilter;
+      const matchesSegment = segmentFilter === "all" || seg === segmentFilter;
       const matchesStatus = statusFilter === "all" || stock <= 3;
-      return matchesQuery && matchesCategory && matchesStatus;
+      return matchesQuery && matchesCategory && matchesSegment && matchesStatus;
     });
-  }, [accessoryList, stockTotals, query, categoryFilter, statusFilter]);
+  }, [accessoryList, stockTotals, query, categoryFilter, segmentFilter, statusFilter]);
+
+  // Total valuation calculation
+  const totalValuation = useMemo(() => {
+    return accessoryList.reduce((acc, a) => {
+      const stock = stockTotals[String(a.id)] || 0;
+      return acc + stock * (Number(a.price) || 0);
+    }, 0);
+  }, [accessoryList, stockTotals]);
+
+  const totalStockUnits = useMemo(() => {
+    return Object.values(stockTotals).reduce((a, b) => a + b, 0);
+  }, [stockTotals]);
 
   const saveInward = async () => {
     const qty = Number(quantity);
@@ -148,42 +183,86 @@ export default function AdminStock() {
     await refresh();
   };
 
-  const exportStockCsv = async () => {
-    const rows = [
-      ["PART SKU", "ACCESSORY NAME", "CATEGORY", "CURRENT STOCK", "SELLING PRICE", "GST %", "STATUS"]
-    ];
-
-    accessoryList.forEach(a => {
-      const current = stockTotals[String(a.id)] || 0;
-      const status = current <= 0 ? "OUT OF STOCK" : current <= 3 ? "LOW STOCK" : "IN STOCK";
-      rows.push([a.code, a.name, a.category, String(current), String(a.price), `${a.gst}%`, status]);
-    });
-
-    const csvContent = rows
-      .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
-      .join("\r\n");
-
-    const filename = `stock-inventory-${new Date().toISOString().slice(0, 10)}.csv`;
-
+  // Trigger file selection for Excel Import
+  const handleTriggerExcelImport = async () => {
     if (Platform.OS === "web") {
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
+      fileInputRef.current?.click();
       return;
     }
 
-    const uri = `${FileSystem.documentDirectory}${filename}`;
-    await FileSystem.writeAsStringAsync(uri, csvContent, {
-      encoding: FileSystem.EncodingType.UTF8
-    });
-    if (await Sharing.isAvailableAsync()) {
-      await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: "Export Stock Inventory" });
-    } else {
-      customAlert("Stock Export Saved", `Inventory CSV file saved to device storage:\n${filename}`, undefined, "success");
+    try {
+      const DocumentPicker = await import("expo-document-picker");
+      const res = await DocumentPicker.getDocumentAsync({
+        type: [
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "application/vnd.ms-excel",
+          "text/csv"
+        ],
+        copyToCacheDirectory: true
+      });
+
+      if (res.canceled || !res.assets || res.assets.length === 0) return;
+      const file = res.assets[0];
+      setIsParsingExcel(true);
+
+      const base64 = await FileSystem.readAsStringAsync(file.uri, {
+        encoding: FileSystem.EncodingType.Base64
+      });
+      const binaryString = atob(base64);
+      const len = binaryString.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+
+      const summary = await parseInventoryExcelData(bytes, file.name);
+      setImportSummary(summary);
+      setShowImportModal(true);
+    } catch (err: any) {
+      customAlert("Excel Import Error", err.message || "Failed to load document.", undefined, "error");
+    } finally {
+      setIsParsingExcel(false);
+    }
+  };
+
+  const handleWebFileChange = async (e: any) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setIsParsingExcel(true);
+      const buffer = await file.arrayBuffer();
+      const summary = await parseInventoryExcelData(buffer, file.name);
+      setImportSummary(summary);
+      setShowImportModal(true);
+    } catch (err: any) {
+      customAlert("Excel Read Error", err.message || "Failed to parse spreadsheet.", undefined, "error");
+    } finally {
+      setIsParsingExcel(false);
+      if (e.target) e.target.value = "";
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!importSummary || importSummary.validRows === 0) return;
+    try {
+      setIsImporting(true);
+      const res = await executeInventoryExcelImport(importSummary.rows, {
+        upsertAccessories: upsertCatalogChecked,
+        recordStockInward: recordStockChecked
+      });
+      await refresh();
+      setShowImportModal(false);
+      setImportSummary(null);
+      customAlert(
+        "Import Completed Successfully!",
+        `Processed ${importSummary.validRows} spreadsheet items:\n• ${res.accessoriesUpdated} accessories created/updated in catalog\n• ${res.stockRecordsCreated} stock batches logged (${importSummary.totalStockUnits} units added)`,
+        undefined,
+        "success"
+      );
+    } catch (err: any) {
+      customAlert("Import Failed", err.message || "Could not complete import.", undefined, "error");
+    } finally {
+      setIsImporting(false);
     }
   };
 
@@ -191,20 +270,58 @@ export default function AdminStock() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      {/* Hidden file input for Web */}
+      {Platform.OS === "web" && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+          style={{ display: "none" }}
+          onChange={handleWebFileChange}
+        />
+      )}
+
       <Navbar
         user={user}
         title="Stock & Inventory"
         showBack
         rightAction={
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            {/* Download Excel Template */}
             <Pressable
-              style={[styles.exportCsvBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
-              onPress={exportStockCsv}
+              style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+              onPress={downloadInventoryExcelTemplate}
             >
-              <Ionicons name="download-outline" size={15} color={colors.ink} />
-              <Text style={[styles.exportCsvBtnText, { color: colors.ink }]}>Export</Text>
+              <Ionicons name="document-text-outline" size={14} color={colors.ink} />
+              <Text style={[styles.actionBtnText, { color: colors.ink }]}>Template</Text>
             </Pressable>
 
+            {/* Import Excel */}
+            <Pressable
+              style={[styles.actionBtn, { backgroundColor: "#10B981", borderColor: "#059669" }]}
+              onPress={handleTriggerExcelImport}
+              disabled={isParsingExcel}
+            >
+              {isParsingExcel ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Ionicons name="cloud-upload-outline" size={14} color="#FFFFFF" />
+                  <Text style={[styles.actionBtnText, { color: "#FFFFFF" }]}>Import Excel</Text>
+                </>
+              )}
+            </Pressable>
+
+            {/* Export Excel */}
+            <Pressable
+              style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+              onPress={() => exportInventoryToExcel(accessoryList, stockTotals)}
+            >
+              <Ionicons name="download-outline" size={14} color={colors.ink} />
+              <Text style={[styles.actionBtnText, { color: colors.ink }]}>Export</Text>
+            </Pressable>
+
+            {/* Inward Form Toggle */}
             <Pressable
               style={[styles.inwardBtn, { backgroundColor: colors.primary }]}
               onPress={() => setShowInwardForm(v => !v)}
@@ -223,6 +340,33 @@ export default function AdminStock() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Inventory High-Level KPI Header */}
+        <View style={styles.kpiRow}>
+          <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.kpiLabel, { color: colors.muted }]}>TOTAL INVENTORY VALUE</Text>
+            <Text style={[styles.kpiValue, { color: colors.ink }]}>
+              ₹{totalValuation.toLocaleString("en-IN")}
+            </Text>
+            <Text style={[styles.kpiSub, { color: colors.muted }]}>Current warehouse stock</Text>
+          </View>
+
+          <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.kpiLabel, { color: colors.muted }]}>TOTAL STOCK UNITS</Text>
+            <Text style={[styles.kpiValue, { color: colors.primary }]}>
+              {totalStockUnits.toLocaleString("en-IN")}
+            </Text>
+            <Text style={[styles.kpiSub, { color: colors.muted }]}>Across {accessoryList.length} accessories</Text>
+          </View>
+
+          <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.kpiLabel, { color: colors.muted }]}>LOW STOCK ALERTS</Text>
+            <Text style={[styles.kpiValue, { color: "#F59E0B" }]}>
+              {accessoryList.filter(a => (stockTotals[String(a.id)] || 0) <= 3).length}
+            </Text>
+            <Text style={[styles.kpiSub, { color: colors.muted }]}>Requires restock order</Text>
+          </View>
+        </View>
+
         {/* Log Inward Stock Form */}
         {showInwardForm && (
           <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -332,13 +476,14 @@ export default function AdminStock() {
           </View>
         )}
 
-        {/* Toolbar: Search, Status Filter & Category Tabs */}
+        {/* Toolbar: Search, Segment Filter & Status Filter */}
         <View style={styles.toolbar}>
+          {/* Search Box */}
           <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Ionicons name="search" size={18} color={colors.muted} />
             <TextInput
               style={[styles.searchInput, { color: colors.ink }]}
-              placeholder="Search accessory inventory by name, SKU or category..."
+              placeholder="Search accessories by name, SKU, category, or segment..."
               placeholderTextColor={colors.muted}
               value={query}
               onChangeText={setQuery}
@@ -349,6 +494,44 @@ export default function AdminStock() {
               </Pressable>
             )}
           </View>
+
+          {/* Dealership Segments Filter Row */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.segmentsRow}>
+            {[
+              { id: "all", label: "All Segments", icon: "grid-outline" },
+              { id: "passenger", label: "🚗 Passenger (PV)", icon: "car-sport-outline" },
+              { id: "commercial", label: "🚚 Commercial (CV)", icon: "bus-outline" },
+              { id: "ev", label: "⚡ Electric (EV)", icon: "flash-outline" },
+              { id: "xmart", label: "🔁 X-MART Pre-Owned", icon: "repeat-outline" }
+            ].map(seg => {
+              const isSelected = segmentFilter === seg.id;
+              return (
+                <Pressable
+                  key={seg.id}
+                  style={[
+                    styles.segmentChip,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                    isSelected && { backgroundColor: colors.primary, borderColor: colors.primary }
+                  ]}
+                  onPress={() => setSegmentFilter(seg.id as any)}
+                >
+                  <Ionicons
+                    name={seg.icon as any}
+                    size={14}
+                    color={isSelected ? "#FFFFFF" : colors.ink}
+                  />
+                  <Text
+                    style={[
+                      styles.segmentChipText,
+                      { color: isSelected ? "#FFFFFF" : colors.ink }
+                    ]}
+                  >
+                    {seg.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
 
           {/* Filter Status Pills */}
           <View style={styles.filterPillsRow}>
@@ -366,7 +549,7 @@ export default function AdminStock() {
                   { color: statusFilter === "all" ? "#FFFFFF" : colors.ink }
                 ]}
               >
-                All Accessories ({accessoryList.length})
+                All Filtered ({visibleAccessories.length})
               </Text>
             </Pressable>
 
@@ -396,6 +579,8 @@ export default function AdminStock() {
             const currentStock = stockTotals[String(item.id)] || 0;
             const isLowStock = currentStock <= 3 && currentStock > 0;
             const isOutOfStock = currentStock <= 0;
+            const seg = (item as any).segment || "passenger";
+            const segBadge = getSegmentBadge(seg);
 
             return (
               <View
@@ -409,6 +594,13 @@ export default function AdminStock() {
               >
                 <View style={styles.stockCardLeft}>
                   <View style={styles.tagHeader}>
+                    {/* Segment Badge */}
+                    <View style={[styles.segBadge, { backgroundColor: segBadge.bg }]}>
+                      <Text style={[styles.segBadgeText, { color: segBadge.color }]}>
+                        {segBadge.label}
+                      </Text>
+                    </View>
+
                     <View style={[styles.catBadge, { backgroundColor: colors.surfaceSubtle }]}>
                       <Text style={[styles.catBadgeText, { color: colors.inkSecondary }]}>
                         {item.category}
@@ -419,7 +611,7 @@ export default function AdminStock() {
 
                   <Text style={[styles.accName, { color: colors.ink }]}>{item.name}</Text>
                   <Text style={[styles.accMeta, { color: colors.muted }]}>
-                    Selling Price: {item.price} • Fitment: {item.install > 0 ? `${item.install}` : "Free"}
+                    Selling Price: ₹{Number(item.price).toLocaleString("en-IN")} • Fitment: {item.install > 0 ? `₹${item.install}` : "Free"}
                   </Text>
                 </View>
 
@@ -470,6 +662,200 @@ export default function AdminStock() {
         </View>
       </ScrollView>
 
+      {/* Excel Import Preview & Confirmation Modal */}
+      <Modal
+        visible={showImportModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowImportModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            {/* Modal Header */}
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={[styles.modalTitle, { color: colors.ink }]}>Excel Inventory Import</Text>
+                <Text style={[styles.modalSub, { color: colors.muted }]}>
+                  {importSummary?.fileName} • {importSummary?.validRows} valid rows found
+                </Text>
+              </View>
+              <Pressable onPress={() => setShowImportModal(false)}>
+                <Ionicons name="close" size={24} color={colors.ink} />
+              </Pressable>
+            </View>
+
+            {/* Metrics Row */}
+            {importSummary && (
+              <View style={styles.modalKpis}>
+                <View style={[styles.modalKpiBox, { backgroundColor: colors.surfaceSubtle }]}>
+                  <Text style={[styles.modalKpiVal, { color: "#10B981" }]}>
+                    {importSummary.validRows}
+                  </Text>
+                  <Text style={[styles.modalKpiLbl, { color: colors.muted }]}>Ready Items</Text>
+                </View>
+
+                <View style={[styles.modalKpiBox, { backgroundColor: colors.surfaceSubtle }]}>
+                  <Text style={[styles.modalKpiVal, { color: colors.primary }]}>
+                    +{importSummary.totalStockUnits}
+                  </Text>
+                  <Text style={[styles.modalKpiLbl, { color: colors.muted }]}>Inward Units</Text>
+                </View>
+
+                <View style={[styles.modalKpiBox, { backgroundColor: colors.surfaceSubtle }]}>
+                  <Text style={[styles.modalKpiVal, { color: colors.ink }]}>
+                    ₹{(importSummary.totalInventoryValue / 1000).toFixed(1)}k
+                  </Text>
+                  <Text style={[styles.modalKpiLbl, { color: colors.muted }]}>Stock Value</Text>
+                </View>
+
+                {importSummary.invalidRows > 0 && (
+                  <View style={[styles.modalKpiBox, { backgroundColor: "rgba(239, 68, 68, 0.1)" }]}>
+                    <Text style={[styles.modalKpiVal, { color: "#EF4444" }]}>
+                      {importSummary.invalidRows}
+                    </Text>
+                    <Text style={[styles.modalKpiLbl, { color: "#EF4444" }]}>Errors</Text>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {/* Segment Breakdown Pills */}
+            {importSummary && (
+              <View style={styles.segBreakdownRow}>
+                <Text style={[styles.segBreakdownTitle, { color: colors.muted }]}>Segments:</Text>
+                <View style={[styles.segMiniPill, { backgroundColor: "rgba(59, 130, 246, 0.12)" }]}>
+                  <Text style={{ color: "#3B82F6", fontSize: 11, fontWeight: "700" }}>
+                    🚗 PV: {importSummary.segmentCounts.passenger}
+                  </Text>
+                </View>
+                <View style={[styles.segMiniPill, { backgroundColor: "rgba(245, 158, 11, 0.12)" }]}>
+                  <Text style={{ color: "#F59E0B", fontSize: 11, fontWeight: "700" }}>
+                    🚚 CV: {importSummary.segmentCounts.commercial}
+                  </Text>
+                </View>
+                <View style={[styles.segMiniPill, { backgroundColor: "rgba(16, 185, 129, 0.12)" }]}>
+                  <Text style={{ color: "#10B981", fontSize: 11, fontWeight: "700" }}>
+                    ⚡ EV: {importSummary.segmentCounts.ev}
+                  </Text>
+                </View>
+                <View style={[styles.segMiniPill, { backgroundColor: "rgba(139, 92, 246, 0.12)" }]}>
+                  <Text style={{ color: "#8B5CF6", fontSize: 11, fontWeight: "700" }}>
+                    🔁 X-MART: {importSummary.segmentCounts.xmart}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {/* Options Toggle */}
+            <View style={styles.importOptionsRow}>
+              <Pressable
+                style={styles.optionCheck}
+                onPress={() => setUpsertCatalogChecked(v => !v)}
+              >
+                <Ionicons
+                  name={upsertCatalogChecked ? "checkbox" : "square-outline"}
+                  size={18}
+                  color={colors.primary}
+                />
+                <Text style={[styles.optionText, { color: colors.ink }]}>
+                  Upsert / Add to Accessory Catalog
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={styles.optionCheck}
+                onPress={() => setRecordStockChecked(v => !v)}
+              >
+                <Ionicons
+                  name={recordStockChecked ? "checkbox" : "square-outline"}
+                  size={18}
+                  color={colors.primary}
+                />
+                <Text style={[styles.optionText, { color: colors.ink }]}>
+                  Record Inward Stock into Warehouse
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* Preview Table */}
+            <ScrollView style={styles.previewScroll} showsVerticalScrollIndicator>
+              {importSummary?.rows.map((row, idx) => {
+                const segBdg = getSegmentBadge(row.segment);
+                return (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.previewRow,
+                      { borderBottomColor: colors.border },
+                      !row.isValid && { backgroundColor: "rgba(239, 68, 68, 0.05)" }
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 }}>
+                        <Ionicons
+                          name={row.isValid ? "checkmark-circle" : "alert-circle"}
+                          size={14}
+                          color={row.isValid ? "#10B981" : "#EF4444"}
+                        />
+                        <Text style={[styles.previewSku, { color: colors.primary }]}>{row.code || "NO SKU"}</Text>
+                        <View style={[styles.segBadge, { backgroundColor: segBdg.bg }]}>
+                          <Text style={[styles.segBadgeText, { color: segBdg.color }]}>
+                            {segBdg.label}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={[styles.previewName, { color: colors.ink }]}>{row.name || "Untitled Item"}</Text>
+                      {row.validationError && (
+                        <Text style={{ color: "#EF4444", fontSize: 11, fontWeight: "600", marginTop: 2 }}>
+                          {row.validationError}
+                        </Text>
+                      )}
+                    </View>
+
+                    <View style={{ alignItems: "flex-end" }}>
+                      <Text style={[styles.previewQty, { color: colors.ink }]}>
+                        +{row.stockQuantity} Units
+                      </Text>
+                      <Text style={[styles.previewPrice, { color: colors.muted }]}>
+                        ₹{row.price.toLocaleString("en-IN")}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </ScrollView>
+
+            {/* Action Buttons */}
+            <View style={styles.modalActions}>
+              <Pressable
+                style={[styles.modalCancelBtn, { borderColor: colors.border }]}
+                onPress={() => setShowImportModal(false)}
+                disabled={isImporting}
+              >
+                <Text style={[styles.modalCancelBtnText, { color: colors.ink }]}>Cancel</Text>
+              </Pressable>
+
+              <Pressable
+                style={[styles.modalConfirmBtn, { backgroundColor: "#10B981" }]}
+                onPress={handleConfirmImport}
+                disabled={isImporting || !importSummary || importSummary.validRows === 0}
+              >
+                {isImporting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Ionicons name="cloud-done" size={16} color="#FFFFFF" />
+                    <Text style={styles.modalConfirmBtnText}>
+                      Confirm & Import ({importSummary?.validRows || 0} Items)
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <BottomBar user={user} />
     </View>
   );
@@ -484,12 +870,12 @@ const styles = StyleSheet.create({
     paddingBottom: 60
   },
   desktopContainer: {
-    maxWidth: 1000,
+    maxWidth: 1060,
     width: "100%",
     alignSelf: "center",
     padding: 24
   },
-  exportCsvBtn: {
+  actionBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
@@ -498,7 +884,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1
   },
-  exportCsvBtnText: {
+  actionBtnText: {
     fontSize: 12,
     fontWeight: "700"
   },
@@ -514,6 +900,33 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "800"
+  },
+  kpiRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 18,
+    flexWrap: "wrap"
+  },
+  kpiCard: {
+    flex: 1,
+    minWidth: 150,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1
+  },
+  kpiLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    marginBottom: 4
+  },
+  kpiValue: {
+    fontSize: 20,
+    fontWeight: "900"
+  },
+  kpiSub: {
+    fontSize: 11,
+    marginTop: 2
   },
   formCard: {
     borderRadius: 18,
@@ -602,6 +1015,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     padding: 0
   },
+  segmentsRow: {
+    gap: 8,
+    paddingVertical: 2
+  },
+  segmentChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  segmentChipText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
   filterPillsRow: {
     flexDirection: "row",
     gap: 8,
@@ -639,8 +1069,18 @@ const styles = StyleSheet.create({
   tagHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginBottom: 4
+    gap: 6,
+    marginBottom: 4,
+    flexWrap: "wrap"
+  },
+  segBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4
+  },
+  segBadgeText: {
+    fontSize: 10,
+    fontWeight: "800"
   },
   catBadge: {
     paddingHorizontal: 6,
@@ -689,5 +1129,146 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center"
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 16
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 720,
+    maxHeight: "90%",
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 10
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 16
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "800"
+  },
+  modalSub: {
+    fontSize: 12,
+    marginTop: 2
+  },
+  modalKpis: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 12
+  },
+  modalKpiBox: {
+    flex: 1,
+    padding: 10,
+    borderRadius: 10,
+    alignItems: "center"
+  },
+  modalKpiVal: {
+    fontSize: 17,
+    fontWeight: "900"
+  },
+  modalKpiLbl: {
+    fontSize: 10,
+    fontWeight: "700",
+    marginTop: 2
+  },
+  segBreakdownRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 14,
+    flexWrap: "wrap"
+  },
+  segBreakdownTitle: {
+    fontSize: 11,
+    fontWeight: "700"
+  },
+  segMiniPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6
+  },
+  importOptionsRow: {
+    flexDirection: "row",
+    gap: 16,
+    marginBottom: 14,
+    flexWrap: "wrap"
+  },
+  optionCheck: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6
+  },
+  optionText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  previewScroll: {
+    maxHeight: 280,
+    marginVertical: 4
+  },
+  previewRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    gap: 12
+  },
+  previewSku: {
+    fontSize: 11,
+    fontWeight: "800"
+  },
+  previewName: {
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  previewQty: {
+    fontSize: 13,
+    fontWeight: "800"
+  },
+  previewPrice: {
+    fontSize: 11
+  },
+  modalActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 10,
+    marginTop: 18
+  },
+  modalCancelBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  modalCancelBtnText: {
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  modalConfirmBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: 10
+  },
+  modalConfirmBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "800"
   }
 });

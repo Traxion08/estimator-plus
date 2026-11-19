@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS public.accessories (
   name TEXT NOT NULL,
   code TEXT UNIQUE NOT NULL,
   category TEXT NOT NULL,
+  segment TEXT DEFAULT 'passenger',
   price NUMERIC(12, 2) NOT NULL,
   install_cost NUMERIC(12, 2) DEFAULT 0,
   gst_percent NUMERIC(5, 2) DEFAULT 18,
@@ -30,6 +31,11 @@ CREATE TABLE IF NOT EXISTS public.accessories (
   active BOOLEAN DEFAULT true,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Idempotent segment column addition for existing deployments
+ALTER TABLE public.accessories ADD COLUMN IF NOT EXISTS segment TEXT DEFAULT 'passenger';
+ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS segment TEXT DEFAULT 'passenger';
+ALTER TABLE public.branches ADD COLUMN IF NOT EXISTS branch_type TEXT DEFAULT 'passenger';
 
 -- 3. BRANCHES TABLE
 CREATE TABLE IF NOT EXISTS public.branches (
