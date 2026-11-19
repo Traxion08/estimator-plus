@@ -401,11 +401,11 @@ export async function loadUsers(): Promise<AppUser[]> {
         role: u.role,
         branchId: u.branch_id,
         active: u.active !== false,
-        canViewEnquiries: u.can_view_enquiries !== false,
-        canViewReports: u.can_view_reports !== false,
-        canViewUsers: u.can_view_users !== false,
-        canManageAccessoryPrices: u.can_manage_accessory_prices !== false,
-        canManageStock: u.can_manage_stock !== false
+        canViewEnquiries: u.can_view_enquiries === true,
+        canViewReports: u.can_view_reports === true,
+        canViewUsers: u.can_view_users === true,
+        canManageAccessoryPrices: u.can_manage_accessory_prices === true,
+        canManageStock: u.can_manage_stock === true
       }));
       await writeStored(USERS_KEY, JSON.stringify(mapped));
       return mapped;
@@ -664,7 +664,9 @@ export async function saveEnquiry(enquiry: CustomerEnquiry): Promise<void> {
       notes: enquiry.notes || "",
       follow_up_at: enquiry.followUpAt,
       follow_up_notes: enquiry.followUpNotes || "",
-      branch_id: "b1",
+      branch_id: enquiry.branchName === "Autobahn Mahindra Kottayam" ? "b2"
+        : enquiry.branchName === "Autobahn Mahindra CV Ambattkavu" ? "b3"
+        : "b1",
       branch_name: enquiry.branchName || "Autobahn Q1",
       created_by: enquiry.createdByUserId || "staff",
       updated_at: new Date().toISOString()

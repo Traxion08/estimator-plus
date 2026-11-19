@@ -10,7 +10,7 @@ import {
   Alert,
   useWindowDimensions
 } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { Ionicons } from "@expo/vector-icons";
 import { customAlert } from "../lib/CustomAlert";
 import {
   Accessory,
@@ -342,8 +342,6 @@ export default function EnquiryReview() {
                 </Pressable>
               </View>
             </View>
-
-          </View>
 
           {/* Right Column: CRM Follow-Up Scheduler & Status Workflow */}
           <View style={[styles.rightCol, isDesktop && styles.desktopRightCol]}>

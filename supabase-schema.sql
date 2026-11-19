@@ -94,6 +94,20 @@ CREATE TABLE IF NOT EXISTS public.enquiries (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 7. USER PRESENCE TABLE (online session heartbeat tracker)
+CREATE TABLE IF NOT EXISTS public.user_presence (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id TEXT NOT NULL UNIQUE,
+  user_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user',
+  branch_name TEXT,
+  platform TEXT DEFAULT 'Web Browser',
+  current_screen TEXT DEFAULT '/',
+  last_seen_at TIMESTAMPTZ DEFAULT NOW(),
+  is_online BOOLEAN DEFAULT true
+);
+
 -- ------------------------------------------------------------------------------
 -- ENABLE SUPABASE REALTIME REPLICATION (Instant push notifications on any change)
 -- ------------------------------------------------------------------------------
@@ -102,6 +116,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.accessories;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.vehicles;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.stock_records;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.app_users;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.user_presence;
 
 -- ------------------------------------------------------------------------------
 -- ROW LEVEL SECURITY (Permissive for beta - anyone with anon key can read/write)
@@ -112,6 +127,7 @@ ALTER TABLE public.branches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stock_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.enquiries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_presence ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Allow public on vehicles" ON public.vehicles FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow public on accessories" ON public.accessories FOR ALL USING (true) WITH CHECK (true);
@@ -119,6 +135,7 @@ CREATE POLICY "Allow public on branches" ON public.branches FOR ALL USING (true)
 CREATE POLICY "Allow public on app_users" ON public.app_users FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow public on stock_records" ON public.stock_records FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow public on enquiries" ON public.enquiries FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public on user_presence" ON public.user_presence FOR ALL USING (true) WITH CHECK (true);
 
 -- ------------------------------------------------------------------------------
 -- SEED INITIAL MAHINDRA DATA

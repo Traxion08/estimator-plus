@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase'
+import { supabase, isSupabaseConfigured } from '@/lib/supabase'
 import { Enquiry, AppUser } from '@/lib/types'
 import { formatDateTime, formatDate, getRoleBadge, getStatusBadge } from '@/lib/utils'
 import OnlineUsersMonitor from '@/components/OnlineUsersMonitor'
@@ -75,13 +75,19 @@ export default function SystemHealthPage() {
     let apiEnv = 'production'
 
     try {
-      const res = await fetch('/api/health', { cache: 'no-store' })
-      const data = await res.json()
-      if (res.ok && data.status === 'ok') {
-        apiStatus = 'ok'
-        apiUptime = data.uptime
-        apiTimestamp = data.timestamp
-        apiEnv = data.node_env
+      // Handle basePath if running under /admin
+      let res = await fetch('/admin/api/health', { cache: 'no-store' }).catch(() => null)
+      if (!res || !res.ok) {
+        res = await fetch('/api/health', { cache: 'no-store' }).catch(() => null)
+      }
+      if (res && res.ok) {
+        const data = await res.json()
+        if (data.status === 'ok') {
+          apiStatus = 'ok'
+          apiUptime = data.uptime ?? 0
+          apiTimestamp = data.timestamp || new Date().toISOString()
+          apiEnv = data.node_env || 'production'
+        }
       }
     } catch (err) {
       apiStatus = 'fail'
@@ -94,6 +100,9 @@ export default function SystemHealthPage() {
     let dbMessage = ''
 
     try {
+      if (!isSupabaseConfigured) {
+        throw new Error('Supabase Anon Key is not set. Add NEXT_PUBLIC_SUPABASE_ANON_KEY to admin/.env.local and restart the server.')
+      }
       const [
         enqRes,
         usersRes,
@@ -114,10 +123,19 @@ export default function SystemHealthPage() {
         supabase.from('app_users').select('*').order('created_at', { ascending: false }).limit(5),
       ])
 
-      if (enqRes.error) throw enqRes.error
+      const firstError = enqRes.error || usersRes.error || branchesRes.error || stockRes.error || vehiclesRes.error || accRes.error
+      if (firstError) {
+        if (firstError.code === '42P01' || (firstError.message && firstError.message.includes('does not exist'))) {
+          throw new Error('Database tables not found. Run supabase-schema.sql in the Supabase SQL Editor.')
+        } else if (firstError.message && (firstError.message.includes('API key') || firstError.message.includes('JWT') || firstError.message.includes('apikey'))) {
+          throw new Error('Missing or invalid anon API key. Set NEXT_PUBLIC_SUPABASE_ANON_KEY in admin/.env.local.')
+        } else {
+          throw new Error(firstError.message || `Supabase query error (${firstError.code || 'unknown'})`)
+        }
+      }
 
       dbStatus = 'connected'
-      dbMessage = 'Successfully queried Supabase cluster in ap-south-1'
+      dbMessage = 'Successfully queried Supabase database tables'
 
       setCounts({
         enquiries: enqRes.count || 0,
@@ -131,8 +149,10 @@ export default function SystemHealthPage() {
       setRecentEnquiries(recentEnqRes.data || [])
       setRecentUsers(recentUsersRes.data || [])
     } catch (err: any) {
+      console.error('[Supabase Health Check Error]:', err)
       dbStatus = 'error'
-      dbMessage = err?.message || 'Failed connecting to Supabase database.'
+      const rawMsg = err?.message || (typeof err === 'string' ? err : '')
+      dbMessage = rawMsg || JSON.stringify(err) || 'Failed connecting to Supabase database. Please check your credentials.'
     }
     const dbLatency = Math.round(performance.now() - dbStart)
 
@@ -286,7 +306,7 @@ export default function SystemHealthPage() {
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-gray-800/80 text-[11px] text-gray-400 truncate">
+          <div className={`mt-4 pt-3 border-t border-gray-800/80 text-[11px] leading-snug ${health.supabase.status === 'error' ? 'text-amber-400 font-medium' : 'text-gray-400'}`}>
             {health.supabase.message || 'Supabase instance healthy'}
           </div>
         </div>
