@@ -195,3 +195,67 @@ INSERT INTO public.stock_records (id, accessory_id, accessory_name, quantity, su
   ('s6', '7', 'Illuminated LED Scuff Plates', 10, 'Mahindra OEM Pune', 'PO-2026-099', 'High demand on XUV700 deliveries'),
   ('s7', '14', 'High-Bass Compact Under-Seat Subwoofer', 5, 'SoundWave Audio', 'PO-2026-103', 'Subwoofer units with wiring harness')
 ON CONFLICT (id) DO NOTHING;
+
+-- =============================
+-- NEW STOCK/ASSET MANAGEMENT TABLES
+-- =============================
+
+-- 8. ASSETS TABLE: represents any stockable item (accessories, vehicles, other assets)
+CREATE TABLE IF NOT EXISTS public.assets (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT UNIQUE NOT NULL,
+  category TEXT NOT NULL,
+  segment TEXT, -- optional: passenger, commercial, ev, x-mart etc.
+  description TEXT,
+  location_id TEXT, -- FK to locations
+  quantity INTEGER NOT NULL DEFAULT 0,
+  unit_price NUMERIC(12,2) NOT NULL DEFAULT 0,
+  gst_percent NUMERIC(5,2) DEFAULT 18,
+  active BOOLEAN DEFAULT true,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 9. LOCATIONS TABLE: physical storage locations (warehouses, showrooms, branches)
+CREATE TABLE IF NOT EXISTS public.locations (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  branch_id TEXT NOT NULL,
+  address TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 10. TRANSACTIONS TABLE: stock movements (inbound, outbound, adjustments)
+CREATE TABLE IF NOT EXISTS public.transactions (
+  id TEXT PRIMARY KEY,
+  asset_id TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('IN','OUT','ADJUST')),
+  quantity INTEGER NOT NULL,
+  reference TEXT,
+  notes TEXT,
+  performed_by TEXT NOT NULL,
+  performed_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Enable Row Level Security for new tables
+ALTER TABLE public.assets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.locations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+
+-- Simple permissive policies (adjust later for RBAC)
+CREATE POLICY "Allow public on assets" ON public.assets FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public on locations" ON public.locations FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public on transactions" ON public.transactions FOR ALL USING (true) WITH CHECK (true);
+
+-- Seed example locations (optional)
+INSERT INTO public.locations (id, name, branch_id, address) VALUES
+  ('loc1', 'Main Warehouse', 'b1', 'Andheri Link Road, Mumbai'),
+  ('loc2', 'Pune Showroom', 'b2', 'Baner Road, Pune')
+ON CONFLICT (id) DO NOTHING;
+
+-- Seed example assets (optional)
+INSERT INTO public.assets (id, name, code, category, segment, location_id, quantity, unit_price) VALUES
+  ('asset1', '7D All-Weather Floor Mats', 'MAT-7D-01', 'Interior', 'Passenger', 'loc1', 18, 5500),
+  ('asset2', 'Premium Nappa Leather Seat Covers', 'SC-NAP-02', 'Interior', 'Commercial', 'loc2', 6, 14500)
+ON CONFLICT (id) DO NOTHING;

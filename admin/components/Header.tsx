@@ -39,10 +39,10 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
 
       {/* Right side: Super Admin badge + User info */}
       <div className="flex items-center gap-4">
-        {/* Super admin badge */}
+        {/* Role badge */}
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600/15 border border-red-500/30 text-red-400 text-xs font-bold tracking-wider uppercase">
           <Shield className="w-3.5 h-3.5 text-red-500" />
-          <span>SUPER ADMIN</span>
+          <span>{session?.role === 'super_admin' ? 'SUPER ADMIN' : session?.role === 'admin' ? 'MANAGER' : 'STOCK ADMIN'}</span>
         </div>
 
         {/* User avatar & name */}

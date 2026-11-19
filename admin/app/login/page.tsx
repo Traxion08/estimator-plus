@@ -46,14 +46,12 @@ export default function LoginPage() {
       // 2. Query Supabase app_users table
       const { data, error: dbError } = await supabase
         .from('app_users')
-        .select('id, email, name, role, password, active')
+        .select('id, email, name, role, password, active, can_manage_stock')
         .ilike('email', cleanEmail)
-        .eq('role', 'super_admin')
         .single()
 
       if (dbError || !data) {
-        // Also check if admin exists with role admin or check if credentials are wrong
-        setError('Invalid credentials or insufficient permissions (Super Admin required).')
+        setError('Invalid credentials or user account not found.')
         setLoading(false)
         return
       }
@@ -70,12 +68,21 @@ export default function LoginPage() {
         return
       }
 
+      // Check permissions: super_admin, admin (manager), or can_manage_stock
+      const hasAccess = data.role === 'super_admin' || data.role === 'admin' || data.can_manage_stock === true
+      if (!hasAccess) {
+        setError('Insufficient permissions (Manager or Stock Admin privileges required).')
+        setLoading(false)
+        return
+      }
+
       // Successful login
       const session = {
         id: data.id,
         email: data.email,
         name: data.name,
         role: data.role,
+        can_manage_stock: data.can_manage_stock,
       }
       setSession(session)
       router.push('/')
