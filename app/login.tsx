@@ -137,7 +137,7 @@ export default function Login() {
       {/* 3. SLEEK TOP BAR */}
       <View style={styles.topBar}>
         <Pressable onPress={() => router.replace("/")} style={styles.topBrandRow}>
-          <BrandLogo compact lightMode={false} />
+          <BrandLogo variant="car" compact lightMode={false} />
           <View style={styles.topBrandTextCol}>
             <Text style={styles.topBrandTitle}>AUTOESTIMATOR</Text>
             <Text style={styles.topBrandSub}>MAHINDRA</Text>
@@ -273,7 +273,7 @@ export default function Login() {
               <View style={styles.cardHeader}>
                 <View style={styles.cardHeaderRow}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                    <BrandLogo compact size="sm" />
+                    <BrandLogo variant="car" compact size="sm" />
                     <View>
                       <Text style={styles.cardTitle}>Staff Sign In</Text>
                       <Text style={styles.cardSub}>Dealership authentication required</Text>
