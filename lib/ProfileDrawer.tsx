@@ -214,8 +214,49 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                   </Pressable>
                 )}
 
+                {(user?.role === "super_admin" || user?.role === "admin" || user?.canManageStock) && (
+                  <Pressable
+                    style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                    onPress={() => {
+                      closeDrawer();
+                      router.push("/admin-assets");
+                    }}
+                  >
+                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Ionicons name="layers-outline" size={18} color="#3B82F6" />
+                    </View>
+                    <Text style={[styles.menuText, { color: colors.ink }]}>Stock & Asset Master</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </Pressable>
+                )}
+
                 {user?.role === "super_admin" && (
                   <>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.menuItem,
+                        { backgroundColor: "rgba(220, 38, 38, 0.08)", borderColor: "rgba(220, 38, 38, 0.25)", borderWidth: 1, borderRadius: 12 },
+                        pressed && { opacity: 0.8 }
+                      ]}
+                      onPress={() => {
+                        closeDrawer();
+                        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                          window.location.href = '/admin';
+                        } else {
+                          Linking.openURL('/admin');
+                        }
+                      }}
+                    >
+                      <View style={[styles.menuIconBox, { backgroundColor: "#DC2626" }]}>
+                        <Ionicons name="speedometer-outline" size={18} color="#FFFFFF" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.menuText, { color: colors.ink, fontWeight: "700" }]}>Web Admin Dashboard</Text>
+                        <Text style={{ fontSize: 10.5, color: "#DC2626", fontWeight: "600", marginTop: 1 }}>System Health & Database ↗</Text>
+                      </View>
+                      <Ionicons name="open-outline" size={16} color="#DC2626" />
+                    </Pressable>
+
                     <Pressable
                       style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
                       onPress={() => {
@@ -229,7 +270,6 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                       <Text style={[styles.menuText, { color: colors.ink }]}>Staff & Locations</Text>
                       <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                     </Pressable>
-
                     <Pressable
                       style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
                       onPress={() => {
