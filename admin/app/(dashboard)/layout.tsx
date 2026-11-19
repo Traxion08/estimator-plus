@@ -29,7 +29,7 @@ export default function DashboardLayout({
       <div className="min-h-screen bg-gray-950 flex items-center justify-center text-gray-400">
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-2 border-red-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-medium">Verifying Super Admin session...</p>
+          <p className="text-sm font-medium">Verifying session...</p>
         </div>
       </div>
     )

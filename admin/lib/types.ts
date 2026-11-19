@@ -113,6 +113,7 @@ export interface AdminSession {
   email: string
   name: string
   role: string
+  can_manage_stock?: boolean
 }
 
 export interface ActiveSession {
@@ -127,4 +128,46 @@ export interface ActiveSession {
   last_seen_at: string
   is_online: boolean
   request_count?: number
+}
+
+// ─── Stock / Asset Management ───
+
+export interface Asset {
+  id: string
+  name: string
+  code: string
+  category: string
+  segment?: string | null
+  description?: string | null
+  location_id?: string | null
+  quantity: number
+  unit_price: number
+  gst_percent: number
+  active: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export interface Location {
+  id: string
+  name: string
+  branch_id: string
+  address?: string | null
+  created_at?: string
+}
+
+export type TransactionType = 'IN' | 'OUT' | 'ADJUST'
+
+export interface StockTransaction {
+  id: string
+  asset_id: string
+  type: TransactionType
+  quantity: number
+  reference?: string | null
+  notes?: string | null
+  performed_by: string
+  performed_at: string
+  // Denormalized helpers (populated at read-time)
+  asset_name?: string
+  asset_code?: string
 }

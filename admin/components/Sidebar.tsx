@@ -16,6 +16,9 @@ import {
   LogOut,
   X,
   ShieldCheck,
+  Boxes,
+  Warehouse,
+  ArrowLeftRight,
 } from 'lucide-react'
 import { clearSession } from '@/lib/auth'
 import { cn } from '@/lib/utils'
@@ -31,6 +34,9 @@ const navItems = [
   { name: 'Users', href: '/users', icon: Users },
   { name: 'Branches', href: '/branches', icon: MapPin },
   { name: 'Inventory', href: '/inventory', icon: Package },
+  { name: 'Assets', href: '/assets', icon: Boxes },
+  { name: 'Locations', href: '/locations', icon: Warehouse },
+  { name: 'Transactions', href: '/transactions', icon: ArrowLeftRight },
   { name: 'Vehicles', href: '/vehicles', icon: Car },
   { name: 'Accessories', href: '/accessories', icon: Wrench },
   { name: 'System Health', href: '/system', icon: Activity },
