@@ -38,7 +38,7 @@ export default function DownloadPage() {
 
   // Official EAS Build Preview APK artifact (signed Android binary)
   const OFFICIAL_EAS_APK_URL =
-    "https://expo.dev/artifacts/eas/hvlCPcfyfoHPCx0Lh7jFk21ctqywLM_qyXf_FcZA6Fo.apk";
+    "https://expo.dev/artifacts/eas/vaPtbRwjM3rrfNfcaR7T9rltJ6Mw8wxzqf2OT9b3Qa0.apk";
 
   // Compute default download URL (points to official signed EAS cloud artifact)
   const defaultApkUrl = OFFICIAL_EAS_APK_URL;
@@ -207,7 +207,7 @@ export default function DownloadPage() {
                   <Text style={styles.downloadBtnMain}>
                     {downloading ? "Starting Download..." : "Download Android APK"}
                   </Text>
-                  <Text style={styles.downloadBtnSub}>v1.0.0 Enterprise • autobahn-mahindra.apk</Text>
+                  <Text style={styles.downloadBtnSub}>v1.0.1 Enterprise • autoestimator-mahindra.apk</Text>
                 </View>
               </Pressable>
 
