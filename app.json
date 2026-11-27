@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "Autoestimator",
-    "slug": "autoestimator",
-    "version": "1.0.0",
+    "slug": "accessory-estimator",
+    "version": "1.0.1",
     "icon": "./assets/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -15,10 +15,20 @@
     "plugins": [
       "expo-router",
       "expo-sharing",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0A0F1D",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220
+        }
+      ]
     ],
     "android": {
       "package": "com.company.autoestimator",
+      "versionCode": 2,
+      "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0A0F1D"

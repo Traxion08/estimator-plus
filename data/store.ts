@@ -111,22 +111,7 @@ export const defaultBranches: Branch[] = [
   { id: "b5", name: "Autobahn EV Hub Maradu (Electric)", city: "Kochi", active: true, phone: "+91 98200 33445", address: "NH-66 Maradu, Kochi", branchType: "ev" }
 ];
 
-export const defaultUsers: AppUser[] = [
-  {
-    id: "super-admin",
-    name: "Super Admin",
-    email: "admin@autobahn.local",
-    password: "admin@123",
-    role: "super_admin",
-    branchId: "b1",
-    active: true,
-    canViewEnquiries: true,
-    canViewReports: true,
-    canViewUsers: true,
-    canManageAccessoryPrices: true,
-    canManageStock: true
-  }
-];
+export const defaultUsers: AppUser[] = [];
 
 export const defaultStock: StockRecord[] = [];
 
@@ -136,12 +121,12 @@ export const defaultEnquiries: CustomerEnquiry[] = [];
 export let vehicles: Vehicle[] = [];
 export let accessories: Accessory[] = [];
 
-// Storage keys - bumped to v3 to guarantee a 100% fresh clean state
+// Storage keys - bumped to v4 to guarantee a fresh clean state with no pre-defined login cache
 const VEHICLES_KEY = "accessory-estimator-vehicles-v3";
 const ACCESSORIES_KEY = "accessory-estimator-accessories-v3";
-const USERS_KEY = "accessory-estimator-users-v3";
+const USERS_KEY = "accessory-estimator-users-v4";
 const BRANCHES_KEY = "accessory-estimator-branches-v3";
-const SESSION_KEY = "accessory-estimator-session-v3";
+const SESSION_KEY = "accessory-estimator-session-v4";
 const ENQUIRIES_KEY = "accessory-estimator-enquiries-v3";
 const STOCK_KEY = "accessory-estimator-stock-v3";
 
@@ -437,8 +422,7 @@ export async function loadUsers(): Promise<AppUser[]> {
 
   const users = await readList<AppUser>(USERS_KEY);
   if (users.length) return users.map(normalizeUser);
-  await writeStored(USERS_KEY, JSON.stringify(defaultUsers));
-  return defaultUsers.map(normalizeUser);
+  return [];
 }
 
 export async function saveUser(user: AppUser): Promise<void> {

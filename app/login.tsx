@@ -13,16 +13,19 @@ import {
   Animated
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { customAlert } from "../lib/CustomAlert";
 import { authenticate } from "../data/store";
 import { BrandLogo } from "../lib/BrandLogo";
 import { PasswordEye } from "../lib/PasswordEye";
+import { LoadingScreen } from "../lib/LoadingScreen";
 import { useTheme } from "../lib/Theme";
 
 export default function Login() {
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isDesktop = width >= 920;
   const isTablet = width >= 640;
 
@@ -30,6 +33,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [authenticatingSplash, setAuthenticatingSplash] = useState(false);
   const [focusedInput, setFocusedInput] = useState<"email" | "password" | null>(null);
 
   // Animations
@@ -82,10 +86,12 @@ export default function Login() {
       return;
     }
     setBusy(true);
+    setAuthenticatingSplash(true);
     try {
       const user = await authenticate(email, password);
-      setBusy(false);
       if (!user) {
+        setBusy(false);
+        setAuthenticatingSplash(false);
         customAlert(
           "Authentication Failed",
           "Invalid email or password. Please verify your credentials or contact your administrator.",
@@ -97,6 +103,7 @@ export default function Login() {
       router.replace("/");
     } catch {
       setBusy(false);
+      setAuthenticatingSplash(false);
       customAlert(
         "Connection Error",
         "Unable to sign in. Please verify your internet connection and try again.",
@@ -135,39 +142,35 @@ export default function Login() {
       <View style={styles.ambientGridOverlay} pointerEvents="none" />
 
       {/* 3. SLEEK TOP BAR */}
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.replace("/")} style={styles.topBrandRow}>
+      <View
+        style={[
+          styles.topBar,
+          { paddingTop: Math.max(insets.top + 8, Platform.OS === "android" ? 28 : 14) }
+        ]}
+      >
+        <View style={styles.topBrandRow}>
           <BrandLogo variant="car" compact lightMode={false} />
           <View style={styles.topBrandTextCol}>
-            <Text style={styles.topBrandTitle}>AUTOESTIMATOR</Text>
-            <Text style={styles.topBrandSub}>MAHINDRA</Text>
+            <Text style={styles.topBrandTitle} numberOfLines={1}>AUTOESTIMATOR</Text>
+            <Text style={styles.topBrandSub} numberOfLines={1}>MAHINDRA</Text>
           </View>
-        </Pressable>
-
-        <View style={styles.topActions}>
-          <Pressable
-            onPress={() => router.push("/download")}
-            style={({ pressed }) => [
-              styles.topDownloadBtn,
-              pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }
-            ]}
-            accessibilityLabel="Download Android App APK"
-          >
-            <Ionicons name="download-outline" size={15} color="#FFFFFF" />
-            <Text style={styles.topDownloadText}>Android APK</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => router.replace("/estimate")}
-            style={({ pressed }) => [
-              styles.guestLink,
-              pressed && { opacity: 0.8 }
-            ]}
-          >
-            <Text style={styles.guestLinkText}>Open Estimator</Text>
-            <Ionicons name="arrow-forward" size={13} color="#00F0FF" />
-          </Pressable>
         </View>
+
+        {Platform.OS === "web" && (
+          <View style={styles.topActions}>
+            <Pressable
+              onPress={() => router.push("/download")}
+              style={({ pressed }) => [
+                styles.topDownloadBtn,
+                pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }
+              ]}
+              accessibilityLabel="Download Android App APK"
+            >
+              <Ionicons name="download-outline" size={15} color="#FFFFFF" />
+              <Text style={styles.topDownloadText}>Android APK</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
 
       {/* 4. MAIN SCROLL VIEW */}
@@ -391,6 +394,13 @@ export default function Login() {
           Autoestimator Mahindra Accessories Suite • Production Enterprise Build
         </Text>
       </ScrollView>
+
+      {/* Full-screen Branded Splash Overlay while signing in */}
+      {authenticatingSplash && (
+        <View style={styles.splashOverlay}>
+          <LoadingScreen message="Authenticating & syncing workspace..." />
+        </View>
+      )}
     </View>
   );
 }
@@ -571,7 +581,8 @@ const styles = StyleSheet.create({
   statusCapsuleRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    flexWrap: "wrap",
+    gap: 8,
     marginBottom: 20
   },
   statusCapsule: {
@@ -891,5 +902,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 28,
     fontWeight: "600"
+  },
+  splashOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 999
   }
 });

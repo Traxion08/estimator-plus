@@ -1,17 +1,23 @@
 import { Stack, usePathname, router } from "expo-router";
 import { useEffect, useState } from "react";
+import * as SplashScreen from "expo-splash-screen";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { loadSession, AppUser, recordHeartbeat } from "../data/store";
-import { View, StyleSheet } from "react-native";
 import { ThemeProvider } from "../lib/Theme";
 import { CustomAlertModal } from "../lib/CustomAlert";
 import { LoadingScreen } from "../lib/LoadingScreen";
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function Layout() {
   const pathname = usePathname();
   const [session, setSession] = useState<AppUser | null | undefined>();
 
   useEffect(() => {
-    loadSession().then(setSession);
+    loadSession().then(s => {
+      setSession(s);
+      SplashScreen.hideAsync().catch(() => {});
+    });
   }, [pathname]);
 
   useEffect(() => {
@@ -31,22 +37,19 @@ export default function Layout() {
   }, [session, pathname]);
 
   if (session === undefined) {
-    return <LoadingScreen message="Loading Autoestimator workspace..." />;
+    return (
+      <SafeAreaProvider>
+        <LoadingScreen message="Loading Autoestimator workspace..." />
+      </SafeAreaProvider>
+    );
   }
 
   return (
-    <ThemeProvider>
-      <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
-      <CustomAlertModal />
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
+        <CustomAlertModal />
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  loadingScreen: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#0A0F1D"
-  }
-});

@@ -243,7 +243,7 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                         if (Platform.OS === 'web' && typeof window !== 'undefined') {
                           window.location.href = '/admin';
                         } else {
-                          Linking.openURL('/admin');
+                          Linking.openURL('https://autobahnestimator.vercel.app/admin');
                         }
                       }}
                     >
@@ -302,19 +302,21 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                   </Pressable>
                 )}
 
-                <Pressable
-                  style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
-                  onPress={() => {
-                    closeDrawer();
-                    router.push("/download");
-                  }}
-                >
-                  <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                    <Ionicons name="download-outline" size={18} color="#DC2626" />
-                  </View>
-                  <Text style={[styles.menuText, { color: colors.ink }]}>Download Android App</Text>
-                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-                </Pressable>
+                {Platform.OS === "web" && (
+                  <Pressable
+                    style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                    onPress={() => {
+                      closeDrawer();
+                      router.push("/download");
+                    }}
+                  >
+                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Ionicons name="download-outline" size={18} color="#DC2626" />
+                    </View>
+                    <Text style={[styles.menuText, { color: colors.ink }]}>Download Android App</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </Pressable>
+                )}
 
                 <View style={[styles.menuItem, { justifyContent: "space-between" }]}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>

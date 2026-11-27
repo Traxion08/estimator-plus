@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, StyleSheet, Pressable, useWindowDimensions, Platform } from "react-native";
 import { router, usePathname } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "./Theme";
 import { AppUser } from "../data/store";
 
@@ -13,10 +14,13 @@ interface BottomBarProps {
 export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const pathname = usePathname();
 
   // Hide on desktop since Navbar provides top navigation
   if (width >= 900) return null;
+
+  const bottomInset = Platform.OS === "web" ? 0 : Math.max(insets.bottom, 6);
 
   const canAccessAdmin =
     user &&
@@ -71,7 +75,9 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
         styles.bar,
         {
           backgroundColor: colors.surface,
-          borderTopColor: colors.border
+          borderTopColor: colors.border,
+          height: 58 + bottomInset,
+          paddingBottom: bottomInset
         }
       ]}
     >

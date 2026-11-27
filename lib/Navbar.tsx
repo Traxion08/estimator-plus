@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet, Pressable, useWindowDimensions, Platform } from "react-native";
+import { View, Text, StyleSheet, Pressable, useWindowDimensions, Platform, StatusBar as RNStatusBar } from "react-native";
 import { router, usePathname } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -60,7 +60,10 @@ export function Navbar({
 
   const canAccessEnquiries = user?.role === "super_admin" || user?.canViewEnquiries;
 
-  const topInset = Math.max(insets.top, Platform.OS === "android" ? 4 : 0);
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === "android" ? RNStatusBar.currentHeight || 24 : 0
+  );
 
   return (
     <View
@@ -115,8 +118,19 @@ export function Navbar({
             <Pressable onPress={() => router.replace("/")} style={styles.brandRow}>
               <BrandLogo compact lightMode={mode === "light"} />
               <View style={styles.brandTextCol}>
-                <Text style={[styles.brandTitle, { color: colors.ink }]}>AUTOESTIMATOR</Text>
-                <Text style={[styles.brandSub, { color: colors.primary }]}>MAHINDRA</Text>
+                <Text
+                  style={[
+                    styles.brandTitle,
+                    !isTablet && styles.brandTitleMobile,
+                    { color: colors.ink }
+                  ]}
+                  numberOfLines={1}
+                >
+                  AUTOESTIMATOR
+                </Text>
+                <Text style={[styles.brandSub, { color: colors.primary }]} numberOfLines={1}>
+                  MAHINDRA
+                </Text>
               </View>
             </Pressable>
 
@@ -257,18 +271,23 @@ const styles = StyleSheet.create({
     lineHeight: 14
   },
   leftSection: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    gap: 16
+    gap: 12,
+    marginRight: 8
   },
   brandRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10
+    gap: 8,
+    flexShrink: 1
   },
   brandTextCol: {
     flexDirection: "column",
-    justifyContent: "center"
+    justifyContent: "center",
+    flexShrink: 1
   },
   brandTitle: {
     fontSize: 16,
@@ -280,6 +299,10 @@ const styles = StyleSheet.create({
         includeFontPadding: false
       }
     })
+  },
+  brandTitleMobile: {
+    fontSize: 13.5,
+    letterSpacing: 1.4
   },
   brandSub: {
     fontSize: 9,

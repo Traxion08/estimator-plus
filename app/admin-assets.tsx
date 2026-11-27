@@ -615,7 +615,7 @@ export default function AdminAssets() {
         </View>
       </Modal>
 
-      <BottomBar activeTab="admin" userRole={user?.role} />
+      <BottomBar user={user} />
     </View>
   );
 }

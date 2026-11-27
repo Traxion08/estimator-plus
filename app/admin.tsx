@@ -21,6 +21,7 @@ export default function Admin() {
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
+  const isTablet = width >= 640;
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [enquiryCount, setEnquiryCount] = useState(0);
@@ -99,7 +100,7 @@ export default function Admin() {
                   if (Platform.OS === 'web' && typeof window !== 'undefined') {
                     window.location.href = '/admin';
                   } else {
-                    Linking.openURL('/admin');
+                    Linking.openURL('https://autobahnestimator.vercel.app/admin');
                   }
                 }}
               >
@@ -135,7 +136,7 @@ export default function Admin() {
                 if (Platform.OS === 'web' && typeof window !== 'undefined') {
                   window.location.href = '/admin';
                 } else {
-                  Linking.openURL('/admin');
+                  Linking.openURL('https://autobahnestimator.vercel.app/admin');
                 }
               }}
             >
@@ -364,28 +365,30 @@ export default function Admin() {
             </Pressable>
           )}
 
-          {/* Mobile App Distribution (APK) */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.moduleCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-              pressed && { transform: [{ translateY: -2 }] }
-            ]}
-            onPress={() => router.push("/download")}
-          >
-            <View style={[styles.iconBox, { backgroundColor: "rgba(16, 185, 129, 0.12)" }]}>
-              <Ionicons name="logo-android" size={24} color="#10B981" />
-            </View>
-            <View style={styles.cardInfo}>
-              <Text style={[styles.moduleTitle, { color: colors.ink }]}>Mobile App (.APK)</Text>
-              <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                Distribute Android APK download link and QR code to dealership sales executives
-              </Text>
-            </View>
-            <View style={styles.countTag}>
-              <Text style={[styles.countTagText, { color: "#10B981" }]}>Direct Install</Text>
-            </View>
-          </Pressable>
+          {/* Mobile App Distribution (APK) - Web Only */}
+          {Platform.OS === "web" && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.moduleCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && { transform: [{ translateY: -2 }] }
+              ]}
+              onPress={() => router.push("/download")}
+            >
+              <View style={[styles.iconBox, { backgroundColor: "rgba(16, 185, 129, 0.12)" }]}>
+                <Ionicons name="logo-android" size={24} color="#10B981" />
+              </View>
+              <View style={styles.cardInfo}>
+                <Text style={[styles.moduleTitle, { color: colors.ink }]}>Mobile App (.APK)</Text>
+                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
+                  Distribute Android APK download link and QR code to dealership sales executives
+                </Text>
+              </View>
+              <View style={styles.countTag}>
+                <Text style={[styles.countTagText, { color: "#10B981" }]}>Direct Install</Text>
+              </View>
+            </Pressable>
+          )}
         </View>
       </ScrollView>
 
@@ -421,7 +424,7 @@ const styles = StyleSheet.create({
   },
   bannerLeft: {
     flex: 1,
-    minWidth: 280
+    minWidth: 220
   },
   badgeRow: {
     flexDirection: "row",
@@ -501,17 +504,19 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 16
+    gap: 14
   },
   moduleCard: {
-    flex: 1,
-    minWidth: 320,
+    flexGrow: 1,
+    flexBasis: 300,
+    minWidth: 0,
+    width: "100%",
     borderRadius: 18,
     borderWidth: 1,
-    padding: 20,
+    padding: 18,
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
+    gap: 14,
     shadowColor: "#0F172A",
     shadowOpacity: 0.04,
     shadowRadius: 8,

@@ -126,14 +126,20 @@ export default function Home() {
           </View>
 
           {/* Welcome info + CTA section */}
-          <View style={[styles.heroInfoSection, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={styles.welcomeTextCol}>
+          <View
+            style={[
+              styles.heroInfoSection,
+              !isTablet && styles.heroInfoSectionMobile,
+              { backgroundColor: colors.surface, borderColor: colors.border }
+            ]}
+          >
+            <View style={[styles.welcomeTextCol, !isTablet && { minWidth: 0, width: "100%" }]}>
               <View style={styles.badgeRow}>
                 <View style={[styles.livePill, { backgroundColor: colors.successLight }]}>
                   <View style={[styles.liveDot, { backgroundColor: colors.success }]} />
                   <Text style={[styles.liveText, { color: colors.success }]}>PORTAL ACTIVE</Text>
                 </View>
-                <Text style={[styles.branchText, { color: colors.muted }]}>
+                <Text style={[styles.branchText, { color: colors.muted }]} numberOfLines={1}>
                   {currentBranchLabel}
                 </Text>
               </View>
@@ -148,6 +154,7 @@ export default function Home() {
             <Pressable
               style={({ pressed }) => [
                 styles.primaryEstimateBtn,
+                !isTablet && { width: "100%", justifyContent: "center" },
                 { backgroundColor: colors.primary },
                 pressed && { opacity: 0.9 }
               ]}
@@ -181,49 +188,70 @@ export default function Home() {
           </Pressable>
         )}
 
-        {/* KPI Summary Row */}
-        <View style={styles.statsGrid}>
-          <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={[styles.statIconBox, { backgroundColor: colors.softPrimary }]}>
-              <Ionicons name="document-text" size={20} color={colors.primary} />
+        {/* KPI Summary Row (Strict symmetric 2x2 on mobile/tablet, 4-up on desktop) */}
+        <View style={[styles.statsGrid, isDesktop && styles.statsGridDesktop]}>
+          <View style={[styles.statsRow, isDesktop && styles.statsRowDesktop]}>
+            <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.statIconBox, { backgroundColor: colors.softPrimary }]}>
+                <Ionicons name="document-text" size={20} color={colors.primary} />
+              </View>
+              <Text style={[styles.statValue, { color: colors.ink }]} numberOfLines={1} adjustsFontSizeToFit>
+                {enquiries.length}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.muted }]} numberOfLines={1}>
+                Total Enquiries
+              </Text>
             </View>
-            <Text style={[styles.statValue, { color: colors.ink }]}>{enquiries.length}</Text>
-            <Text style={[styles.statLabel, { color: colors.muted }]}>Total Enquiries</Text>
+
+            <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.statIconBox, { backgroundColor: colors.successLight }]}>
+                <Ionicons name="cash-outline" size={20} color={colors.success} />
+              </View>
+              <Text style={[styles.statValue, { color: colors.ink }]} numberOfLines={1} adjustsFontSizeToFit>
+                {formatINR(totalPipelineValue)}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.muted }]} numberOfLines={1}>
+                Pipeline Value
+              </Text>
+            </View>
           </View>
 
-          <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={[styles.statIconBox, { backgroundColor: colors.successLight }]}>
-              <Ionicons name="cash-outline" size={20} color={colors.success} />
+          <View style={[styles.statsRow, isDesktop && styles.statsRowDesktop]}>
+            <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.statIconBox, { backgroundColor: colors.infoLight }]}>
+                <Ionicons name="car-sport-outline" size={20} color={colors.info} />
+              </View>
+              <Text style={[styles.statValue, { color: colors.ink }]} numberOfLines={1} adjustsFontSizeToFit>
+                {vehicleList.length}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.muted }]} numberOfLines={1}>
+                Mahindra Models
+              </Text>
             </View>
-            <Text style={[styles.statValue, { color: colors.ink }]}>{formatINR(totalPipelineValue)}</Text>
-            <Text style={[styles.statLabel, { color: colors.muted }]}>Pipeline Value</Text>
-          </View>
 
-          <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={[styles.statIconBox, { backgroundColor: colors.infoLight }]}>
-              <Ionicons name="car-sport-outline" size={20} color={colors.info} />
+            <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.statIconBox, { backgroundColor: colors.warningLight }]}>
+                <Ionicons name="cube-outline" size={20} color={colors.warning} />
+              </View>
+              <Text style={[styles.statValue, { color: colors.ink }]} numberOfLines={1} adjustsFontSizeToFit>
+                {stockTotal} Units
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.muted }]} numberOfLines={1}>
+                Stock Inventory
+              </Text>
             </View>
-            <Text style={[styles.statValue, { color: colors.ink }]}>{vehicleList.length}</Text>
-            <Text style={[styles.statLabel, { color: colors.muted }]}>Mahindra Models</Text>
-          </View>
-
-          <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={[styles.statIconBox, { backgroundColor: colors.warningLight }]}>
-              <Ionicons name="cube-outline" size={20} color={colors.warning} />
-            </View>
-            <Text style={[styles.statValue, { color: colors.ink }]}>{stockTotal} Units</Text>
-            <Text style={[styles.statLabel, { color: colors.muted }]}>Stock Inventory</Text>
           </View>
         </View>
 
         {/* Action Modules */}
         <Text style={[styles.sectionHeading, { color: colors.muted }]}>PRIMARY WORKSPACES</Text>
 
-        <View style={styles.actionGrid}>
+        <View style={[styles.actionGrid, !isTablet && styles.actionGridMobile]}>
           {/* Estimate Card */}
           <Pressable
             style={({ pressed }) => [
               styles.actionCard,
+              isTablet ? styles.actionCardTablet : styles.actionCardMobile,
               { backgroundColor: colors.surface, borderColor: colors.border },
               pressed && { transform: [{ translateY: -2 }] }
             ]}
@@ -234,7 +262,7 @@ export default function Home() {
             </View>
             <View style={styles.actionCardBody}>
               <View style={styles.actionHeaderRow}>
-                <Text style={[styles.actionCardTitle, { color: colors.ink }]}>Estimate Builder</Text>
+                <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>Estimate Builder</Text>
                 <View style={[styles.miniBadge, { backgroundColor: colors.primaryLight }]}>
                   <Text style={[styles.miniBadgeText, { color: colors.primary }]}>CORE</Text>
                 </View>
@@ -251,6 +279,7 @@ export default function Home() {
             <Pressable
               style={({ pressed }) => [
                 styles.actionCard,
+                isTablet ? styles.actionCardTablet : styles.actionCardMobile,
                 { backgroundColor: colors.surface, borderColor: colors.border },
                 pressed && { transform: [{ translateY: -2 }] }
               ]}
@@ -261,7 +290,7 @@ export default function Home() {
               </View>
               <View style={styles.actionCardBody}>
                 <View style={styles.actionHeaderRow}>
-                  <Text style={[styles.actionCardTitle, { color: colors.ink }]}>Customer Enquiries</Text>
+                  <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>Customer Enquiries</Text>
                   <View style={[styles.miniBadge, { backgroundColor: colors.infoLight }]}>
                     <Text style={[styles.miniBadgeText, { color: colors.info }]}>
                       {enquiries.length} SAVED
@@ -281,6 +310,7 @@ export default function Home() {
             <Pressable
               style={({ pressed }) => [
                 styles.actionCard,
+                isTablet ? styles.actionCardTablet : styles.actionCardMobile,
                 { backgroundColor: colors.surface, borderColor: colors.border },
                 pressed && { transform: [{ translateY: -2 }] }
               ]}
@@ -291,7 +321,7 @@ export default function Home() {
               </View>
               <View style={styles.actionCardBody}>
                 <View style={styles.actionHeaderRow}>
-                  <Text style={[styles.actionCardTitle, { color: colors.ink }]}>Stock & Inventory</Text>
+                  <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>Stock & Inventory</Text>
                   <View style={[styles.miniBadge, { backgroundColor: colors.warningLight }]}>
                     <Text style={[styles.miniBadgeText, { color: colors.warning }]}>
                       {stockTotal} IN STOCK
@@ -311,6 +341,7 @@ export default function Home() {
             <Pressable
               style={({ pressed }) => [
                 styles.actionCard,
+                isTablet ? styles.actionCardTablet : styles.actionCardMobile,
                 { backgroundColor: colors.surface, borderColor: colors.border },
                 pressed && { transform: [{ translateY: -2 }] }
               ]}
@@ -321,7 +352,7 @@ export default function Home() {
               </View>
               <View style={styles.actionCardBody}>
                 <View style={styles.actionHeaderRow}>
-                  <Text style={[styles.actionCardTitle, { color: colors.ink }]}>
+                  <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>
                     {user?.role === "super_admin" ? "Super Admin Console" : "Manager Workspace"}
                   </Text>
                   <View style={[styles.miniBadge, { backgroundColor: colors.surfaceSubtle }]}>
@@ -341,6 +372,7 @@ export default function Home() {
             <Pressable
               style={({ pressed }) => [
                 styles.actionCard,
+                isTablet ? styles.actionCardTablet : styles.actionCardMobile,
                 { backgroundColor: colors.surface, borderColor: colors.border },
                 pressed && { transform: [{ translateY: -2 }] }
               ]}
@@ -348,7 +380,7 @@ export default function Home() {
                 if (Platform.OS === 'web' && typeof window !== 'undefined') {
                   window.location.href = '/admin';
                 } else {
-                  Linking.openURL('/admin');
+                  Linking.openURL('https://autobahnestimator.vercel.app/admin');
                 }
               }}
             >
@@ -357,7 +389,7 @@ export default function Home() {
               </View>
               <View style={styles.actionCardBody}>
                 <View style={styles.actionHeaderRow}>
-                  <Text style={[styles.actionCardTitle, { color: colors.ink }]}>Web Admin & System Health</Text>
+                  <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>Web Admin & System Health</Text>
                   <View style={[styles.miniBadge, { backgroundColor: colors.primaryLight }]}>
                     <Text style={[styles.miniBadgeText, { color: colors.primary }]}>TELEMETRY ↗</Text>
                   </View>
@@ -547,8 +579,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    flexWrap: "wrap",
     gap: 16
+  },
+  heroInfoSectionMobile: {
+    flexDirection: "column",
+    alignItems: "stretch"
   },
   welcomeTextCol: {
     flex: 1,
@@ -641,14 +676,23 @@ const styles = StyleSheet.create({
     marginTop: 2
   },
   statsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: "column",
     gap: 12,
     marginBottom: 24
   },
+  statsGridDesktop: {
+    flexDirection: "row"
+  },
+  statsRow: {
+    flexDirection: "row",
+    gap: 12
+  },
+  statsRowDesktop: {
+    flex: 1
+  },
   statCard: {
     flex: 1,
-    minWidth: 140,
+    minWidth: 0,
     padding: 16,
     borderRadius: 16,
     borderWidth: 1
@@ -679,38 +723,52 @@ const styles = StyleSheet.create({
   actionGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 16,
+    justifyContent: "space-between",
+    gap: 14,
     marginBottom: 32
   },
+  actionGridMobile: {
+    flexDirection: "column"
+  },
   actionCard: {
-    flex: 1,
-    minWidth: 320,
     borderRadius: 18,
-    padding: 20,
+    padding: 18,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 16
+    gap: 14
+  },
+  actionCardMobile: {
+    width: "100%",
+    minWidth: 0
+  },
+  actionCardTablet: {
+    width: "48.8%",
+    minWidth: 0
   },
   actionIconWrapper: {
-    width: 52,
-    height: 52,
+    width: 48,
+    height: 48,
     borderRadius: 14,
     alignItems: "center",
-    justifyContent: "center"
+    justifyContent: "center",
+    flexShrink: 0
   },
   actionCardBody: {
-    flex: 1
+    flex: 1,
+    minWidth: 0
   },
   actionHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: "wrap",
     gap: 8,
     marginBottom: 4
   },
   actionCardTitle: {
-    fontSize: 17,
-    fontWeight: "800"
+    fontSize: 16,
+    fontWeight: "800",
+    flexShrink: 1
   },
   miniBadge: {
     paddingHorizontal: 7,

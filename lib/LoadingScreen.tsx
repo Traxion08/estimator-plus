@@ -48,7 +48,7 @@ export function LoadingScreen({ message = "Initializing workspace..." }: Loading
         ]}
       >
         <Image
-          source={require("../assets/autoestimator-logo.png")}
+          source={require("../assets/autoestimator-mark.png")}
           style={styles.logo}
           resizeMode="contain"
         />

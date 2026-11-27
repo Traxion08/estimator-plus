@@ -46,6 +46,10 @@ export default function DownloadPage() {
   const activeApkUrl = customUrl.trim() || defaultApkUrl;
 
   useEffect(() => {
+    if (Platform.OS !== "web") {
+      router.replace("/");
+      return;
+    }
     loadSession().then(u => setCurrentUser(u));
     AsyncStorage.getItem(CUSTOM_APK_URL_KEY).then(saved => {
       if (saved) setCustomUrl(saved);
@@ -156,7 +160,7 @@ export default function DownloadPage() {
       step: "4",
       icon: "sync-outline" as const,
       title: "Real-Time Cloud Connected",
-      desc: "Sign in with your staff account (admin@autobahn.local). All branches, vehicles, and quotes sync live."
+      desc: "Sign in with your dealership staff credentials. All branches, vehicles, and quotes sync live."
     }
   ];
 
