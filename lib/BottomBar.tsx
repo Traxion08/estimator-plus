@@ -23,15 +23,10 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   const bottomInset = Platform.OS === "web" ? 0 : Math.max(insets.bottom, 6);
 
   const canAccessAdmin =
-    user &&
-    (user.role !== "user" ||
-      user.canViewEnquiries ||
-      user.canViewReports ||
-      user.canViewUsers ||
-      user.canManageAccessoryPrices ||
-      user.canManageStock);
+    Boolean(user && (user.role === "super_admin" || user.role === "admin"));
 
-  const canAccessEnquiries = user?.role === "super_admin" || user?.canViewEnquiries;
+  const canAccessEnquiries =
+    Boolean(user && (user.role === "super_admin" || user.role === "admin" || user.canViewEnquiries));
 
   const tabs = [
     {

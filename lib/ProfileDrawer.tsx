@@ -83,13 +83,10 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
       : "Sales Executive";
 
   const canAccessAdmin =
-    user &&
-    (user.role !== "user" ||
-      user.canViewEnquiries ||
-      user.canViewReports ||
-      user.canViewUsers ||
-      user.canManageAccessoryPrices ||
-      user.canManageStock);
+    Boolean(user && (user.role === "super_admin" || user.role === "admin"));
+
+  const canAccessEnquiries =
+    Boolean(user && (user.role === "super_admin" || user.role === "admin" || user.canViewEnquiries));
 
   return (
     <>
@@ -198,7 +195,7 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                   <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                 </Pressable>
 
-                {(user?.role === "super_admin" || user?.canViewEnquiries) && (
+                {canAccessEnquiries && (
                   <Pressable
                     style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
                     onPress={() => {
@@ -214,7 +211,7 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                   </Pressable>
                 )}
 
-                {(user?.role === "super_admin" || user?.role === "admin" || user?.canManageStock) && (
+                {(user?.role === "super_admin" || user?.role === "admin") && (
                   <Pressable
                     style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
                     onPress={() => {
@@ -226,6 +223,22 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                       <Ionicons name="layers-outline" size={18} color="#3B82F6" />
                     </View>
                     <Text style={[styles.menuText, { color: colors.ink }]}>Stock & Asset Master</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </Pressable>
+                )}
+
+                {user?.role === "user" && user?.canManageStock && (
+                  <Pressable
+                    style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                    onPress={() => {
+                      closeDrawer();
+                      router.push("/admin-stock");
+                    }}
+                  >
+                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Ionicons name="cube-outline" size={18} color="#F59E0B" />
+                    </View>
+                    <Text style={[styles.menuText, { color: colors.ink }]}>Stock & Inventory</Text>
                     <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                   </Pressable>
                 )}

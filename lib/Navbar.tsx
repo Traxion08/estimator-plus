@@ -116,15 +116,10 @@ export function Navbar({
   ];
 
   const canAccessAdmin =
-    user &&
-    (user.role !== "user" ||
-      user.canViewEnquiries ||
-      user.canViewReports ||
-      user.canViewUsers ||
-      user.canManageAccessoryPrices ||
-      user.canManageStock);
+    Boolean(user && (user.role === "super_admin" || user.role === "admin"));
 
-  const canAccessEnquiries = user?.role === "super_admin" || user?.canViewEnquiries;
+  const canAccessEnquiries =
+    Boolean(user && (user.role === "super_admin" || user.role === "admin" || user.canViewEnquiries));
 
   const cameraTopOffset = Math.max(
     insets.top,

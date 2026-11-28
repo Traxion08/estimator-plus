@@ -37,12 +37,7 @@ export default function Admin() {
       setUser(session);
       const canOpen =
         session &&
-        (session.role !== "user" ||
-          session.canViewEnquiries ||
-          session.canViewReports ||
-          session.canViewUsers ||
-          session.canManageAccessoryPrices ||
-          session.canManageStock);
+        (session.role === "super_admin" || session.role === "admin");
       if (!canOpen) router.replace("/");
     });
 
