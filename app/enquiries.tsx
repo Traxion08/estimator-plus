@@ -8,7 +8,6 @@ import {
   Pressable,
   ScrollView,
   Platform,
-  Alert,
   TextInput,
   useWindowDimensions
 } from "react-native";
@@ -25,11 +24,12 @@ import {
   loadVehicles,
   Vehicle,
   deleteEnquiry,
+  revertBilledOrderStock,
   AppUser,
   subscribeToRealtime
 } from "../data/store";
 import { Navbar } from "../lib/Navbar";
-import { customAlert } from "../lib/CustomAlert";
+import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation } from "../lib/QuotationPdf";
 
@@ -37,6 +37,7 @@ export default function Enquiries() {
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
+  const isTablet = width >= 640;
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [items, setItems] = useState<CustomerEnquiry[]>([]);
@@ -45,7 +46,11 @@ export default function Enquiries() {
   const [allowed, setAllowed] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "new" | "follow_up" | "contacted" | "closed">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "new" | "follow_up" | "contacted" | "closed" | "billed" | "reverted"
+  >("all");
+  const canRevertStock =
+    user?.role === "super_admin" || user?.role === "admin" || user?.canManageStock;
 
   const refresh = async () => {
     const loaded = await loadEnquiries();
@@ -218,6 +223,26 @@ export default function Enquiries() {
     );
   };
 
+  const handleRevertBillStock = (item: CustomerEnquiry) => {
+    showConfirm(
+      "Revert Billed Stock?",
+      `Restore all stock quantities deducted for bill #${item.id} (${item.customerName}) back into warehouse inventory?`,
+      async () => {
+        await revertBilledOrderStock(item, user);
+        await refresh();
+        customAlert(
+          "Stock Restored",
+          `All billed items for ${item.customerName} (#${item.id}) have been returned to stock.`,
+          undefined,
+          "success"
+        );
+      },
+      undefined,
+      "Revert Stock",
+      true
+    );
+  };
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Navbar
@@ -234,7 +259,7 @@ export default function Enquiries() {
             onPress={() => router.push("/estimate")}
           >
             <Ionicons name="add" size={16} color="#FFFFFF" />
-            <Text style={styles.newEnquiryBtnText}>New Estimate</Text>
+            <Text style={styles.newEnquiryBtnText}>{isTablet ? "New Estimate" : "New"}</Text>
           </Pressable>
         }
       />
@@ -289,6 +314,8 @@ export default function Enquiries() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.statusTabs}>
             {[
               { key: "all", label: `All (${items.length})` },
+              { key: "billed", label: `Billed (${items.filter(i => i.status === "billed").length})` },
+              { key: "reverted", label: `Reverted (${items.filter(i => i.status === "reverted").length})` },
               { key: "new", label: `New (${items.filter(i => i.status === "new").length})` },
               { key: "follow_up", label: `Follow-up (${items.filter(i => i.status === "follow_up").length})` },
               { key: "contacted", label: `Contacted (${items.filter(i => i.status === "contacted").length})` },
@@ -364,11 +391,11 @@ export default function Enquiries() {
                         <View
                           style={[
                             styles.statusBadge,
-                            item.status === "follow_up"
+                            item.status === "follow_up" || item.status === "reverted"
                               ? { backgroundColor: colors.warningLight }
                               : item.status === "contacted"
                               ? { backgroundColor: colors.infoLight }
-                              : item.status === "closed"
+                              : item.status === "closed" || item.status === "billed"
                               ? { backgroundColor: colors.successLight }
                               : { backgroundColor: colors.softPrimary }
                           ]}
@@ -376,16 +403,20 @@ export default function Enquiries() {
                           <Text
                             style={[
                               styles.statusBadgeText,
-                              item.status === "follow_up"
+                              item.status === "follow_up" || item.status === "reverted"
                                 ? { color: colors.warning }
                                 : item.status === "contacted"
                                 ? { color: colors.info }
-                                : item.status === "closed"
+                                : item.status === "closed" || item.status === "billed"
                                 ? { color: colors.success }
                                 : { color: colors.primary }
                             ]}
                           >
-                            {item.status.replace("_", " ").toUpperCase()}
+                            {item.status === "billed"
+                              ? "BILLED • STOCK DEDUCTED"
+                              : item.status === "reverted"
+                              ? "REVERTED TO STOCK"
+                              : item.status.replace("_", " ").toUpperCase()}
                           </Text>
                         </View>
                       </View>
@@ -510,6 +541,21 @@ export default function Enquiries() {
                       <Ionicons name="download-outline" size={16} color={colors.ink} />
                       <Text style={[styles.actionBtnLabel, { color: colors.ink }]}>CSV</Text>
                     </Pressable>
+
+                    {canRevertStock && item.status === "billed" && (
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.actionIconBtn,
+                          { backgroundColor: colors.warningLight, borderColor: colors.warning },
+                          pressed && { opacity: 0.75 }
+                        ]}
+                        onPress={() => handleRevertBillStock(item)}
+                        accessibilityLabel="Revert stock deduction"
+                      >
+                        <Ionicons name="refresh-outline" size={16} color={colors.warning} />
+                        <Text style={[styles.actionBtnLabel, { color: colors.warning }]}>Revert Stock</Text>
+                      </Pressable>
+                    )}
 
                     <Pressable
                       style={({ pressed }) => [

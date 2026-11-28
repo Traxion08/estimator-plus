@@ -28,7 +28,7 @@ import { AppUser, loadSession } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
-import { customAlert } from "../lib/CustomAlert";
+import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { formatINR } from "../lib/QuotationPdf";
 
 const SEGMENTS = ["All", "Passenger", "Commercial", "EV", "X-MART"] as const;
@@ -186,20 +186,18 @@ export default function AdminAssets() {
   };
 
   const handleDelete = (id: string, assetName: string) => {
-    const doDelete = async () => {
-      await deleteAsset(id);
-      customAlert("Deleted", `Removed ${assetName} from catalogue.`);
-      refreshData();
-    };
-
-    if (Platform.OS === "web") {
-      if (window.confirm(`Delete ${assetName}?`)) doDelete();
-    } else {
-      Alert.alert("Confirm Delete", `Are you sure you want to delete ${assetName}?`, [
-        { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: doDelete }
-      ]);
-    }
+    showConfirm(
+      "Confirm Delete",
+      `Are you sure you want to remove ${assetName} from your stock catalogue?`,
+      async () => {
+        await deleteAsset(id);
+        customAlert("Deleted", `Removed ${assetName} from catalogue.`, undefined, "success");
+        refreshData();
+      },
+      undefined,
+      "Delete",
+      true
+    );
   };
 
   // Quick Movement Inward / Outward

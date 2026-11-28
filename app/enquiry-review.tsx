@@ -7,11 +7,10 @@ import {
   Pressable,
   ScrollView,
   TextInput,
-  Alert,
   useWindowDimensions
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { customAlert } from "../lib/CustomAlert";
+import { customAlert, showConfirm } from "../lib/CustomAlert";
 import {
   Accessory,
   CustomerEnquiry,
@@ -19,6 +18,7 @@ import {
   loadEnquiries,
   loadSession,
   loadVehicles,
+  revertBilledOrderStock,
   saveEnquiry,
   Vehicle,
   AppUser
@@ -98,6 +98,37 @@ export default function EnquiryReview() {
     );
   }
 
+  const canRevertStock =
+    user?.role === "super_admin" || user?.role === "admin" || user?.canManageStock;
+
+  const handleRevertStock = () => {
+    if (!item || item.status !== "billed") return;
+    showConfirm(
+      "Revert Billed Stock?",
+      `Restore all deducted stock items for #${item.id} (${item.customerName}) back into inventory?`,
+      async () => {
+        setSaving(true);
+        try {
+          const updated = await revertBilledOrderStock(item, user);
+          setItem(updated);
+          customAlert(
+            "Stock Restored",
+            `Deducted stock quantities for bill #${item.id} have been reverted to inventory.`,
+            undefined,
+            "success"
+          );
+        } catch {
+          customAlert("Revert Failed", "Unable to revert billed stock right now.", undefined, "error");
+        } finally {
+          setSaving(false);
+        }
+      },
+      undefined,
+      "Revert Stock",
+      true
+    );
+  };
+
   const setDatePreset = (daysFromNow: number) => {
     const d = new Date(Date.now() + daysFromNow * 86400000);
     setFollowUpAt(d.toISOString().slice(0, 10));
@@ -148,8 +179,10 @@ export default function EnquiryReview() {
   const handlePrint = async () => {
     if (!vehicle) return;
     try {
-      const partsSub = selectedAccessories.reduce((s, a) => s + a.price, 0);
-      const labourSub = selectedAccessories.reduce((s, a) => s + a.install, 0);
+      const getQty = (accId: string | number) =>
+        item.items?.find(entry => String(entry.accessoryId) === String(accId))?.quantity ?? 1;
+      const partsSub = selectedAccessories.reduce((s, a) => s + a.price * getQty(a.id), 0);
+      const labourSub = selectedAccessories.reduce((s, a) => s + a.install * getQty(a.id), 0);
 
       await printQuotation({
         customerName: item.customerName,
@@ -231,11 +264,11 @@ export default function EnquiryReview() {
                 <View
                   style={[
                     styles.statusPill,
-                    item.status === "follow_up"
+                    item.status === "follow_up" || item.status === "reverted"
                       ? { backgroundColor: colors.warningLight }
                       : item.status === "contacted"
                       ? { backgroundColor: colors.infoLight }
-                      : item.status === "closed"
+                      : item.status === "closed" || item.status === "billed"
                       ? { backgroundColor: colors.successLight }
                       : { backgroundColor: colors.softPrimary }
                   ]}
@@ -243,16 +276,20 @@ export default function EnquiryReview() {
                   <Text
                     style={[
                       styles.statusPillText,
-                      item.status === "follow_up"
+                      item.status === "follow_up" || item.status === "reverted"
                         ? { color: colors.warning }
                         : item.status === "contacted"
                         ? { color: colors.info }
-                        : item.status === "closed"
+                        : item.status === "closed" || item.status === "billed"
                         ? { color: colors.success }
                         : { color: colors.primary }
                     ]}
                   >
-                    {item.status.replace("_", " ").toUpperCase()}
+                    {item.status === "billed"
+                      ? "BILLED • STOCK DEDUCTED"
+                      : item.status === "reverted"
+                      ? "REVERTED TO STOCK"
+                      : item.status.replace("_", " ").toUpperCase()}
                   </Text>
                 </View>
               </View>
@@ -278,25 +315,81 @@ export default function EnquiryReview() {
                 </View>
               ) : null}
 
+              {/* Billing / Stock Deduction Status Card */}
+              {(item.status === "billed" || item.status === "reverted") && (
+                <View
+                  style={[
+                    styles.notesBox,
+                    {
+                      backgroundColor: item.status === "billed" ? colors.successLight : colors.warningLight,
+                      borderColor: item.status === "billed" ? colors.success : colors.warning,
+                      borderWidth: 1
+                    }
+                  ]}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.notesLabel,
+                          { color: item.status === "billed" ? colors.success : colors.warning }
+                        ]}
+                      >
+                        {item.status === "billed" ? "FINALIZED & BILLED — STOCK DEDUCTED" : "MANAGER STOCK REVERTED"}
+                      </Text>
+                      <Text style={[styles.notesText, { color: colors.ink }]}>
+                        {item.status === "billed"
+                          ? "All items in this bill have been deducted from showroom stock."
+                          : "Deducted stock quantities from this bill were restored to warehouse inventory."}
+                      </Text>
+                    </View>
+                    {canRevertStock && item.status === "billed" && (
+                      <Pressable
+                        onPress={handleRevertStock}
+                        disabled={saving}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 6,
+                          backgroundColor: colors.warning,
+                          paddingHorizontal: 12,
+                          paddingVertical: 8,
+                          borderRadius: 10
+                        }}
+                      >
+                        <Ionicons name="refresh-outline" size={16} color="#FFFFFF" />
+                        <Text style={{ color: "#FFFFFF", fontSize: 12.5, fontWeight: "800" }}>
+                          Revert Stock
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+                </View>
+              )}
+
               {/* Itemized Accessories Table */}
               <Text style={[styles.tableHeading, { color: colors.muted }]}>
                 ITEMIZED ACCESSORIES ({selectedAccessories.length})
               </Text>
 
               <View style={styles.itemsTable}>
-                {selectedAccessories.map((acc, index) => (
-                  <View key={acc.id} style={[styles.tableRow, { borderBottomColor: colors.border }]}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.itemName, { color: colors.ink }]}>{acc.name}</Text>
-                      <Text style={[styles.itemCode, { color: colors.muted }]}>
-                        SKU: {acc.code} • {acc.category}
+                {selectedAccessories.map((acc) => {
+                  const matchedQty =
+                    item.items?.find(i => String(i.accessoryId) === String(acc.id))?.quantity || 1;
+                  return (
+                    <View key={acc.id} style={[styles.tableRow, { borderBottomColor: colors.border }]}>
+                      <View style={{ flex: 1, paddingRight: 8 }}>
+                        <Text style={[styles.itemName, { color: colors.ink }]}>{acc.name}</Text>
+                        <Text style={[styles.itemCode, { color: colors.muted }]}>
+                          SKU: {acc.code} • {acc.category} • Qty: {matchedQty}
+                        </Text>
+                      </View>
+                      <Text style={[styles.itemPrice, { color: colors.ink }]}>
+                        {formatINR((acc.price + acc.install) * matchedQty)}
                       </Text>
                     </View>
-                    <Text style={[styles.itemPrice, { color: colors.ink }]}>
-                      {formatINR(acc.price + acc.install)}
-                    </Text>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
 
               {/* Totals Summary */}

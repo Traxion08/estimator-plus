@@ -7,7 +7,7 @@ import {
   Pressable,
   ScrollView,
   TextInput,
-  Alert,
+  Platform,
   useWindowDimensions
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -119,7 +119,14 @@ export default function Enquiry() {
         email: email.trim(),
         notes: notes.trim(),
         vehicleId,
+        vehicleName: vehicle ? `${vehicle.model} ${vehicle.variant}` : "Mahindra",
         accessoryIds: selectedIds,
+        items: chosenAccessories.map(a => ({
+          accessoryId: a.id,
+          accessoryName: a.name,
+          code: a.code,
+          quantity: 1
+        })),
         subtotal: partsSubtotal + labourSubtotal,
         gst,
         total: grandTotal,
@@ -295,7 +302,12 @@ export default function Enquiry() {
               </View>
 
               {/* Items List */}
-              <View style={styles.accList}>
+              <ScrollView
+                style={styles.accListScroll}
+                contentContainerStyle={styles.accList}
+                nestedScrollEnabled={true}
+                showsVerticalScrollIndicator={true}
+              >
                 {availableAccessories.map(a => {
                   const isChecked = selectedIds.includes(String(a.id));
                   return (
@@ -327,7 +339,7 @@ export default function Enquiry() {
                     </Pressable>
                   );
                 })}
-              </View>
+              </ScrollView>
 
               {/* Financial Breakdown */}
               <View style={[styles.financials, { borderTopColor: colors.border }]}>
@@ -449,7 +461,10 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     paddingHorizontal: 8,
-    fontSize: 14
+    fontSize: 14,
+    ...Platform.select({
+      web: { outlineStyle: "none" as any }
+    })
   },
   textArea: {
     borderWidth: 1,
@@ -457,7 +472,10 @@ const styles = StyleSheet.create({
     padding: 12,
     fontSize: 14,
     minHeight: 90,
-    textAlignVertical: "top"
+    textAlignVertical: "top",
+    ...Platform.select({
+      web: { outlineStyle: "none" as any }
+    })
   },
   sectionTitle: {
     fontSize: 15,
@@ -483,11 +501,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 2
   },
-  accList: {
-    gap: 8,
+  accListScroll: {
     maxHeight: 280,
-    overflow: "hidden",
     marginBottom: 16
+  },
+  accList: {
+    gap: 8
   },
   accRow: {
     flexDirection: "row",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -6,24 +6,33 @@ import {
   Pressable,
   ScrollView,
   TextInput,
+  Modal,
   useWindowDimensions,
-  Platform,
-  Alert
+  Platform
 } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   Accessory,
+  AccessoryPack,
+  CustomerEnquiry,
   Vehicle,
   loadAccessories,
+  loadAccessoryPacks,
+  saveAccessoryPack,
+  deleteAccessoryPack,
+  loadEnquiries,
+  loadStock,
   loadVehicles,
   loadSession,
+  finalizeAndBillOrder,
+  revertBilledOrderStock,
   AppUser,
   subscribeToRealtime
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { Navbar } from "../lib/Navbar";
-import { customAlert } from "../lib/CustomAlert";
+import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation } from "../lib/QuotationPdf";
 import * as Linking from "expo-linking";
@@ -37,6 +46,9 @@ export default function Estimate() {
   const [user, setUser] = useState<AppUser | null>(null);
   const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
   const [accessoryList, setAccessoryList] = useState<Accessory[]>([]);
+  const [stockTotals, setStockTotals] = useState<Record<string, number>>({});
+  const [customPacks, setCustomPacks] = useState<AccessoryPack[]>([]);
+  const [enquiriesList, setEnquiriesList] = useState<CustomerEnquiry[]>([]);
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | number>("");
   const [selectedItems, setSelectedItems] = useState<Record<string, number>>({});
@@ -45,6 +57,36 @@ export default function Estimate() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [vehicleSearch, setVehicleSearch] = useState("");
   const [discountAmount, setDiscountAmount] = useState<string>("0");
+
+  // Add Custom Pack modal state
+  const [showAddPackModal, setShowAddPackModal] = useState(false);
+  const [newPackName, setNewPackName] = useState("");
+  const [newPackAccIds, setNewPackAccIds] = useState<string[]>([]);
+
+  // Finalize & Bill modal state
+  const [showBillModal, setShowBillModal] = useState(false);
+  const [billCustomerName, setBillCustomerName] = useState("");
+  const [billPhone, setBillPhone] = useState("");
+  const [billRef, setBillRef] = useState("");
+  const [billNotes, setBillNotes] = useState("");
+  const [isBilling, setIsBilling] = useState(false);
+
+  // Manager Billed Orders & Revert modal state
+  const [showBilledListModal, setShowBilledListModal] = useState(false);
+
+  const canRevertStock =
+    user?.role === "super_admin" || user?.role === "admin" || user?.canManageStock;
+
+  const refreshStockAndBills = useCallback(async () => {
+    const [records, enquiries] = await Promise.all([loadStock(), loadEnquiries()]);
+    const totals: Record<string, number> = {};
+    records.forEach(r => {
+      const key = String(r.accessoryId);
+      totals[key] = (totals[key] || 0) + r.quantity;
+    });
+    setStockTotals(totals);
+    setEnquiriesList(enquiries);
+  }, []);
 
   useEffect(() => {
     loadSession().then(setUser);
@@ -55,6 +97,8 @@ export default function Estimate() {
       }
     });
     loadAccessories().then(setAccessoryList);
+    loadAccessoryPacks().then(setCustomPacks);
+    refreshStockAndBills();
 
     // Live real-time sync with Supabase
     const unsubscribe = subscribeToRealtime((table) => {
@@ -69,10 +113,13 @@ export default function Estimate() {
       if (table === "accessories") {
         loadAccessories().then(setAccessoryList);
       }
+      if (table === "stock_records" || table === "enquiries") {
+        refreshStockAndBills();
+      }
     });
 
     return unsubscribe;
-  }, [selectedVehicleId]);
+  }, [selectedVehicleId, refreshStockAndBills]);
 
   const selectedVehicle = useMemo(
     () => vehiclesList.find(v => String(v.id) === String(selectedVehicleId)) || vehiclesList[0],
@@ -197,35 +244,260 @@ export default function Estimate() {
 
   const grandTotal = Math.round(taxableAmount + gstTotal);
 
-  // Bundle Presets
-  const applyPreset = (presetName: string) => {
-    const newItems: Record<string, number> = { ...selectedItems };
-    if (presetName === "protection") {
-      compatibleAccessories.forEach(a => {
-        if (
+  // Built-in + Custom Toggleable Packs
+  const builtInPacks: AccessoryPack[] = useMemo(() => {
+    const protectionIds = compatibleAccessories
+      .filter(
+        a =>
           a.category === "Protection" ||
           a.name.includes("Mat") ||
           a.name.includes("Mud") ||
           a.name.includes("Cover")
-        ) {
-          newItems[String(a.id)] = 1;
-        }
-      });
-    } else if (presetName === "tech") {
-      compatibleAccessories.forEach(a => {
-        if (a.category === "Electronics" || a.name.includes("Camera") || a.name.includes("Charg")) {
-          newItems[String(a.id)] = 1;
-        }
-      });
-    } else if (presetName === "styling") {
-      compatibleAccessories.forEach(a => {
-        if (a.category === "Styling" || a.name.includes("Visor") || a.name.includes("Scuff")) {
-          newItems[String(a.id)] = 1;
-        }
-      });
+      )
+      .map(a => String(a.id));
+    const techIds = compatibleAccessories
+      .filter(a => a.category === "Electronics" || a.name.includes("Camera") || a.name.includes("Charg"))
+      .map(a => String(a.id));
+    const stylingIds = compatibleAccessories
+      .filter(a => a.category === "Styling" || a.name.includes("Visor") || a.name.includes("Scuff"))
+      .map(a => String(a.id));
+
+    return [
+      { id: "protection", name: "Protection Pack", accessoryIds: protectionIds, icon: "shield-outline", color: colors.primary },
+      { id: "tech", name: "Tech Pack", accessoryIds: techIds, icon: "hardware-chip-outline", color: colors.info },
+      { id: "styling", name: "Styling Pack", accessoryIds: stylingIds, icon: "sparkles-outline", color: colors.warning }
+    ];
+  }, [compatibleAccessories, colors.primary, colors.info, colors.warning]);
+
+  const allPacks = useMemo(() => [...builtInPacks, ...customPacks], [builtInPacks, customPacks]);
+
+  const isPackSelected = useCallback(
+    (pack: AccessoryPack) => {
+      const validIds = pack.accessoryIds.filter(id =>
+        compatibleAccessories.some(a => String(a.id) === String(id))
+      );
+      if (validIds.length === 0) return false;
+      return validIds.every(id => (selectedItems[id] || 0) > 0);
+    },
+    [compatibleAccessories, selectedItems]
+  );
+
+  // Tap pack once to select its accessories; tap active pack again to remove them!
+  const togglePack = (pack: AccessoryPack) => {
+    const validIds = pack.accessoryIds.filter(id =>
+      compatibleAccessories.some(a => String(a.id) === String(id))
+    );
+    if (validIds.length === 0) {
+      customAlert(
+        "No Matching Parts",
+        `No compatible accessories in ${pack.name} matched the selected vehicle.`,
+        undefined,
+        "info"
+      );
+      return;
     }
-    setSelectedItems(newItems);
+
+    const currentlyActive = isPackSelected(pack);
+    setSelectedItems(prev => {
+      const next: Record<string, number> = { ...prev };
+      if (currentlyActive) {
+        // Keep items that belong to another active pack
+        const stillNeededByOtherPacks = new Set<string>();
+        allPacks.forEach(other => {
+          if (other.id !== pack.id && isPackSelected(other)) {
+            other.accessoryIds.forEach(id => stillNeededByOtherPacks.add(String(id)));
+          }
+        });
+        validIds.forEach(id => {
+          if (!stillNeededByOtherPacks.has(String(id))) {
+            delete next[String(id)];
+          }
+        });
+      } else {
+        validIds.forEach(id => {
+          if (!next[String(id)]) next[String(id)] = 1;
+        });
+      }
+      return next;
+    });
   };
+
+  const handleOpenAddPack = () => {
+    setNewPackName("");
+    setNewPackAccIds(Object.keys(selectedItems));
+    setShowAddPackModal(true);
+  };
+
+  const handleTogglePackAccessory = (id: string) => {
+    setNewPackAccIds(prev =>
+      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSaveCustomPack = async () => {
+    if (!newPackName.trim()) {
+      customAlert("Pack Name Required", "Please enter a name for the custom accessory pack.", undefined, "warning");
+      return;
+    }
+    if (newPackAccIds.length === 0) {
+      customAlert("Select Accessories", "Please select at least one accessory to include in this pack.", undefined, "warning");
+      return;
+    }
+
+    const pack: AccessoryPack = {
+      id: `pack-${Date.now()}`,
+      name: newPackName.trim(),
+      accessoryIds: newPackAccIds,
+      icon: "layers-outline",
+      color: colors.primary,
+      isCustom: true
+    };
+    const updated = await saveAccessoryPack(pack);
+    setCustomPacks(updated);
+    setShowAddPackModal(false);
+    customAlert(
+      "Pack Created",
+      `"${pack.name}" (${pack.accessoryIds.length} items) is now ready in Quick Packs.`,
+      undefined,
+      "success"
+    );
+  };
+
+  const handleDeleteCustomPack = (pack: AccessoryPack) => {
+    showConfirm(
+      "Delete Custom Pack?",
+      `Remove "${pack.name}" from your Quick Packs?`,
+      async () => {
+        const updated = await deleteAccessoryPack(pack.id);
+        setCustomPacks(updated);
+        customAlert("Pack Removed", `"${pack.name}" has been deleted.`, undefined, "success");
+      },
+      undefined,
+      "Delete Pack",
+      true
+    );
+  };
+
+  const openFinalizeBillModal = () => {
+    if (!selectedVehicle || selectedList.length === 0) {
+      customAlert("Quotation is Empty", "Please select at least one accessory before finalizing and billing.", undefined, "warning");
+      return;
+    }
+    setBillRef(`BILL-${Date.now().toString().slice(-6)}`);
+    setBillCustomerName("");
+    setBillPhone("");
+    setBillNotes("");
+    setShowBillModal(true);
+  };
+
+  const handleConfirmFinalizeBill = async () => {
+    if (!billCustomerName.trim() || !billPhone.trim()) {
+      customAlert("Customer Details Required", "Please enter both Customer Name and Phone Number to finalize billing.", undefined, "warning");
+      return;
+    }
+    if (!selectedVehicle || selectedList.length === 0) return;
+
+    setIsBilling(true);
+    try {
+      const billedItems = selectedList.map(item => ({
+        accessoryId: item.accessory.id,
+        accessoryName: item.accessory.name,
+        code: item.accessory.code,
+        quantity: item.quantity
+      }));
+
+      const snapshotList = [...selectedList];
+      const snapshotVehicle = selectedVehicle;
+      const snapshotSub = partsSubtotal;
+      const snapshotLab = labourSubtotal;
+      const snapshotGst = gstTotal;
+      const snapshotGrand = grandTotal;
+      const cName = billCustomerName.trim();
+      const cPhone = billPhone.trim();
+      const refNo = billRef.trim() || `BILL-${Date.now().toString().slice(-6)}`;
+
+      await finalizeAndBillOrder({
+        billId: refNo,
+        customerName: cName,
+        phone: cPhone,
+        notes: billNotes.trim(),
+        vehicleId: snapshotVehicle.id,
+        vehicleName: `${snapshotVehicle.model} ${snapshotVehicle.variant}`,
+        items: billedItems,
+        subtotal: snapshotSub + snapshotLab,
+        gst: snapshotGst,
+        total: snapshotGrand,
+        discount,
+        user
+      });
+
+      await refreshStockAndBills();
+      setShowBillModal(false);
+      setSelectedItems({});
+      setDiscountAmount("0");
+
+      customAlert(
+        "Finalized & Billed",
+        `Bill #${refNo} saved for ${cName}. ${billedItems.length} item(s) have been deducted from showroom stock.`,
+        [
+          {
+            text: "Print Bill PDF",
+            onPress: () => {
+              printQuotation({
+                customerName: cName,
+                phone: cPhone,
+                vehicle: snapshotVehicle,
+                selectedAccessories: snapshotList.map(i => i.accessory),
+                subtotal: snapshotSub,
+                labourTotal: snapshotLab,
+                gstTotal: snapshotGst,
+                grandTotal: snapshotGrand,
+                quoteId: refNo,
+                dateString: new Date().toLocaleDateString("en-IN", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric"
+                }),
+                salesRepName: user?.name || "Dealership Consultant",
+                branchName: "Autobahn Q1",
+                notes: billNotes.trim() || "FINALIZED & BILLED — STOCK DEDUCTED"
+              }).catch(() => {});
+            }
+          },
+          { text: "Done", style: "cancel" }
+        ],
+        "success"
+      );
+    } catch {
+      customAlert("Billing Error", "Unable to finalize and deduct stock right now. Please try again.", undefined, "error");
+    } finally {
+      setIsBilling(false);
+    }
+  };
+
+  const handleRevertBillFromModal = (bill: CustomerEnquiry) => {
+    showConfirm(
+      "Revert Stock Deduction?",
+      `Restore all stock quantities from bill #${bill.id} (${bill.customerName}) back into showroom inventory?`,
+      async () => {
+        await revertBilledOrderStock(bill, user);
+        await refreshStockAndBills();
+        customAlert("Stock Restored", `Stock for bill #${bill.id} has been reverted back into inventory.`, undefined, "success");
+      },
+      undefined,
+      "Revert Stock",
+      true
+    );
+  };
+
+  const billedOrders = useMemo(
+    () => enquiriesList.filter(e => e.status === "billed" || e.status === "reverted"),
+    [enquiriesList]
+  );
+  const activeBilledCount = useMemo(
+    () => billedOrders.filter(e => e.status === "billed").length,
+    [billedOrders]
+  );
 
   const handlePrint = async () => {
     if (!selectedVehicle || selectedList.length === 0) {
@@ -441,30 +713,69 @@ export default function Estimate() {
                 </View>
               </View>
 
-              {/* Quick Preset Packs */}
-              <View style={styles.presetRow}>
-                <Text style={[styles.presetLabel, { color: colors.muted }]}>Quick Packs:</Text>
-                <Pressable
-                  style={[styles.presetBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
-                  onPress={() => applyPreset("protection")}
-                >
-                  <Ionicons name="shield-outline" size={14} color={colors.primary} />
-                  <Text style={[styles.presetBtnText, { color: colors.ink }]}>Protection Pack</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.presetBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
-                  onPress={() => applyPreset("tech")}
-                >
-                  <Ionicons name="hardware-chip-outline" size={14} color={colors.info} />
-                  <Text style={[styles.presetBtnText, { color: colors.ink }]}>Tech Pack</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.presetBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
-                  onPress={() => applyPreset("styling")}
-                >
-                  <Ionicons name="sparkles-outline" size={14} color={colors.warning} />
-                  <Text style={[styles.presetBtnText, { color: colors.ink }]}>Styling Pack</Text>
-                </Pressable>
+              {/* Quick Preset & Custom Toggleable Packs */}
+              <View style={styles.presetSection}>
+                <View style={styles.presetHeaderRow}>
+                  <Text style={[styles.presetLabel, { color: colors.muted }]}>
+                    Quick Packs (Tap to add, tap again to remove):
+                  </Text>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.addPackBtn,
+                      { backgroundColor: colors.softPrimary, borderColor: colors.primary },
+                      pressed && { opacity: 0.85 }
+                    ]}
+                    onPress={handleOpenAddPack}
+                  >
+                    <Ionicons name="add-circle-outline" size={14} color={colors.primary} />
+                    <Text style={[styles.addPackBtnText, { color: colors.primary }]}>Add Pack</Text>
+                  </Pressable>
+                </View>
+
+                <View style={styles.presetRow}>
+                  {allPacks.map(pack => {
+                    const active = isPackSelected(pack);
+                    return (
+                      <View key={pack.id} style={styles.packChipWrap}>
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.presetBtn,
+                            {
+                              backgroundColor: active ? colors.softPrimary : colors.surfaceSubtle,
+                              borderColor: active ? colors.primary : colors.border
+                            },
+                            active && { borderWidth: 1.5 },
+                            pressed && { opacity: 0.85 }
+                          ]}
+                          onPress={() => togglePack(pack)}
+                        >
+                          <Ionicons
+                            name={(active ? "checkmark-circle" : (pack.icon as any) || "layers-outline") as any}
+                            size={14}
+                            color={active ? colors.primary : pack.color || colors.primary}
+                          />
+                          <Text
+                            style={[
+                              styles.presetBtnText,
+                              { color: active ? colors.primary : colors.ink }
+                            ]}
+                          >
+                            {pack.name}
+                          </Text>
+                          {pack.isCustom && (
+                            <Pressable
+                              onPress={() => handleDeleteCustomPack(pack)}
+                              hitSlop={8}
+                              style={styles.packDeleteHit}
+                            >
+                              <Ionicons name="close-circle" size={14} color={colors.muted} />
+                            </Pressable>
+                          )}
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                </View>
               </View>
 
               {/* Search & Category Filter */}
@@ -558,9 +869,42 @@ export default function Estimate() {
                                 {item.category}
                               </Text>
                             </View>
-                            <Text style={[styles.skuText, { color: colors.muted }]}>
+                            <Text style={[styles.skuText, { color: colors.muted }]} numberOfLines={1}>
                               {activeVariant ? activeVariant.sku : item.code}
                             </Text>
+                            {stockTotals[String(item.id)] !== undefined && (
+                              <View
+                                style={[
+                                  styles.stockCountChip,
+                                  {
+                                    backgroundColor:
+                                      stockTotals[String(item.id)] <= 0
+                                        ? colors.primaryLight
+                                        : stockTotals[String(item.id)] <= 3
+                                        ? colors.warningLight
+                                        : colors.successLight
+                                  }
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.stockCountChipText,
+                                    {
+                                      color:
+                                        stockTotals[String(item.id)] <= 0
+                                          ? colors.primary
+                                          : stockTotals[String(item.id)] <= 3
+                                          ? colors.warning
+                                          : colors.success
+                                    }
+                                  ]}
+                                >
+                                  {stockTotals[String(item.id)] <= 0
+                                    ? "Out of stock"
+                                    : `${stockTotals[String(item.id)]} in stock`}
+                                </Text>
+                              </View>
+                            )}
                           </View>
 
                           <Text style={[styles.accName, { color: colors.ink }]}>
@@ -827,8 +1171,23 @@ export default function Estimate() {
               <View style={styles.actionButtonsCol}>
                 <Pressable
                   style={({ pressed }) => [
+                    styles.primaryBillBtn,
+                    { backgroundColor: "#059669" },
+                    selectedList.length === 0 && { opacity: 0.5 },
+                    pressed && { opacity: 0.9 }
+                  ]}
+                  onPress={openFinalizeBillModal}
+                  disabled={selectedList.length === 0}
+                >
+                  <Ionicons name="checkmark-done-circle-outline" size={19} color="#FFFFFF" />
+                  <Text style={styles.primarySaveBtnText}>Finalize & Bill (Deduct Stock)</Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [
                     styles.primarySaveBtn,
                     { backgroundColor: colors.primary },
+                    selectedList.length === 0 && { opacity: 0.5 },
                     pressed && { opacity: 0.9 }
                   ]}
                   onPress={handleSaveEnquiry}
@@ -866,6 +1225,25 @@ export default function Estimate() {
                   </Pressable>
                 </View>
 
+                {canRevertStock && (
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.revertManageBtn,
+                      { backgroundColor: colors.warningLight, borderColor: colors.warning },
+                      pressed && { opacity: 0.8 }
+                    ]}
+                    onPress={() => {
+                      refreshStockAndBills();
+                      setShowBilledListModal(true);
+                    }}
+                  >
+                    <Ionicons name="refresh-circle-outline" size={17} color={colors.warning} />
+                    <Text style={[styles.revertManageBtnText, { color: colors.warning }]}>
+                      Billed Orders & Revert Stock ({activeBilledCount})
+                    </Text>
+                  </Pressable>
+                )}
+
                 {selectedList.length > 0 && (
                   <Pressable
                     style={styles.clearBtn}
@@ -881,6 +1259,273 @@ export default function Estimate() {
           </View>
         </View>
       </ScrollView>
+
+      {/* Modal 1: Add Custom Pack */}
+      <Modal visible={showAddPackModal} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setShowAddPackModal(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.modalHeaderRow}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Ionicons name="layers" size={20} color={colors.primary} />
+                <Text style={[styles.modalTitle, { color: colors.ink }]}>Create Custom Pack</Text>
+              </View>
+              <Pressable onPress={() => setShowAddPackModal(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.muted} />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.modalLabel, { color: colors.muted }]}>PACK NAME *</Text>
+            <TextInput
+              style={[styles.modalInput, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+              placeholder="e.g. Monsoon Essentials Pack"
+              placeholderTextColor={colors.muted}
+              value={newPackName}
+              onChangeText={setNewPackName}
+            />
+
+            <Text style={[styles.modalLabel, { color: colors.muted, marginTop: 12 }]}>
+              SELECT ACCESSORIES ({newPackAccIds.length} CHOSEN)
+            </Text>
+            <ScrollView style={styles.modalListScroll} nestedScrollEnabled>
+              {compatibleAccessories.map(acc => {
+                const chosen = newPackAccIds.includes(String(acc.id));
+                return (
+                  <Pressable
+                    key={String(acc.id)}
+                    style={[
+                      styles.modalListRow,
+                      { borderColor: colors.border, backgroundColor: chosen ? colors.softPrimary : colors.surfaceSubtle },
+                      chosen && { borderColor: colors.primary }
+                    ]}
+                    onPress={() => handleTogglePackAccessory(String(acc.id))}
+                  >
+                    <Ionicons
+                      name={chosen ? "checkbox" : "square-outline"}
+                      size={18}
+                      color={chosen ? colors.primary : colors.muted}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.modalItemTitle, { color: colors.ink }]} numberOfLines={1}>{acc.name}</Text>
+                      <Text style={[styles.modalItemSub, { color: colors.muted }]}>
+                        {acc.code} • {formatINR(acc.price)}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.modalBtnRow}>
+              <Pressable
+                style={[styles.modalCancelBtn, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}
+                onPress={() => setShowAddPackModal(false)}
+              >
+                <Text style={[styles.modalCancelText, { color: colors.ink }]}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalSaveBtn, { backgroundColor: colors.primary }]}
+                onPress={handleSaveCustomPack}
+              >
+                <Text style={styles.modalSaveText}>Save Pack</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal 2: Finalize & Bill (Deduct Stock) */}
+      <Modal visible={showBillModal} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setShowBillModal(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.modalHeaderRow}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Ionicons name="checkmark-done-circle" size={22} color="#059669" />
+                <Text style={[styles.modalTitle, { color: colors.ink }]}>Finalize & Bill Order</Text>
+              </View>
+              <Pressable onPress={() => setShowBillModal(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.muted} />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.modalSubNote, { color: colors.muted }]}>
+              Confirming billing will immediately deduct the selected quantities from warehouse stock. Managers can revert this later if needed.
+            </Text>
+
+            <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+              <Text style={[styles.modalLabel, { color: colors.muted }]}>CUSTOMER NAME *</Text>
+              <TextInput
+                style={[styles.modalInput, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                placeholder="e.g. Suresh Nair"
+                placeholderTextColor={colors.muted}
+                value={billCustomerName}
+                onChangeText={setBillCustomerName}
+              />
+
+              <Text style={[styles.modalLabel, { color: colors.muted, marginTop: 10 }]}>PHONE NUMBER *</Text>
+              <TextInput
+                style={[styles.modalInput, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                placeholder="e.g. +91 98470 12345"
+                placeholderTextColor={colors.muted}
+                keyboardType="phone-pad"
+                value={billPhone}
+                onChangeText={setBillPhone}
+              />
+
+              <Text style={[styles.modalLabel, { color: colors.muted, marginTop: 10 }]}>INVOICE / JOB CARD REF</Text>
+              <TextInput
+                style={[styles.modalInput, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                value={billRef}
+                onChangeText={setBillRef}
+              />
+
+              <Text style={[styles.modalLabel, { color: colors.muted, marginTop: 10 }]}>REMARKS (OPTIONAL)</Text>
+              <TextInput
+                style={[styles.modalInput, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                placeholder="Delivery fitment bay, technician name..."
+                placeholderTextColor={colors.muted}
+                value={billNotes}
+                onChangeText={setBillNotes}
+              />
+
+              <Text style={[styles.modalLabel, { color: colors.muted, marginTop: 14 }]}>
+                STOCK DEDUCTION SUMMARY ({selectedList.length} ITEMS)
+              </Text>
+              <View style={[styles.stockImpactBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                {selectedList.map(item => {
+                  const currentStock = stockTotals[String(item.accessory.id)];
+                  const afterStock = currentStock !== undefined ? currentStock - item.quantity : null;
+                  return (
+                    <View key={String(item.accessory.id)} style={[styles.stockImpactRow, { borderBottomColor: colors.border }]}>
+                      <Text style={[styles.stockImpactName, { color: colors.ink }]} numberOfLines={1}>
+                        {item.accessory.name} (×{item.quantity})
+                      </Text>
+                      <Text
+                        style={[
+                          styles.stockImpactDelta,
+                          { color: afterStock !== null && afterStock < 0 ? colors.warning : "#DC2626" }
+                        ]}
+                      >
+                        {currentStock !== undefined ? `${currentStock} → ${afterStock}` : `-${item.quantity}`}
+                      </Text>
+                    </View>
+                  );
+                })}
+                <View style={styles.stockImpactTotalRow}>
+                  <Text style={[styles.modalItemTitle, { color: colors.ink }]}>Billed Grand Total</Text>
+                  <Text style={[styles.modalItemTitle, { color: "#059669" }]}>{formatINR(grandTotal)}</Text>
+                </View>
+              </View>
+            </ScrollView>
+
+            <View style={styles.modalBtnRow}>
+              <Pressable
+                style={[styles.modalCancelBtn, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}
+                onPress={() => setShowBillModal(false)}
+              >
+                <Text style={[styles.modalCancelText, { color: colors.ink }]}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalSaveBtn, { backgroundColor: "#059669" }, isBilling && { opacity: 0.7 }]}
+                onPress={handleConfirmFinalizeBill}
+                disabled={isBilling}
+              >
+                <Text style={styles.modalSaveText}>
+                  {isBilling ? "Billing..." : "Confirm & Deduct Stock"}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal 3: Manager Billed Orders & Revert Stock */}
+      <Modal visible={showBilledListModal} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setShowBilledListModal(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.modalHeaderRow}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Ionicons name="refresh-circle" size={22} color={colors.warning} />
+                <Text style={[styles.modalTitle, { color: colors.ink }]}>Billed Orders & Stock Revert</Text>
+              </View>
+              <Pressable onPress={() => setShowBilledListModal(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.muted} />
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.modalListScroll} nestedScrollEnabled>
+              {billedOrders.length === 0 ? (
+                <View style={{ padding: 24, alignItems: "center" }}>
+                  <Ionicons name="receipt-outline" size={32} color={colors.muted} />
+                  <Text style={{ color: colors.muted, fontSize: 13, marginTop: 8, textAlign: "center" }}>
+                    No finalized & billed orders yet.
+                  </Text>
+                </View>
+              ) : (
+                billedOrders.map(bill => {
+                  const isReverted = bill.status === "reverted";
+                  return (
+                    <View
+                      key={bill.id}
+                      style={[
+                        styles.billedOrderCard,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }
+                      ]}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                          <Text style={[styles.modalItemTitle, { color: colors.ink }]} numberOfLines={1}>
+                            {bill.customerName}
+                          </Text>
+                          <View
+                            style={{
+                              paddingHorizontal: 6,
+                              paddingVertical: 2,
+                              borderRadius: 5,
+                              backgroundColor: isReverted ? colors.warningLight : colors.successLight
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 9.5,
+                                fontWeight: "800",
+                                color: isReverted ? colors.warning : colors.success
+                              }}
+                            >
+                              {isReverted ? "REVERTED" : "BILLED"}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={[styles.modalItemSub, { color: colors.muted }]}>
+                          #{bill.id} • {bill.vehicleName || "Vehicle"} • {formatINR(bill.total)}
+                        </Text>
+                      </View>
+
+                      {!isReverted && (
+                        <Pressable
+                          style={[styles.revertInlineBtn, { backgroundColor: colors.warning }]}
+                          onPress={() => handleRevertBillFromModal(bill)}
+                        >
+                          <Ionicons name="refresh" size={14} color="#FFFFFF" />
+                          <Text style={styles.revertInlineBtnText}>Revert</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            <View style={styles.modalBtnRow}>
+              <Pressable
+                style={[styles.modalSaveBtn, { backgroundColor: colors.primary, flex: 1 }]}
+                onPress={() => setShowBilledListModal(false)}
+              >
+                <Text style={styles.modalSaveText}>Close</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <BottomBar user={user} />
     </View>
@@ -994,7 +1639,10 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 14,
-    padding: 0
+    padding: 0,
+    ...Platform.select({
+      web: { outlineStyle: "none" as any }
+    })
   },
   vehicleScroll: {
     gap: 12,
@@ -1042,12 +1690,42 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "700"
   },
+  presetSection: {
+    marginBottom: 16
+  },
+  presetHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 8,
+    flexWrap: "wrap"
+  },
+  addPackBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 16,
+    borderWidth: 1
+  },
+  addPackBtnText: {
+    fontSize: 11.5,
+    fontWeight: "800"
+  },
   presetRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    flexWrap: "wrap",
-    marginBottom: 16
+    flexWrap: "wrap"
+  },
+  packChipWrap: {
+    flexDirection: "row",
+    alignItems: "center"
+  },
+  packDeleteHit: {
+    marginLeft: 4
   },
   presetLabel: {
     fontSize: 12,
@@ -1059,7 +1737,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 6,
     paddingHorizontal: 10,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1
   },
   presetBtnText: {
@@ -1104,16 +1782,27 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12
+    gap: 10
   },
   accCardMain: {
-    flex: 1
+    flex: 1,
+    minWidth: 0
   },
   accBadgeRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    flexWrap: "wrap",
+    gap: 6,
     marginBottom: 4
+  },
+  stockCountChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4
+  },
+  stockCountChipText: {
+    fontSize: 10,
+    fontWeight: "700"
   },
   categoryBadge: {
     paddingHorizontal: 6,
@@ -1190,7 +1879,8 @@ const styles = StyleSheet.create({
   },
   accCardRight: {
     alignItems: "flex-end",
-    gap: 8
+    gap: 8,
+    flexShrink: 0
   },
   accPriceHighlight: {
     fontSize: 15,
@@ -1354,7 +2044,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     fontSize: 13,
     fontWeight: "700",
-    textAlign: "right"
+    textAlign: "right",
+    ...Platform.select({
+      web: { outlineStyle: "none" as any }
+    })
   },
   grandTotalRow: {
     borderTopWidth: 2,
@@ -1415,6 +2108,34 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700"
   },
+  primaryBillBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 12,
+    shadowColor: "#059669",
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3
+  },
+  revertManageBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginTop: 2
+  },
+  revertManageBtnText: {
+    fontSize: 12.5,
+    fontWeight: "800"
+  },
   clearBtn: {
     alignItems: "center",
     paddingVertical: 10,
@@ -1424,5 +2145,159 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: "600",
     textDecorationLine: "underline"
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 18
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 460,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 12
+  },
+  modalHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: "800"
+  },
+  modalSubNote: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginBottom: 14
+  },
+  modalLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    marginBottom: 6
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    fontWeight: "600",
+    ...Platform.select({
+      web: { outlineStyle: "none" as any }
+    })
+  },
+  modalListScroll: {
+    maxHeight: 280,
+    marginTop: 6
+  },
+  modalListRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 8
+  },
+  modalItemTitle: {
+    fontSize: 13.5,
+    fontWeight: "700"
+  },
+  modalItemSub: {
+    fontSize: 11.5,
+    marginTop: 2
+  },
+  stockImpactBox: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    gap: 8,
+    marginBottom: 6
+  },
+  stockImpactRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingBottom: 6,
+    borderBottomWidth: 1
+  },
+  stockImpactName: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: "600"
+  },
+  stockImpactDelta: {
+    fontSize: 12.5,
+    fontWeight: "800"
+  },
+  stockImpactTotalRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 4
+  },
+  billedOrderCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 10
+  },
+  revertInlineBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8
+  },
+  revertInlineBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  modalBtnRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 18
+  },
+  modalCancelBtn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  modalCancelText: {
+    fontSize: 13.5,
+    fontWeight: "700"
+  },
+  modalSaveBtn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    borderRadius: 10
+  },
+  modalSaveText: {
+    color: "#FFFFFF",
+    fontSize: 13.5,
+    fontWeight: "800"
   },
 });

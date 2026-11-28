@@ -76,7 +76,7 @@ export function Navbar({
         }
       ]}
     >
-      <View style={[styles.inner, { height: isDesktop ? 64 : 56 }]}>
+      <View style={[styles.inner, { height: isDesktop ? 64 : 56, paddingHorizontal: isTablet ? 16 : 12 }]}>
         {/* Leading Content: Back Button + Title (when sub-screen) OR Brand Logo (when top-level) */}
         {showBack ? (
           <View style={styles.backTitleGroup}>
@@ -96,8 +96,14 @@ export function Navbar({
             {title ? (
               <View style={styles.titleWrap}>
                 <Text
-                  style={[styles.screenTitle, { color: colors.ink }]}
+                  style={[
+                    styles.screenTitle,
+                    !isTablet && styles.screenTitleMobile,
+                    { color: colors.ink }
+                  ]}
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
                   ellipsizeMode="tail"
                 >
                   {title}
@@ -244,13 +250,15 @@ const styles = StyleSheet.create({
   },
   backTitleGroup: {
     flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    marginRight: 10
+    gap: 10,
+    marginRight: 8
   },
   titleWrap: {
     flex: 1,
+    minWidth: 0,
     justifyContent: "center"
   },
   screenTitle: {
@@ -263,6 +271,10 @@ const styles = StyleSheet.create({
       }
     }),
     lineHeight: 22
+  },
+  screenTitleMobile: {
+    fontSize: 15.5,
+    lineHeight: 20
   },
   screenSubtitle: {
     fontSize: 11,

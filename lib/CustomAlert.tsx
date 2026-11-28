@@ -7,8 +7,7 @@ import {
   Pressable,
   Animated,
   useWindowDimensions,
-  Platform,
-  Alert
+  Platform
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTheme } from "./Theme";
@@ -31,25 +30,18 @@ export interface AlertData {
 
 type Listener = (alert: AlertData | null) => void;
 const listeners = new Set<Listener>();
+const pendingQueue: AlertData[] = [];
 
 function notify(data: AlertData | null) {
   if (listeners.size === 0 && data) {
-    // Fallback if modal host is not mounted
-    Alert.alert(
-      data.title,
-      data.message,
-      data.buttons.map(b => ({
-        text: b.text,
-        onPress: b.onPress,
-        style: b.style
-      }))
-    );
+    // Queue until CustomAlertModal mounts instead of falling back to OS Alert
+    pendingQueue.push(data);
     return;
   }
   listeners.forEach(fn => {
     try {
       fn(data);
-    } catch (e) {
+    } catch {
       // Safe guard against listener errors
     }
   });
@@ -57,8 +49,13 @@ function notify(data: AlertData | null) {
 
 function inferType(title: string, message?: string, buttons?: AlertButton[]): AlertType {
   const combined = `${title || ""} ${message || ""}`.toLowerCase();
-  
-  if (buttons?.some(b => b.style === "destructive") || combined.includes("delete") || combined.includes("remove")) {
+
+  if (
+    buttons?.some(b => b.style === "destructive") ||
+    combined.includes("delete") ||
+    combined.includes("remove") ||
+    combined.includes("revert")
+  ) {
     return "warning";
   }
   if (
@@ -70,7 +67,9 @@ function inferType(title: string, message?: string, buttons?: AlertButton[]): Al
     combined.includes("added") ||
     combined.includes("exported") ||
     combined.includes("initiated") ||
-    combined.includes("restored")
+    combined.includes("restored") ||
+    combined.includes("billed") ||
+    combined.includes("finalized")
   ) {
     return "success";
   }
@@ -92,8 +91,8 @@ function inferType(title: string, message?: string, buttons?: AlertButton[]): Al
 }
 
 /**
- * Drop-in, beautifully branded replacement for React Native's Alert.alert.
- * Works seamlessly across Web, iOS, and Android.
+ * Drop-in branded replacement for React Native Alert.alert & window.confirm.
+ * Renders uniformly across Web, iOS, and Android using our Autobahn UI theme.
  */
 export function customAlert(
   title: string,
@@ -101,23 +100,18 @@ export function customAlert(
   buttons?: AlertButton[],
   explicitType?: AlertType
 ) {
-  try {
-    const resolvedButtons: AlertButton[] =
-      buttons && buttons.length > 0 ? buttons : [{ text: "OK", style: "default" }];
+  const resolvedButtons: AlertButton[] =
+    buttons && buttons.length > 0 ? buttons : [{ text: "OK", style: "default" }];
 
-    const type = explicitType || inferType(title, message, resolvedButtons);
+  const type = explicitType || inferType(title, message, resolvedButtons);
 
-    notify({
-      id: String(Date.now()),
-      title: title || "Notification",
-      message,
-      type,
-      buttons: resolvedButtons
-    });
-  } catch (err) {
-    // Fallback to native system alert if anything unexpected occurs
-    Alert.alert(title, message, buttons as any);
-  }
+  notify({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: title || "Notification",
+    message,
+    type,
+    buttons: resolvedButtons
+  });
 }
 
 export const showSuccess = (title: string, message?: string, onOk?: () => void) => {
@@ -151,54 +145,73 @@ export function CustomAlertModal() {
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
   const [current, setCurrent] = useState<AlertData | null>(null);
+  const activeIdRef = useRef<string | null>(null);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.95)).current;
+  const scaleAnim = useRef(new Animated.Value(0.94)).current;
   const isNativeDriver = Platform.OS !== "web";
 
-  const close = useCallback(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: isNativeDriver }),
-      Animated.timing(scaleAnim, { toValue: 0.95, duration: 150, useNativeDriver: isNativeDriver })
-    ]).start(() => {
-      setCurrent(null);
-    });
-  }, [fadeAnim, scaleAnim, isNativeDriver]);
+  const showAlert = useCallback(
+    (alert: AlertData) => {
+      activeIdRef.current = alert.id;
+      setCurrent(alert);
+      fadeAnim.setValue(0);
+      scaleAnim.setValue(0.94);
+      Animated.parallel([
+        Animated.timing(fadeAnim, { toValue: 1, duration: 180, useNativeDriver: isNativeDriver }),
+        Animated.spring(scaleAnim, { toValue: 1, friction: 8, tension: 75, useNativeDriver: isNativeDriver })
+      ]).start();
+    },
+    [fadeAnim, scaleAnim, isNativeDriver]
+  );
+
+  const close = useCallback(
+    (callback?: () => void) => {
+      const closingId = activeIdRef.current;
+      Animated.parallel([
+        Animated.timing(fadeAnim, { toValue: 0, duration: 130, useNativeDriver: isNativeDriver }),
+        Animated.timing(scaleAnim, { toValue: 0.94, duration: 130, useNativeDriver: isNativeDriver })
+      ]).start(() => {
+        if (activeIdRef.current === closingId) {
+          activeIdRef.current = null;
+          setCurrent(null);
+        }
+        if (callback) {
+          try {
+            callback();
+          } catch {
+            // Prevent action exceptions from crashing alert
+          }
+        }
+      });
+    },
+    [fadeAnim, scaleAnim, isNativeDriver]
+  );
 
   useEffect(() => {
     const handler: Listener = alert => {
       if (alert) {
-        setCurrent(alert);
-        fadeAnim.setValue(0);
-        scaleAnim.setValue(0.95);
-        Animated.parallel([
-          Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: isNativeDriver }),
-          Animated.spring(scaleAnim, { toValue: 1, friction: 8, tension: 70, useNativeDriver: isNativeDriver })
-        ]).start();
+        showAlert(alert);
       } else {
         close();
       }
     };
 
     listeners.add(handler);
+    if (pendingQueue.length > 0) {
+      const next = pendingQueue.shift();
+      if (next) showAlert(next);
+    }
+
     return () => {
       listeners.delete(handler);
     };
-  }, [close, fadeAnim, scaleAnim, isNativeDriver]);
+  }, [showAlert, close]);
 
   if (!current) return null;
 
   const handleAction = (btn: AlertButton) => {
-    close();
-    if (btn.onPress) {
-      setTimeout(() => {
-        try {
-          btn.onPress?.();
-        } catch (e) {
-          // Prevent action exceptions from crashing alert
-        }
-      }, 180);
-    }
+    close(btn.onPress);
   };
 
   const getIconConfig = () => {
@@ -207,41 +220,41 @@ export function CustomAlertModal() {
         return {
           name: "checkmark-circle" as const,
           color: colors.success || "#10B981",
-          bg: mode === "dark" ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5",
-          border: mode === "dark" ? "rgba(16, 185, 129, 0.3)" : "#A7F3D0"
+          bg: mode === "dark" ? "rgba(16, 185, 129, 0.16)" : "#ECFDF5",
+          border: mode === "dark" ? "rgba(16, 185, 129, 0.35)" : "#A7F3D0"
         };
       case "error":
         return {
           name: "alert-circle" as const,
           color: colors.primary || "#DC2626",
-          bg: mode === "dark" ? "rgba(239, 68, 68, 0.15)" : "#FEF2F2",
-          border: mode === "dark" ? "rgba(239, 68, 68, 0.3)" : "#FECACA"
+          bg: mode === "dark" ? "rgba(239, 68, 68, 0.16)" : "#FEF2F2",
+          border: mode === "dark" ? "rgba(239, 68, 68, 0.35)" : "#FECACA"
         };
       case "warning":
         return {
           name: "warning" as const,
           color: colors.warning || "#F59E0B",
-          bg: mode === "dark" ? "rgba(245, 158, 11, 0.15)" : "#FFFBEB",
-          border: mode === "dark" ? "rgba(245, 158, 11, 0.3)" : "#FDE68A"
+          bg: mode === "dark" ? "rgba(245, 158, 11, 0.16)" : "#FFFBEB",
+          border: mode === "dark" ? "rgba(245, 158, 11, 0.35)" : "#FDE68A"
         };
       case "info":
       default:
         return {
           name: "information-circle" as const,
           color: colors.info || "#3B82F6",
-          bg: mode === "dark" ? "rgba(59, 130, 246, 0.15)" : "#EFF6FF",
-          border: mode === "dark" ? "rgba(59, 130, 246, 0.3)" : "#BFDBFE"
+          bg: mode === "dark" ? "rgba(59, 130, 246, 0.16)" : "#EFF6FF",
+          border: mode === "dark" ? "rgba(59, 130, 246, 0.35)" : "#BFDBFE"
         };
     }
   };
 
   const iconCfg = getIconConfig();
-  const cardWidth = Math.min(width * 0.88, 380);
+  const cardWidth = Math.min(width * 0.9, 400);
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={close}>
+    <Modal visible transparent statusBarTranslucent animationType="none" onRequestClose={() => close()}>
       <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]}>
-        <Pressable style={styles.backdropDismiss} onPress={close} />
+        <Pressable style={styles.backdropDismiss} onPress={() => close()} />
         <Animated.View
           style={[
             styles.card,
@@ -253,7 +266,15 @@ export function CustomAlertModal() {
             }
           ]}
         >
-          {/* Top Decorative Icon */}
+          {/* Branded Top Accent Bar */}
+          <View style={[styles.accentBar, { backgroundColor: iconCfg.color }]} />
+
+          {/* Top Eyebrow Brand Label */}
+          <Text style={[styles.brandEyebrow, { color: colors.muted }]}>
+            AUTOESTIMATOR • MAHINDRA
+          </Text>
+
+          {/* Icon Badge */}
           <View
             style={[
               styles.iconWrapper,
@@ -316,7 +337,7 @@ export function CustomAlertModal() {
                       borderColor: btnBorder
                     },
                     current.buttons.length <= 2 && { flex: 1 },
-                    pressed && { opacity: 0.82 }
+                    pressed && { opacity: 0.84, transform: [{ scale: 0.99 }] }
                   ]}
                   accessibilityLabel={btn.text}
                 >
@@ -328,6 +349,7 @@ export function CustomAlertModal() {
                         fontWeight: isCancel ? "600" : "800"
                       }
                     ]}
+                    numberOfLines={1}
                   >
                     {btn.text}
                   </Text>
@@ -344,7 +366,7 @@ export function CustomAlertModal() {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(5, 10, 20, 0.72)",
+    backgroundColor: "rgba(5, 10, 20, 0.76)",
     alignItems: "center",
     justifyContent: "center",
     padding: 20
@@ -357,32 +379,48 @@ const styles = StyleSheet.create({
     bottom: 0
   },
   card: {
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
-    paddingTop: 26,
+    paddingTop: 22,
     paddingBottom: 22,
     paddingHorizontal: 22,
     alignItems: "center",
+    overflow: "hidden",
+    position: "relative",
     ...Platform.select({
       web: {
-        boxShadow: "0 20px 45px rgba(0, 0, 0, 0.45)"
+        boxShadow: "0 24px 55px rgba(0, 0, 0, 0.52)"
       },
       default: {
-        elevation: 12
+        elevation: 16
       }
     })
   },
+  accentBar: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 4
+  },
+  brandEyebrow: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+    marginBottom: 14,
+    marginTop: 4
+  },
   iconWrapper: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 14
   },
   title: {
-    fontSize: 17.5,
+    fontSize: 18,
     fontWeight: "800",
     textAlign: "center",
     letterSpacing: -0.3,
@@ -392,28 +430,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     textAlign: "center",
-    marginBottom: 20,
-    paddingHorizontal: 6
+    marginBottom: 22,
+    paddingHorizontal: 4
   },
   buttonsRow: {
     width: "100%",
     flexDirection: "row",
     gap: 10,
-    marginTop: 6
+    marginTop: 4
   },
   buttonsCol: {
     flexDirection: "column"
   },
   actionBtn: {
-    height: 44,
-    borderRadius: 12,
+    height: 46,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 16
   },
   actionBtnText: {
-    fontSize: 14.5,
+    fontSize: 14,
     letterSpacing: 0.2
   }
 });

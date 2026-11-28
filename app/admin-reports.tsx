@@ -48,7 +48,14 @@ export default function AdminReports() {
 
   // Enquiries by status
   const byStatus = useMemo(() => {
-    const counts = { new: 0, follow_up: 0, contacted: 0, closed: 0 };
+    const counts: Record<CustomerEnquiry["status"], number> = {
+      new: 0,
+      follow_up: 0,
+      contacted: 0,
+      closed: 0,
+      billed: 0,
+      reverted: 0
+    };
     items.forEach(i => {
       if (counts[i.status] !== undefined) counts[i.status] += 1;
       else counts.new += 1;
@@ -94,8 +101,8 @@ export default function AdminReports() {
 
           <View style={styles.kpiRow}>
             <View style={[styles.kpiCard, { backgroundColor: colors.surfaceSubtle }]}>
-              <Text style={[styles.kpiValue, { color: colors.ink }]}>{byStatus.closed}</Text>
-              <Text style={[styles.kpiLabel, { color: colors.success }]}>Won / Closed</Text>
+              <Text style={[styles.kpiValue, { color: colors.ink }]}>{byStatus.closed + byStatus.billed}</Text>
+              <Text style={[styles.kpiLabel, { color: colors.success }]}>Won / Billed</Text>
             </View>
             <View style={[styles.kpiCard, { backgroundColor: colors.surfaceSubtle }]}>
               <Text style={[styles.kpiValue, { color: colors.ink }]}>{byStatus.follow_up}</Text>

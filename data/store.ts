@@ -49,6 +49,13 @@ export type StockRecord = {
   accessoryName?: string;
 };
 
+export type EnquiryItem = {
+  accessoryId: string | number;
+  accessoryName?: string;
+  code?: string;
+  quantity: number;
+};
+
 export type CustomerEnquiry = {
   id: string;
   customerName: string;
@@ -58,18 +65,27 @@ export type CustomerEnquiry = {
   vehicleId: string | number;
   vehicleName?: string;
   accessoryIds: (string | number)[];
-  items?: { accessoryId: string | number; quantity: number }[];
+  items?: EnquiryItem[];
   subtotal: number;
   gst: number;
   total: number;
   discount?: number;
   createdAt: string;
-  status: "new" | "follow_up" | "contacted" | "closed";
+  status: "new" | "follow_up" | "contacted" | "closed" | "billed" | "reverted";
   followUpAt: string | null;
   followUpNotes: string;
   createdByUserId: string;
   createdByName: string;
   branchName?: string;
+};
+
+export type AccessoryPack = {
+  id: string;
+  name: string;
+  accessoryIds: string[];
+  icon?: string;
+  color?: string;
+  isCustom?: boolean;
 };
 
 export type UserRole = "super_admin" | "admin" | "user";
@@ -689,6 +705,194 @@ export async function deleteEnquiry(id: string): Promise<void> {
   try {
     await supabase.from("enquiries").delete().eq("id", id);
   } catch {}
+}
+
+// ---------------------- ACCESSORY PACKS ----------------------
+const PACKS_KEY = "autobahn-accessory-packs-v1";
+
+export async function loadAccessoryPacks(): Promise<AccessoryPack[]> {
+  return readList<AccessoryPack>(PACKS_KEY);
+}
+
+export async function saveAccessoryPack(pack: AccessoryPack): Promise<AccessoryPack[]> {
+  const current = await loadAccessoryPacks();
+  const updated = [pack, ...current.filter(p => p.id !== pack.id)];
+  await writeStored(PACKS_KEY, JSON.stringify(updated));
+  return updated;
+}
+
+export async function deleteAccessoryPack(id: string): Promise<AccessoryPack[]> {
+  const current = await loadAccessoryPacks();
+  const updated = current.filter(p => p.id !== id);
+  await writeStored(PACKS_KEY, JSON.stringify(updated));
+  return updated;
+}
+
+// ---------------------- BILLING & STOCK DEDUCTION / REVERT ----------------------
+export async function finalizeAndBillOrder(params: {
+  billId?: string;
+  customerName: string;
+  phone: string;
+  email?: string;
+  notes?: string;
+  vehicleId: string | number;
+  vehicleName: string;
+  items: EnquiryItem[];
+  subtotal: number;
+  gst: number;
+  total: number;
+  discount: number;
+  user: AppUser | null;
+}): Promise<CustomerEnquiry> {
+  const billId = params.billId?.trim() || `BILL-${Date.now().toString().slice(-6)}`;
+  const performedBy = params.user?.name || params.user?.email || "Staff";
+  const branchName =
+    params.user?.branchId === "b2"
+      ? "Autobahn Mahindra Kottayam"
+      : params.user?.branchId === "b3"
+      ? "Autobahn Mahindra CV Ambattkavu"
+      : "Autobahn Q1";
+
+  // 1. Deduct stock from stock_records for each billed item
+  const nowIso = new Date().toISOString();
+  const dateOnly = nowIso.slice(0, 10);
+  for (const item of params.items) {
+    const qty = Math.max(1, Number(item.quantity) || 1);
+    const stockDeduction: StockRecord = {
+      id: `OUT-${billId}-${String(item.accessoryId)}-${Math.random().toString(36).slice(2, 5)}`,
+      accessoryId: item.accessoryId,
+      accessoryName: item.accessoryName || `Accessory #${item.accessoryId}`,
+      quantity: -qty,
+      supplier: `Billed to ${params.customerName.trim()}`,
+      receivedAt: dateOnly,
+      reference: billId,
+      notes: `Finalized & Billed (${billId}) by ${performedBy}`
+    };
+    await saveStock(stockDeduction);
+  }
+
+  // 2. Also mirror OUT deduction in stockManagement assets & transactions if matching asset exists
+  try {
+    const { loadAssets, recordTransaction, generateId } = await import("./stockManagement");
+    const assets = await loadAssets();
+    for (const item of params.items) {
+      const qty = Math.max(1, Number(item.quantity) || 1);
+      const match = assets.find(
+        a =>
+          (item.code && a.code.toLowerCase() === item.code.toLowerCase()) ||
+          (item.accessoryName && a.name.toLowerCase() === item.accessoryName.toLowerCase())
+      );
+      if (match) {
+        await recordTransaction({
+          id: generateId("tx"),
+          assetId: match.id,
+          type: "OUT",
+          quantity: qty,
+          reference: billId,
+          notes: `Finalized & Billed for ${params.customerName.trim()}`,
+          performedBy,
+          performedAt: nowIso
+        });
+      }
+    }
+  } catch {}
+
+  // 3. Persist finalized bill record in enquiries
+  const enquiry: CustomerEnquiry = {
+    id: billId,
+    customerName: params.customerName.trim(),
+    phone: params.phone.trim(),
+    email: params.email?.trim() || "",
+    notes: params.notes?.trim() || `Finalized & Billed (${billId}) • Stock deducted for ${params.items.length} line item(s).`,
+    vehicleId: params.vehicleId,
+    vehicleName: params.vehicleName,
+    accessoryIds: params.items.map(i => i.accessoryId),
+    items: params.items,
+    subtotal: params.subtotal,
+    gst: params.gst,
+    total: params.total,
+    discount: params.discount,
+    createdAt: nowIso,
+    status: "billed",
+    followUpAt: null,
+    followUpNotes: `Billed & stock deducted on ${dateOnly} by ${performedBy}.`,
+    createdByUserId: params.user?.id || "staff",
+    createdByName: performedBy,
+    branchName
+  };
+
+  await saveEnquiry(enquiry);
+  return enquiry;
+}
+
+export async function revertBilledOrderStock(
+  enquiry: CustomerEnquiry,
+  manager: AppUser | null
+): Promise<CustomerEnquiry> {
+  if (enquiry.status !== "billed") {
+    return enquiry;
+  }
+
+  const performedBy = manager?.name || manager?.email || "Manager";
+  const nowIso = new Date().toISOString();
+  const dateOnly = nowIso.slice(0, 10);
+  const revRef = `REV-${enquiry.id}`;
+
+  const itemsToRevert: EnquiryItem[] =
+    enquiry.items && enquiry.items.length > 0
+      ? enquiry.items
+      : enquiry.accessoryIds.map(id => ({ accessoryId: id, quantity: 1 }));
+
+  // 1. Restore exact stock quantities to stock_records
+  for (const item of itemsToRevert) {
+    const qty = Math.max(1, Number(item.quantity) || 1);
+    const stockRestore: StockRecord = {
+      id: `REV-${enquiry.id}-${String(item.accessoryId)}-${Math.random().toString(36).slice(2, 5)}`,
+      accessoryId: item.accessoryId,
+      accessoryName: item.accessoryName || `Accessory #${item.accessoryId}`,
+      quantity: qty,
+      supplier: `Stock Reverted (${enquiry.customerName})`,
+      receivedAt: dateOnly,
+      reference: revRef,
+      notes: `Reverted bill ${enquiry.id} by ${performedBy}`
+    };
+    await saveStock(stockRestore);
+  }
+
+  // 2. Mirror IN reversal in stockManagement assets & transactions
+  try {
+    const { loadAssets, recordTransaction, generateId } = await import("./stockManagement");
+    const assets = await loadAssets();
+    for (const item of itemsToRevert) {
+      const qty = Math.max(1, Number(item.quantity) || 1);
+      const match = assets.find(
+        a =>
+          (item.code && a.code.toLowerCase() === item.code.toLowerCase()) ||
+          (item.accessoryName && a.name.toLowerCase() === item.accessoryName.toLowerCase())
+      );
+      if (match) {
+        await recordTransaction({
+          id: generateId("tx"),
+          assetId: match.id,
+          type: "IN",
+          quantity: qty,
+          reference: revRef,
+          notes: `Manager stock revert for ${enquiry.id} (${enquiry.customerName})`,
+          performedBy,
+          performedAt: nowIso
+        });
+      }
+    }
+  } catch {}
+
+  // 3. Update order status to reverted
+  const updated: CustomerEnquiry = {
+    ...enquiry,
+    status: "reverted",
+    followUpNotes: `${enquiry.followUpNotes ? enquiry.followUpNotes + "\n" : ""}Reverted back to stock on ${dateOnly} by ${performedBy} (Ref: ${revRef}).`
+  };
+  await saveEnquiry(updated);
+  return updated;
 }
 
 export type UserPresence = {
