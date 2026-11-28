@@ -382,20 +382,7 @@ export function Navbar({
               </View>
             ) : (
               <Pressable onPress={() => router.replace("/")} style={styles.centerBrandPressable}>
-                <BrandLogo compact lightMode={mode === "light"} size="sm" />
-                <View style={styles.centerBrandTextCol}>
-                  <Text
-                    style={[styles.pillBrandTitle, { color: colors.ink }]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.85}
-                  >
-                    AUTOESTIMATOR
-                  </Text>
-                  <Text style={[styles.pillBrandSub, { color: colors.primary }]} numberOfLines={1}>
-                    MAHINDRA
-                  </Text>
-                </View>
+                <BrandLogo lightMode={mode === "light"} size="sm" />
               </Pressable>
             )}
           </View>
@@ -688,31 +675,10 @@ const styles = StyleSheet.create({
     marginTop: 1
   },
   centerBrandPressable: {
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 7
-  },
-  centerBrandTextCol: {
-    alignItems: "flex-start",
-    justifyContent: "center"
-  },
-  pillBrandTitle: {
-    fontSize: 12.5,
-    fontWeight: "900",
-    letterSpacing: 1.5,
-    lineHeight: 14,
-    ...Platform.select({
-      android: {
-        includeFontPadding: false
-      }
-    })
-  },
-  pillBrandSub: {
-    fontSize: 8.5,
-    fontWeight: "800",
-    letterSpacing: 2.6,
-    lineHeight: 11,
-    textTransform: "uppercase" as const
+    maxWidth: 160,
+    height: 36,
+    overflow: "hidden"
   }
 });
