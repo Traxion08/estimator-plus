@@ -229,20 +229,22 @@ export default function AdminUsers() {
         rightAction={
           canManageUsers ? (
             <View style={styles.headerActionRow}>
-              <Pressable
-                style={[styles.headerBranchBtn, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}
-                onPress={() => router.push("/admin-branches")}
-              >
-                <Ionicons name="business-outline" size={15} color={colors.primary} />
-                {isDesktop && <Text style={[styles.headerBranchBtnText, { color: colors.primary }]}>Manage Branches</Text>}
-              </Pressable>
+              {isDesktop && (
+                <Pressable
+                  style={[styles.headerBranchBtn, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}
+                  onPress={() => router.push("/admin-branches")}
+                >
+                  <Ionicons name="business-outline" size={15} color={colors.primary} />
+                  <Text style={[styles.headerBranchBtnText, { color: colors.primary }]}>Manage Branches</Text>
+                </Pressable>
+              )}
 
               <Pressable
                 style={[styles.addToggleBtn, { backgroundColor: colors.primary }]}
                 onPress={() => setShowAddForm(v => !v)}
               >
                 <Ionicons name={showAddForm ? "close" : "person-add"} size={16} color="#FFFFFF" />
-                <Text style={styles.addToggleBtnText}>{showAddForm ? "Cancel" : "Add Staff"}</Text>
+                <Text style={styles.addToggleBtnText}>{showAddForm ? "Cancel" : isDesktop ? "Add Staff" : "Add"}</Text>
               </Pressable>
             </View>
           ) : null

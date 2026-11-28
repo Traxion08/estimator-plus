@@ -21,13 +21,13 @@ interface BottomBarProps {
   enquiriesBadge?: number;
 }
 
-type QuickModule = {
+type SpeedDialAction = {
   id: string;
   label: string;
-  sub: string;
   route: string;
   icon: keyof typeof Ionicons.glyphMap;
-  tint: string;
+  pillBg: string;
+  iconColor: string;
   badge?: number;
 };
 
@@ -38,7 +38,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const scaleAnim = useRef(new Animated.Value(0.92)).current;
+  const slideAnim = useRef(new Animated.Value(28)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const plusRotateAnim = useRef(new Animated.Value(0)).current;
   const isNative = Platform.OS !== "web";
@@ -52,8 +52,8 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
       }),
       ...(menuOpen
         ? [
-            Animated.spring(scaleAnim, {
-              toValue: 1,
+            Animated.spring(slideAnim, {
+              toValue: 0,
               friction: 8,
               tension: 85,
               useNativeDriver: isNative
@@ -65,21 +65,20 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
             })
           ]
         : [
-            Animated.timing(scaleAnim, {
-              toValue: 0.92,
-              duration: 140,
+            Animated.timing(slideAnim, {
+              toValue: 28,
+              duration: 130,
               useNativeDriver: isNative
             }),
             Animated.timing(opacityAnim, {
               toValue: 0,
-              duration: 140,
+              duration: 130,
               useNativeDriver: isNative
             })
           ])
     ]).start();
-  }, [menuOpen, scaleAnim, opacityAnim, plusRotateAnim, isNative]);
+  }, [menuOpen, slideAnim, opacityAnim, plusRotateAnim, isNative]);
 
-  // Close launcher if route changes
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
@@ -145,124 +144,126 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
     [canAccessAdmin, canAccessEnquiries, canStaffStock, enquiriesBadge]
   );
 
-  const quickModules = useMemo<QuickModule[]>(() => {
-    const list: QuickModule[] = [
-      {
-        id: "estimate",
-        label: "New Estimate",
-        sub: "Quote & finalize bill",
-        route: "/estimate",
-        icon: "calculator-outline",
-        tint: "#EF4444"
-      },
-      {
-        id: "enquiry",
-        label: "New Enquiry",
-        sub: "Log customer lead",
-        route: "/enquiry",
-        icon: "person-add-outline",
-        tint: "#6366F1"
-      }
-    ];
+  // Google-Drive-style vertical Speed Dial pills (top -> bottom ascending from "+")
+  const speedDialActions = useMemo<SpeedDialAction[]>(() => {
+    const items: SpeedDialAction[] = [];
 
-    if (canAccessEnquiries) {
-      list.push({
-        id: "enquiries",
-        label: "Enquiries",
-        sub: "Quotes & reverts",
-        route: "/enquiries",
-        icon: "document-text-outline",
-        tint: "#3B82F6",
-        badge: enquiriesBadge
+    if (isSuperAdmin) {
+      items.push({
+        id: "admin",
+        label: "Admin Console",
+        route: "/admin",
+        icon: "shield-checkmark-outline",
+        pillBg: "#1E293B",
+        iconColor: "#F8FAFC"
       });
-    }
-
-    if (isSuperAdmin || user?.canManageStock) {
-      list.push({
-        id: "stock",
-        label: "Stock & Inventory",
-        sub: "Warehouse counts",
-        route: "/admin-stock",
-        icon: "cube-outline",
-        tint: "#F59E0B"
-      });
-    }
-
-    if (isSuperAdmin || (user?.role === "admin" && user?.canManageStock)) {
-      list.push({
-        id: "assets",
-        label: "Asset Master",
-        sub: "Parts & segments",
-        route: "/admin-assets",
-        icon: "layers-outline",
-        tint: "#0EA5E9"
-      });
-    }
-
-    if (isSuperAdmin || user?.canManageAccessoryPrices) {
-      list.push({
-        id: "accessories",
-        label: "Accessory Master",
-        sub: "Catalog & GST",
-        route: "/admin-accessories",
-        icon: "construct-outline",
-        tint: "#F43F5E"
-      });
-    }
-
-    if (isSuperAdmin || user?.role === "admin") {
-      list.push({
-        id: "vehicles",
-        label: "Vehicle Master",
-        sub: "Mahindra fleet",
-        route: "/admin-vehicles",
-        icon: "car-sport-outline",
-        tint: "#14B8A6"
-      });
-    }
-
-    if (isSuperAdmin || user?.canViewReports) {
-      list.push({
-        id: "reports",
-        label: "Analytics",
-        sub: "Sales & pipeline",
-        route: "/admin-reports",
-        icon: "bar-chart-outline",
-        tint: "#EC4899"
+      items.push({
+        id: "branches",
+        label: "Branches",
+        route: "/admin-branches",
+        icon: "business-outline",
+        pillBg: "#1E293B",
+        iconColor: "#38BDF8"
       });
     }
 
     if (isSuperAdmin || user?.canViewUsers) {
-      list.push({
+      items.push({
         id: "users",
         label: "Staff & Users",
-        sub: "Access & logins",
         route: "/admin-users",
         icon: "people-outline",
-        tint: "#A855F7"
+        pillBg: "#1E293B",
+        iconColor: "#C084FC"
       });
     }
 
-    if (isSuperAdmin) {
-      list.push({
-        id: "branches",
-        label: "Branches",
-        sub: "Showrooms & cities",
-        route: "/admin-branches",
-        icon: "business-outline",
-        tint: "#06B6D4"
-      });
-      list.push({
-        id: "admin",
-        label: "Admin Console",
-        sub: "Master controls",
-        route: "/admin",
-        icon: "shield-checkmark-outline",
-        tint: "#94A3B8"
+    if (isSuperAdmin || user?.canViewReports) {
+      items.push({
+        id: "reports",
+        label: "Analytics & Reports",
+        route: "/admin-reports",
+        icon: "bar-chart-outline",
+        pillBg: "#1E293B",
+        iconColor: "#F472B6"
       });
     }
 
-    return list;
+    if (isSuperAdmin || user?.role === "admin") {
+      items.push({
+        id: "vehicles",
+        label: "Vehicle Master",
+        route: "/admin-vehicles",
+        icon: "car-sport-outline",
+        pillBg: "#1E293B",
+        iconColor: "#2DD4BF"
+      });
+    }
+
+    if (isSuperAdmin || user?.canManageAccessoryPrices) {
+      items.push({
+        id: "accessories",
+        label: "Accessory Master",
+        route: "/admin-accessories",
+        icon: "construct-outline",
+        pillBg: "#1E293B",
+        iconColor: "#FB7185"
+      });
+    }
+
+    if (isSuperAdmin || (user?.role === "admin" && user?.canManageStock)) {
+      items.push({
+        id: "assets",
+        label: "Asset Master",
+        route: "/admin-assets",
+        icon: "layers-outline",
+        pillBg: "#1E293B",
+        iconColor: "#60A5FA"
+      });
+    }
+
+    if (isSuperAdmin || user?.canManageStock) {
+      items.push({
+        id: "stock",
+        label: "Stock & Inventory",
+        route: "/admin-stock",
+        icon: "cube-outline",
+        pillBg: "#1E293B",
+        iconColor: "#FBBF24"
+      });
+    }
+
+    if (canAccessEnquiries) {
+      items.push({
+        id: "enquiries",
+        label: "Customer Enquiries",
+        route: "/enquiries",
+        icon: "document-text-outline",
+        pillBg: "#1E3A5F",
+        iconColor: "#93C5FD",
+        badge: enquiriesBadge
+      });
+    }
+
+    items.push({
+      id: "enquiry",
+      label: "New Enquiry",
+      route: "/enquiry",
+      icon: "person-add-outline",
+      pillBg: "#1E3A5F",
+      iconColor: "#A5B4FC"
+    });
+
+    items.push({
+      id: "estimate",
+      label: "New Estimate",
+      route: "/estimate",
+      icon: "calculator-outline",
+      pillBg: "#DC2626",
+      iconColor: "#FFFFFF"
+    });
+
+    return items;
   }, [user, isSuperAdmin, canAccessEnquiries, enquiriesBadge]);
 
   // Hide on desktop since Navbar provides top navigation
@@ -278,13 +279,6 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
     outputRange: ["0deg", "45deg"]
   });
 
-  const roleBadgeLabel =
-    user?.role === "super_admin"
-      ? "SUPER ADMIN"
-      : user?.role === "admin"
-      ? "MANAGER"
-      : "STAFF";
-
   const handleOpenModule = (route: string) => {
     setMenuOpen(false);
     router.push(route as any);
@@ -292,7 +286,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
 
   return (
     <>
-      {/* Quick-Modules Floating Popover Menu triggered by "+" */}
+      {/* Material Speed-Dial Vertical Pill Menu triggered by "+" */}
       <Modal
         visible={menuOpen}
         transparent
@@ -304,88 +298,67 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
           <Pressable
             style={styles.modalBackdrop}
             onPress={() => setMenuOpen(false)}
-            accessibilityLabel="Close quick modules menu"
+            accessibilityLabel="Close modules menu"
           />
 
           <Animated.View
+            pointerEvents="box-none"
             style={[
-              styles.launcherCard,
+              styles.speedDialContainer,
               {
-                bottom: bottomOffset + 74,
-                backgroundColor: dockBg,
-                borderColor: dockBorder,
+                bottom: bottomOffset,
                 opacity: opacityAnim,
-                transform: [{ scale: scaleAnim }]
+                transform: [{ translateY: slideAnim }]
               }
             ]}
           >
-            <View style={styles.launcherTopAccent} />
-
-            <View style={styles.launcherHeader}>
-              <View style={styles.launcherTitleRow}>
-                <View style={styles.crimsonDot} />
-                <Text style={styles.launcherTitle}>Quick Modules</Text>
-                <View style={styles.rolePill}>
-                  <Text style={styles.rolePillText}>{roleBadgeLabel}</Text>
-                </View>
-              </View>
-              <Pressable
-                onPress={() => setMenuOpen(false)}
-                style={styles.launcherCloseBtn}
-                hitSlop={8}
-                accessibilityLabel="Dismiss quick modules"
-              >
-                <Ionicons name="close" size={16} color="#94A3B8" />
-              </Pressable>
-            </View>
-
+            {/* Right-aligned vertical stack of self-contained pill buttons */}
             <ScrollView
-              style={styles.launcherScroll}
-              contentContainerStyle={styles.launcherGrid}
+              style={styles.speedDialScroll}
+              contentContainerStyle={styles.speedDialStack}
               showsVerticalScrollIndicator={false}
             >
-              {quickModules.map(mod => {
-                const isCurrent =
-                  mod.route === "/" ? pathname === "/" : pathname === mod.route;
+              {speedDialActions.map(action => {
+                const isCurrent = pathname === action.route;
                 return (
                   <Pressable
-                    key={mod.id}
-                    onPress={() => handleOpenModule(mod.route)}
+                    key={action.id}
+                    onPress={() => handleOpenModule(action.route)}
                     style={({ pressed }) => [
-                      styles.moduleTile,
-                      isCurrent && styles.moduleTileActive,
-                      pressed && { opacity: 0.78, transform: [{ scale: 0.98 }] }
+                      styles.speedDialPill,
+                      { backgroundColor: action.pillBg },
+                      isCurrent && styles.speedDialPillActive,
+                      pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }
                     ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={action.label}
                   >
-                    <View
-                      style={[
-                        styles.moduleTileIcon,
-                        { backgroundColor: `${mod.tint}22`, borderColor: `${mod.tint}44` }
-                      ]}
-                    >
-                      <Ionicons name={mod.icon} size={19} color={mod.tint} />
-                    </View>
-                    <View style={styles.moduleTileBody}>
-                      <View style={styles.moduleLabelRow}>
-                        <Text style={styles.moduleTileLabel} numberOfLines={1}>
-                          {mod.label}
+                    <Ionicons name={action.icon} size={19} color={action.iconColor} />
+                    <Text style={styles.speedDialLabel}>{action.label}</Text>
+                    {action.badge && action.badge > 0 ? (
+                      <View style={styles.speedDialBadge}>
+                        <Text style={styles.speedDialBadgeText}>
+                          {action.badge > 99 ? "99+" : action.badge}
                         </Text>
-                        {mod.badge && mod.badge > 0 ? (
-                          <View style={styles.tileBadge}>
-                            <Text style={styles.tileBadgeText}>
-                              {mod.badge > 99 ? "99+" : mod.badge}
-                            </Text>
-                          </View>
-                        ) : null}
                       </View>
-                      <Text style={styles.moduleTileSub} numberOfLines={1}>
-                        {mod.sub}
-                      </Text>
-                    </View>
+                    ) : null}
                   </Pressable>
                 );
               })}
             </ScrollView>
+
+            {/* Bottom-right Circular Close ("X") Button aligned cleanly like Drive speed dial */}
+            <Pressable
+              onPress={() => setMenuOpen(false)}
+              style={({ pressed }) => [
+                styles.speedDialCloseCircle,
+                pressed && { transform: [{ scale: 0.93 }], opacity: 0.9 }
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Close quick modules"
+            >
+              <Ionicons name="close" size={24} color="#0F172A" />
+            </Pressable>
           </Animated.View>
         </View>
       </Modal>
@@ -454,7 +427,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
             style={[styles.neckBridge, { backgroundColor: dockBg }]}
           />
 
-          {/* Attached Circular Obsidian Ring + Crimson "+" Quick-Modules Toggle */}
+          {/* Attached Circular Obsidian Ring + Crimson "+" Speed-Dial Trigger */}
           <View
             style={[
               styles.fabHalo,
@@ -486,11 +459,9 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
 }
 
 const styles = StyleSheet.create({
-  /* Modal Popover */
+  /* Speed-Dial Modal Overlay */
   modalRoot: {
-    flex: 1,
-    justifyContent: "flex-end",
-    alignItems: "center"
+    flex: 1
   },
   modalBackdrop: {
     position: "absolute",
@@ -498,150 +469,91 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "rgba(2, 6, 23, 0.56)"
+    backgroundColor: "rgba(2, 6, 23, 0.72)"
   },
-  launcherCard: {
+  speedDialContainer: {
     position: "absolute",
-    width: "92%",
-    maxWidth: 420,
-    maxHeight: 420,
-    borderRadius: 24,
+    right: 18,
+    left: 18,
+    alignItems: "flex-end",
+    zIndex: 200
+  },
+  speedDialScroll: {
+    maxHeight: 520,
+    marginBottom: 14,
+    width: "100%"
+  },
+  speedDialStack: {
+    alignItems: "flex-end",
+    gap: 10,
+    paddingVertical: 4
+  },
+  speedDialPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 18,
+    borderRadius: 18,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-    overflow: "hidden",
+    borderColor: "rgba(255, 255, 255, 0.12)",
     ...Platform.select({
       web: {
-        boxShadow: "0 20px 48px rgba(0, 0, 0, 0.52)"
+        boxShadow: "0 8px 22px rgba(0, 0, 0, 0.35)",
+        cursor: "pointer" as any
       },
       default: {
         shadowColor: "#000000",
-        shadowOpacity: 0.45,
-        shadowRadius: 22,
-        shadowOffset: { width: 0, height: 10 },
-        elevation: 16
+        shadowOpacity: 0.34,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 5 },
+        elevation: 8
       }
     })
   },
-  launcherTopAccent: {
-    width: 48,
-    height: 3,
-    borderBottomLeftRadius: 4,
-    borderBottomRightRadius: 4,
-    backgroundColor: "#DC2626",
-    alignSelf: "center",
-    marginBottom: 10
+  speedDialPillActive: {
+    borderColor: "rgba(255, 255, 255, 0.45)"
   },
-  launcherHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-    paddingHorizontal: 4
-  },
-  launcherTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8
-  },
-  crimsonDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: "#EF4444"
-  },
-  launcherTitle: {
+  speedDialLabel: {
     color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "800",
-    letterSpacing: 0.2
+    fontSize: 14.5,
+    fontWeight: "700",
+    letterSpacing: 0.1
   },
-  rolePill: {
-    backgroundColor: "rgba(239, 68, 68, 0.16)",
-    borderWidth: 1,
-    borderColor: "rgba(239, 68, 68, 0.32)",
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6
-  },
-  rolePillText: {
-    color: "#FCA5A5",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 0.7
-  },
-  launcherCloseBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+  speedDialBadge: {
+    backgroundColor: "#EF4444",
+    borderRadius: 9,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 5,
     alignItems: "center",
     justifyContent: "center"
   },
-  launcherScroll: {
-    maxHeight: 340
+  speedDialBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "900"
   },
-  launcherGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8
-  },
-  moduleTile: {
-    width: "48.6%",
-    flexGrow: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 10,
-    borderRadius: 14,
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)"
-  },
-  moduleTileActive: {
-    borderColor: "rgba(239, 68, 68, 0.55)",
-    backgroundColor: "rgba(239, 68, 68, 0.12)"
-  },
-  moduleTileIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    borderWidth: 1,
+  speedDialCloseCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#E2E8F0",
     alignItems: "center",
     justifyContent: "center",
-    flexShrink: 0
-  },
-  moduleTileBody: {
-    flex: 1,
-    minWidth: 0
-  },
-  moduleLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4
-  },
-  moduleTileLabel: {
-    color: "#F8FAFC",
-    fontSize: 12.5,
-    fontWeight: "800",
-    flexShrink: 1
-  },
-  moduleTileSub: {
-    color: "#94A3B8",
-    fontSize: 10,
-    fontWeight: "600",
-    marginTop: 1
-  },
-  tileBadge: {
-    backgroundColor: "#DC2626",
-    borderRadius: 6,
-    paddingHorizontal: 4,
-    paddingVertical: 1
-  },
-  tileBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 8.5,
-    fontWeight: "900"
+    ...Platform.select({
+      web: {
+        boxShadow: "0 10px 26px rgba(0, 0, 0, 0.4)",
+        cursor: "pointer" as any
+      },
+      default: {
+        shadowColor: "#000000",
+        shadowOpacity: 0.38,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 6 },
+        elevation: 12
+      }
+    })
   },
 
   /* Dock Pill + Attached Circle */

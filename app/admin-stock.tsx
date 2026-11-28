@@ -286,17 +286,83 @@ export default function AdminStock() {
         showBack
         scrollY={scrollY}
         rightAction={
-          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-            {/* Download Excel Template */}
+          isDesktop ? (
+            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              {/* Download Excel Template */}
+              <Pressable
+                style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                onPress={downloadInventoryExcelTemplate}
+              >
+                <Ionicons name="document-text-outline" size={14} color={colors.ink} />
+                <Text style={[styles.actionBtnText, { color: colors.ink }]}>Template</Text>
+              </Pressable>
+
+              {/* Import Excel */}
+              <Pressable
+                style={[styles.actionBtn, { backgroundColor: "#10B981", borderColor: "#059669" }]}
+                onPress={handleTriggerExcelImport}
+                disabled={isParsingExcel}
+              >
+                {isParsingExcel ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Ionicons name="cloud-upload-outline" size={14} color="#FFFFFF" />
+                    <Text style={[styles.actionBtnText, { color: "#FFFFFF" }]}>Import Excel</Text>
+                  </>
+                )}
+              </Pressable>
+
+              {/* Export Excel */}
+              <Pressable
+                style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                onPress={() => exportInventoryToExcel(accessoryList, stockTotals)}
+              >
+                <Ionicons name="download-outline" size={14} color={colors.ink} />
+                <Text style={[styles.actionBtnText, { color: colors.ink }]}>Export</Text>
+              </Pressable>
+
+              {/* Inward Form Toggle */}
+              <Pressable
+                style={[styles.inwardBtn, { backgroundColor: colors.primary }]}
+                onPress={() => setShowInwardForm(v => !v)}
+              >
+                <Ionicons name={showInwardForm ? "close" : "add"} size={16} color="#FFFFFF" />
+                <Text style={styles.inwardBtnText}>{showInwardForm ? "Cancel" : "Receive Stock"}</Text>
+              </Pressable>
+            </View>
+          ) : (
             <Pressable
-              style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+              style={[styles.inwardBtn, { backgroundColor: colors.primary, paddingHorizontal: 10, paddingVertical: 6 }]}
+              onPress={() => setShowInwardForm(v => !v)}
+              hitSlop={6}
+            >
+              <Ionicons name={showInwardForm ? "close" : "add"} size={16} color="#FFFFFF" />
+              <Text style={[styles.inwardBtnText, { fontSize: 11.5 }]}>{showInwardForm ? "Close" : "Inward"}</Text>
+            </Pressable>
+          )
+        }
+      />
+
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[
+          styles.scrollContainer,
+          !isDesktop && { paddingTop: headerSpacer, paddingBottom: 108 },
+          isDesktop && styles.desktopContainer
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {!isDesktop && (
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+            <Pressable
+              style={[styles.actionBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
               onPress={downloadInventoryExcelTemplate}
             >
               <Ionicons name="document-text-outline" size={14} color={colors.ink} />
               <Text style={[styles.actionBtnText, { color: colors.ink }]}>Template</Text>
             </Pressable>
-
-            {/* Import Excel */}
             <Pressable
               style={[styles.actionBtn, { backgroundColor: "#10B981", borderColor: "#059669" }]}
               onPress={handleTriggerExcelImport}
@@ -311,38 +377,15 @@ export default function AdminStock() {
                 </>
               )}
             </Pressable>
-
-            {/* Export Excel */}
             <Pressable
-              style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+              style={[styles.actionBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
               onPress={() => exportInventoryToExcel(accessoryList, stockTotals)}
             >
               <Ionicons name="download-outline" size={14} color={colors.ink} />
               <Text style={[styles.actionBtnText, { color: colors.ink }]}>Export</Text>
             </Pressable>
-
-            {/* Inward Form Toggle */}
-            <Pressable
-              style={[styles.inwardBtn, { backgroundColor: colors.primary }]}
-              onPress={() => setShowInwardForm(v => !v)}
-            >
-              <Ionicons name={showInwardForm ? "close" : "add"} size={16} color="#FFFFFF" />
-              <Text style={styles.inwardBtnText}>{showInwardForm ? "Cancel" : "Receive Stock"}</Text>
-            </Pressable>
           </View>
-        }
-      />
-
-      <Animated.ScrollView
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        contentContainerStyle={[
-          styles.scrollContainer,
-          !isDesktop && { paddingTop: headerSpacer, paddingBottom: 108 },
-          isDesktop && styles.desktopContainer
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
+        )}
         {/* Inventory High-Level KPI Header */}
         <View style={styles.kpiRow}>
           <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
