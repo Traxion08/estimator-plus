@@ -6,6 +6,7 @@ import {
   Text,
   StyleSheet,
   Pressable,
+  Animated,
   ScrollView,
   Platform,
   TextInput,
@@ -28,7 +29,7 @@ import {
   AppUser,
   subscribeToRealtime
 } from "../data/store";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation } from "../lib/QuotationPdf";
@@ -36,7 +37,7 @@ import { formatINR, printQuotation } from "../lib/QuotationPdf";
 export default function Enquiries() {
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
   const isTablet = width >= 640;
 
   const [user, setUser] = useState<AppUser | null>(null);
@@ -249,6 +250,7 @@ export default function Enquiries() {
         user={user}
         title="Customer Enquiries"
         showBack
+        scrollY={scrollY}
         rightAction={
           <Pressable
             style={({ pressed }) => [
@@ -264,9 +266,12 @@ export default function Enquiries() {
         }
       />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
+          !isDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}
@@ -574,7 +579,7 @@ export default function Enquiries() {
             })}
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <BottomBar user={user} enquiriesBadge={dueCount} />
     </View>

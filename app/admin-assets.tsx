@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
 import {
   Alert,
+  Animated,
   Modal,
   Platform,
   Pressable,
@@ -9,8 +10,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  View,
-  useWindowDimensions
+  View
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -26,7 +26,7 @@ import {
 } from "../data/stockManagement";
 import { AppUser, loadSession } from "../data/store";
 import { useTheme } from "../lib/Theme";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { formatINR } from "../lib/QuotationPdf";
@@ -36,8 +36,7 @@ const CATEGORIES = ["Interior", "Exterior", "Electronics", "Protection", "Stylin
 
 export default function AdminAssets() {
   const { colors, mode } = useTheme();
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [allowed, setAllowed] = useState(false);
@@ -243,10 +242,12 @@ export default function AdminAssets() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Navbar user={user} title="Asset & Stock Master" showBack />
+      <Navbar user={user} title="Asset & Stock Master" showBack scrollY={scrollY} />
 
-      <ScrollView
-        contentContainerStyle={[styles.container, isDesktop && styles.desktopContainer]}
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[styles.container, !isDesktop && { paddingTop: headerSpacer }, isDesktop && styles.desktopContainer]}
         showsVerticalScrollIndicator={false}
       >
         {/* KPI Summary Cards */}
@@ -450,7 +451,7 @@ export default function AdminAssets() {
             );
           })
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Add / Edit Modal */}
       <Modal visible={showModal} transparent animationType="slide">

@@ -5,7 +5,7 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ScrollView,
+  Animated,
   useWindowDimensions,
   Platform,
   Linking
@@ -26,7 +26,7 @@ import {
   subscribeToRealtime
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR } from "../lib/QuotationPdf";
 import { BrandLogo } from "../lib/BrandLogo";
@@ -34,7 +34,7 @@ import { BrandLogo } from "../lib/BrandLogo";
 export default function Home() {
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
   const isTablet = width >= 640;
 
   const [user, setUser] = useState<AppUser | null>(null);
@@ -95,12 +95,15 @@ export default function Home() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <StatusBar style={mode === "dark" ? "light" : "dark"} />
-      <Navbar user={user} />
+      <StatusBar style={mode === "dark" ? "light" : "dark"} translucent backgroundColor="transparent" />
+      <Navbar user={user} scrollY={scrollY} />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContent,
+          !isDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopScrollContent
         ]}
         showsVerticalScrollIndicator={false}
@@ -483,7 +486,7 @@ export default function Home() {
             </View>
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <BottomBar user={user} enquiriesBadge={dueFollowUps.length} />
     </View>

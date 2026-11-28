@@ -5,10 +5,9 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ScrollView,
+  Animated,
   TextInput,
   Alert,
-  useWindowDimensions,
   Platform
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -22,14 +21,13 @@ import {
   loadUsers
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 
 export default function AdminBranches() {
   const { colors, mode } = useTheme();
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -151,6 +149,7 @@ export default function AdminBranches() {
         user={currentUser}
         title="Dealership Showroom Branches"
         showBack
+        scrollY={scrollY}
         rightAction={
           <Pressable
             style={[styles.addToggleBtn, { backgroundColor: colors.primary }]}
@@ -162,9 +161,12 @@ export default function AdminBranches() {
         }
       />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
+          !isDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}
@@ -434,7 +436,7 @@ export default function AdminBranches() {
             );
           })}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       <BottomBar user={currentUser} />
     </View>

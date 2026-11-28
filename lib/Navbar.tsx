@@ -1,5 +1,14 @@
-import React from "react";
-import { View, Text, StyleSheet, Pressable, useWindowDimensions, Platform, StatusBar as RNStatusBar } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  useWindowDimensions,
+  Platform,
+  StatusBar as RNStatusBar,
+  Animated
+} from "react-native";
 import { router, usePathname } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,6 +24,46 @@ interface NavbarProps {
   showBack?: boolean;
   onBackPress?: () => void;
   rightAction?: React.ReactNode;
+  scrollY?: Animated.Value;
+}
+
+/**
+ * Shared scroll-fade controller for screens using the floating centered mobile header.
+ * Returns `scrollY` (pass to `<Navbar scrollY={scrollY} />`), `onScroll` + `headerSpacer`
+ * (pass to outer `<Animated.ScrollView>`), and `isDesktop`.
+ */
+export function useFloatingHeader() {
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+
+  const cameraTopClearance = useMemo(() => {
+    if (isDesktop) return 0;
+    const sysTop = Math.max(
+      insets.top,
+      Platform.OS === "android"
+        ? RNStatusBar.currentHeight || 28
+        : Platform.OS === "ios"
+        ? 44
+        : 10
+    );
+    return sysTop + 12;
+  }, [insets.top, isDesktop]);
+
+  // Pill height (~58px) + generous clearance below selfie camera notch
+  const headerSpacer = isDesktop ? 0 : cameraTopClearance + 70;
+
+  const onScroll = useMemo(
+    () =>
+      Animated.event(
+        [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+        { useNativeDriver: false }
+      ),
+    [scrollY]
+  );
+
+  return { scrollY, onScroll, headerSpacer, isDesktop };
 }
 
 export function Navbar({
@@ -23,14 +72,31 @@ export function Navbar({
   subtitle,
   showBack = false,
   onBackPress,
-  rightAction
+  rightAction,
+  scrollY
 }: NavbarProps) {
   const { colors, mode, toggle } = useTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const isDesktop = width >= 900;
   const isTablet = width >= 640;
+  const isNarrowPhone = width < 440;
   const pathname = usePathname();
+  const [fadedOut, setFadedOut] = useState(false);
+
+  useEffect(() => {
+    if (!scrollY || isDesktop) {
+      setFadedOut(false);
+      return;
+    }
+    const id = scrollY.addListener(({ value }) => {
+      const next = value > 44;
+      setFadedOut(prev => (prev === next ? prev : next));
+    });
+    return () => {
+      scrollY.removeListener(id);
+    };
+  }, [scrollY, isDesktop]);
 
   const handleBack = () => {
     if (onBackPress) {
@@ -60,88 +126,70 @@ export function Navbar({
 
   const canAccessEnquiries = user?.role === "super_admin" || user?.canViewEnquiries;
 
-  const topInset = Math.max(
+  const cameraTopOffset = Math.max(
     insets.top,
-    Platform.OS === "android" ? RNStatusBar.currentHeight || 24 : 0
-  );
+    Platform.OS === "android"
+      ? RNStatusBar.currentHeight || 28
+      : Platform.OS === "ios"
+      ? 44
+      : 10
+  ) + 12;
 
-  return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: colors.surface,
-          borderBottomColor: colors.border,
-          paddingTop: topInset
-        }
-      ]}
-    >
-      <View style={[styles.inner, { height: isDesktop ? 64 : 56, paddingHorizontal: isTablet ? 16 : 12 }]}>
-        {/* Leading Content: Back Button + Title (when sub-screen) OR Brand Logo (when top-level) */}
-        {showBack ? (
-          <View style={styles.backTitleGroup}>
-            <Pressable
-              onPress={handleBack}
-              style={({ pressed }) => [
-                styles.iconBtn,
-                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                pressed && { opacity: 0.7 }
-              ]}
-              accessibilityLabel="Go back"
-              hitSlop={8}
-            >
-              <Ionicons name="arrow-back" size={20} color={colors.ink} />
-            </Pressable>
+  // Desktop: clean full-width navigation bar
+  if (isDesktop) {
+    return (
+      <View
+        style={[
+          styles.desktopContainer,
+          {
+            backgroundColor: colors.surface,
+            borderBottomColor: colors.border
+          }
+        ]}
+      >
+        <View style={styles.desktopInner}>
+          {showBack ? (
+            <View style={styles.desktopBackGroup}>
+              <Pressable
+                onPress={handleBack}
+                style={({ pressed }) => [
+                  styles.iconBtn,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                  pressed && { opacity: 0.7 }
+                ]}
+                accessibilityLabel="Go back"
+                hitSlop={8}
+              >
+                <Ionicons name="arrow-back" size={20} color={colors.ink} />
+              </Pressable>
 
-            {title ? (
-              <View style={styles.titleWrap}>
-                <Text
-                  style={[
-                    styles.screenTitle,
-                    !isTablet && styles.screenTitleMobile,
-                    { color: colors.ink }
-                  ]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.82}
-                  ellipsizeMode="tail"
-                >
-                  {title}
-                </Text>
-                {subtitle ? (
-                  <Text
-                    style={[styles.screenSubtitle, { color: colors.muted }]}
-                    numberOfLines={1}
-                  >
-                    {subtitle}
+              {title ? (
+                <View style={styles.titleWrap}>
+                  <Text style={[styles.desktopScreenTitle, { color: colors.ink }]} numberOfLines={1}>
+                    {title}
                   </Text>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
-        ) : (
-          <View style={styles.leftSection}>
-            <Pressable onPress={() => router.replace("/")} style={styles.brandRow}>
-              <BrandLogo compact lightMode={mode === "light"} />
-              <View style={styles.brandTextCol}>
-                <Text
-                  style={[
-                    styles.brandTitle,
-                    !isTablet && styles.brandTitleMobile,
-                    { color: colors.ink }
-                  ]}
-                  numberOfLines={1}
-                >
-                  AUTOESTIMATOR
-                </Text>
-                <Text style={[styles.brandSub, { color: colors.primary }]} numberOfLines={1}>
-                  MAHINDRA
-                </Text>
-              </View>
-            </Pressable>
+                  {subtitle ? (
+                    <Text style={[styles.screenSubtitle, { color: colors.muted }]} numberOfLines={1}>
+                      {subtitle}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <View style={styles.leftSection}>
+              <Pressable onPress={() => router.replace("/")} style={styles.brandRow}>
+                <BrandLogo compact lightMode={mode === "light"} />
+                <View style={styles.brandTextCol}>
+                  <Text style={[styles.brandTitle, { color: colors.ink }]} numberOfLines={1}>
+                    AUTOESTIMATOR
+                  </Text>
+                  <Text style={[styles.brandSub, { color: colors.primary }]} numberOfLines={1}>
+                    MAHINDRA
+                  </Text>
+                </View>
+              </Pressable>
 
-            {/* Desktop Navigation Links */}
-            {isDesktop && (
               <View style={styles.desktopNav}>
                 {navLinks.map(link => {
                   if (link.requireAdmin && !canAccessAdmin) return null;
@@ -173,58 +221,238 @@ export function Navbar({
                   );
                 })}
               </View>
+            </View>
+          )}
+
+          <View style={styles.rightSection}>
+            {rightAction}
+
+            <Pressable
+              onPress={toggle}
+              style={({ pressed }) => [
+                styles.iconBtn,
+                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                pressed && { opacity: 0.7 }
+              ]}
+              accessibilityLabel={`Switch to ${mode === "dark" ? "light" : "dark"} mode`}
+            >
+              <Ionicons
+                name={mode === "dark" ? "sunny-outline" : "moon-outline"}
+                size={18}
+                color={mode === "dark" ? "#F59E0B" : colors.ink}
+              />
+            </Pressable>
+
+            {user ? (
+              <ProfileDrawer user={user} />
+            ) : (
+              <Pressable
+                onPress={() => router.push("/login")}
+                style={({ pressed }) => [
+                  styles.loginHeaderBtn,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                  pressed && { opacity: 0.8 }
+                ]}
+                accessibilityLabel="Sign in to staff workspace"
+              >
+                <Ionicons name="log-in-outline" size={17} color={colors.primary} />
+                <Text style={[styles.loginHeaderBtnText, { color: colors.ink }]}>Sign In</Text>
+              </Pressable>
             )}
           </View>
-        )}
-
-        {/* Right Section: Action, Theme Toggle, Profile Drawer */}
-        <View style={styles.rightSection}>
-          {rightAction}
-
-          {/* Theme Switcher Button */}
-          <Pressable
-            onPress={toggle}
-            style={({ pressed }) => [
-              styles.iconBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-              pressed && { opacity: 0.7 }
-            ]}
-            accessibilityLabel={`Switch to ${mode === "dark" ? "light" : "dark"} mode`}
-          >
-            <Ionicons
-              name={mode === "dark" ? "sunny-outline" : "moon-outline"}
-              size={18}
-              color={mode === "dark" ? "#F59E0B" : colors.ink}
-            />
-          </Pressable>
-
-          {/* User Profile or Sign In Button */}
-          {user ? (
-            <ProfileDrawer user={user} />
-          ) : (
-            <Pressable
-              onPress={() => router.push("/login")}
-              style={({ pressed }) => [
-                styles.loginHeaderBtn,
-                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                pressed && { opacity: 0.8 }
-              ]}
-              accessibilityLabel="Sign in to staff workspace"
-            >
-              <Ionicons name="log-in-outline" size={17} color={colors.primary} />
-              {isTablet && (
-                <Text style={[styles.loginHeaderBtnText, { color: colors.ink }]}>Sign In</Text>
-              )}
-            </Pressable>
-          )}
         </View>
       </View>
-    </View>
+    );
+  }
+
+  // Mobile / Tablet: Sleek floating visual capsule centered below the selfie camera,
+  // smoothly fading out as the user scrolls down.
+  const animatedOpacity = scrollY
+    ? scrollY.interpolate({
+        inputRange: [0, 14, 58],
+        outputRange: [1, 0.72, 0],
+        extrapolate: "clamp"
+      })
+    : 1;
+
+  const animatedTranslateY = scrollY
+    ? scrollY.interpolate({
+        inputRange: [0, 58],
+        outputRange: [0, -16],
+        extrapolate: "clamp"
+      })
+    : 0;
+
+  const animatedScale = scrollY
+    ? scrollY.interpolate({
+        inputRange: [0, 58],
+        outputRange: [1, 0.96],
+        extrapolate: "clamp"
+      })
+    : 1;
+
+  const pillSurface =
+    mode === "dark" ? "rgba(15, 23, 42, 0.90)" : "rgba(255, 255, 255, 0.95)";
+  const pillBorder =
+    mode === "dark" ? "rgba(148, 163, 184, 0.22)" : "rgba(15, 23, 42, 0.09)";
+
+  // When a narrow phone screen has both Back + rightAction, keep the center title airy
+  // by omitting the redundant header theme button (still 1 tap away in ProfileDrawer).
+  const showCompactThemeBtn = !(showBack && rightAction && isNarrowPhone);
+
+  return (
+    <Animated.View
+      pointerEvents={fadedOut ? "none" : "box-none"}
+      style={[
+        styles.mobileFloatingWrapper,
+        {
+          paddingTop: cameraTopOffset,
+          opacity: animatedOpacity,
+          transform: [
+            { translateY: animatedTranslateY },
+            { scale: animatedScale }
+          ]
+        }
+      ]}
+    >
+      <View
+        style={[
+          styles.mobilePill,
+          {
+            backgroundColor: pillSurface,
+            borderColor: pillBorder
+          }
+        ]}
+      >
+        {/* Subtle top crimson showroom accent hairline */}
+        <View style={styles.pillTopAccent} />
+
+        <View style={styles.mobilePillInner}>
+          {/* Left slot: Back pill (sub-screens) or Theme button (Home) to keep center visually balanced */}
+          <View style={styles.pillSideLeft}>
+            {showBack ? (
+              <Pressable
+                onPress={handleBack}
+                style={({ pressed }) => [
+                  styles.pillCircleBtn,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                  pressed && { opacity: 0.7 }
+                ]}
+                accessibilityLabel="Go back"
+                hitSlop={8}
+              >
+                <Ionicons name="arrow-back" size={18} color={colors.ink} />
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={toggle}
+                style={({ pressed }) => [
+                  styles.pillCircleBtn,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                  pressed && { opacity: 0.7 }
+                ]}
+                accessibilityLabel={`Switch to ${mode === "dark" ? "light" : "dark"} mode`}
+                hitSlop={6}
+              >
+                <Ionicons
+                  name={mode === "dark" ? "sunny-outline" : "moon-outline"}
+                  size={17}
+                  color={mode === "dark" ? "#F59E0B" : colors.ink}
+                />
+              </Pressable>
+            )}
+          </View>
+
+          {/* Center slot: Centered directly below selfie camera */}
+          <View style={styles.pillCenter}>
+            {showBack && title ? (
+              <View style={styles.centerTitleStack}>
+                <View style={styles.centerTitleRow}>
+                  <View style={styles.centerCrimsonDot} />
+                  <Text
+                    style={[styles.pillScreenTitle, { color: colors.ink }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    ellipsizeMode="tail"
+                  >
+                    {title}
+                  </Text>
+                </View>
+                {subtitle ? (
+                  <Text style={[styles.pillScreenSub, { color: colors.muted }]} numberOfLines={1}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+            ) : (
+              <Pressable onPress={() => router.replace("/")} style={styles.centerBrandPressable}>
+                <BrandLogo compact lightMode={mode === "light"} size="sm" />
+                <View style={styles.centerBrandTextCol}>
+                  <Text
+                    style={[styles.pillBrandTitle, { color: colors.ink }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
+                    AUTOESTIMATOR
+                  </Text>
+                  <Text style={[styles.pillBrandSub, { color: colors.primary }]} numberOfLines={1}>
+                    MAHINDRA
+                  </Text>
+                </View>
+              </Pressable>
+            )}
+          </View>
+
+          {/* Right slot */}
+          <View style={styles.pillSideRight}>
+            {rightAction}
+
+            {showBack && showCompactThemeBtn && (
+              <Pressable
+                onPress={toggle}
+                style={({ pressed }) => [
+                  styles.pillCircleBtn,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                  pressed && { opacity: 0.7 }
+                ]}
+                accessibilityLabel={`Switch to ${mode === "dark" ? "light" : "dark"} mode`}
+                hitSlop={6}
+              >
+                <Ionicons
+                  name={mode === "dark" ? "sunny-outline" : "moon-outline"}
+                  size={16}
+                  color={mode === "dark" ? "#F59E0B" : colors.ink}
+                />
+              </Pressable>
+            )}
+
+            {user ? (
+              <ProfileDrawer user={user} />
+            ) : (
+              <Pressable
+                onPress={() => router.push("/login")}
+                style={({ pressed }) => [
+                  styles.pillCircleBtn,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                  pressed && { opacity: 0.8 }
+                ]}
+                accessibilityLabel="Sign in to staff workspace"
+              >
+                <Ionicons name="log-in-outline" size={17} color={colors.primary} />
+              </Pressable>
+            )}
+          </View>
+        </View>
+      </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  /* Desktop Sticky Header */
+  desktopContainer: {
     width: "100%",
     borderBottomWidth: 1,
     zIndex: 100,
@@ -232,55 +460,45 @@ const styles = StyleSheet.create({
       web: {
         position: "sticky" as any,
         top: 0,
-        boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.05)"
+        boxShadow: "0 1px 3px 0 rgba(0, 0, 0, 0.06)"
       },
       default: {
         elevation: 2
       }
     })
   },
-  inner: {
+  desktopInner: {
     maxWidth: 1200,
     width: "100%",
+    height: 64,
     alignSelf: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between"
   },
-  backTitleGroup: {
+  desktopBackGroup: {
     flex: 1,
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginRight: 8
+    gap: 12,
+    marginRight: 12
   },
   titleWrap: {
     flex: 1,
     minWidth: 0,
     justifyContent: "center"
   },
-  screenTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    letterSpacing: -0.2,
-    ...Platform.select({
-      android: {
-        includeFontPadding: false
-      }
-    }),
-    lineHeight: 22
-  },
-  screenTitleMobile: {
-    fontSize: 15.5,
-    lineHeight: 20
+  desktopScreenTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    letterSpacing: -0.2
   },
   screenSubtitle: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: "500",
-    marginTop: 1,
-    lineHeight: 14
+    marginTop: 1
   },
   leftSection: {
     flex: 1,
@@ -305,16 +523,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "900",
     letterSpacing: 2.2,
-    lineHeight: 18,
-    ...Platform.select({
-      android: {
-        includeFontPadding: false
-      }
-    })
-  },
-  brandTitleMobile: {
-    fontSize: 13.5,
-    letterSpacing: 1.4
+    lineHeight: 18
   },
   brandSub: {
     fontSize: 9,
@@ -369,5 +578,146 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: "800",
     letterSpacing: 0.2
+  },
+
+  /* Mobile / Tablet Floating Centered Visual Header (below selfie camera) */
+  mobileFloatingWrapper: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 120,
+    alignItems: "center",
+    paddingHorizontal: 12
+  },
+  mobilePill: {
+    width: "100%",
+    maxWidth: 480,
+    borderRadius: 28,
+    borderWidth: 1,
+    overflow: "hidden",
+    ...Platform.select({
+      web: {
+        backdropFilter: "blur(14px)",
+        boxShadow: "0 10px 28px rgba(0, 0, 0, 0.16)"
+      },
+      default: {
+        shadowColor: "#000000",
+        shadowOpacity: 0.18,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 6 },
+        elevation: 8
+      }
+    })
+  },
+  pillTopAccent: {
+    height: 2.5,
+    width: 48,
+    alignSelf: "center",
+    borderBottomLeftRadius: 4,
+    borderBottomRightRadius: 4,
+    backgroundColor: "#DC2626",
+    opacity: 0.9
+  },
+  mobilePillInner: {
+    minHeight: 52,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6
+  },
+  pillSideLeft: {
+    minWidth: 38,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-start"
+  },
+  pillCenter: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4
+  },
+  pillSideRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 6,
+    flexShrink: 0
+  },
+  pillCircleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  centerTitleStack: {
+    alignItems: "center",
+    justifyContent: "center",
+    maxWidth: "100%"
+  },
+  centerTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    maxWidth: "100%"
+  },
+  centerCrimsonDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#DC2626",
+    flexShrink: 0
+  },
+  pillScreenTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+    textAlign: "center",
+    ...Platform.select({
+      android: {
+        includeFontPadding: false
+      }
+    })
+  },
+  pillScreenSub: {
+    fontSize: 10.5,
+    fontWeight: "600",
+    textAlign: "center",
+    marginTop: 1
+  },
+  centerBrandPressable: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7
+  },
+  centerBrandTextCol: {
+    alignItems: "flex-start",
+    justifyContent: "center"
+  },
+  pillBrandTitle: {
+    fontSize: 12.5,
+    fontWeight: "900",
+    letterSpacing: 1.5,
+    lineHeight: 14,
+    ...Platform.select({
+      android: {
+        includeFontPadding: false
+      }
+    })
+  },
+  pillBrandSub: {
+    fontSize: 8.5,
+    fontWeight: "800",
+    letterSpacing: 2.6,
+    lineHeight: 11,
+    textTransform: "uppercase" as const
   }
 });

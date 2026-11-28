@@ -4,8 +4,7 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ScrollView,
-  useWindowDimensions,
+  Animated,
   Platform,
   Linking,
   Alert,
@@ -17,7 +16,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTheme } from "../lib/Theme";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { BrandLogo } from "../lib/BrandLogo";
@@ -27,8 +26,7 @@ const CUSTOM_APK_URL_KEY = "autobahn_custom_apk_download_url";
 
 export default function DownloadPage() {
   const { colors, mode } = useTheme();
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [copied, setCopied] = useState(false);
@@ -164,14 +162,21 @@ export default function DownloadPage() {
     }
   ];
 
+  if (Platform.OS !== "web") {
+    return null;
+  }
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <StatusBar style={mode === "dark" ? "light" : "dark"} />
-      <Navbar user={currentUser} showBack onBackPress={() => router.replace("/")} />
+      <StatusBar style={mode === "dark" ? "light" : "dark"} translucent backgroundColor="transparent" />
+      <Navbar user={currentUser} title="Android App APK" showBack onBackPress={() => router.replace("/")} scrollY={scrollY} />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContent,
+          !isDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopScrollContent
         ]}
         showsVerticalScrollIndicator={false}
@@ -207,7 +212,7 @@ export default function DownloadPage() {
                   <Text style={styles.downloadBtnMain}>
                     {downloading ? "Starting Download..." : "Download Android APK"}
                   </Text>
-                  <Text style={styles.downloadBtnSub}>v1.0.1 Enterprise • autoestimator-mahindra.apk</Text>
+                  <Text style={styles.downloadBtnSub}>v1.0.2 Enterprise • autoestimator-mahindra.apk</Text>
                 </View>
               </Pressable>
 
@@ -443,7 +448,7 @@ export default function DownloadPage() {
             </Text>
           </View>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       <BottomBar user={currentUser} />
     </View>

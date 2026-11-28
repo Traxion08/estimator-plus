@@ -1,17 +1,16 @@
 import { router } from "expo-router";
-import { View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions } from "react-native";
+import { View, Text, StyleSheet, Pressable, Animated } from "react-native";
 import { useEffect, useState, useMemo } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppUser, CustomerEnquiry, loadEnquiries, loadSession, loadVehicles, Vehicle } from "../data/store";
 import { useTheme } from "../lib/Theme";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR } from "../lib/QuotationPdf";
 
 export default function AdminReports() {
   const { colors, mode } = useTheme();
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const [items, setItems] = useState<CustomerEnquiry[]>([]);
   const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
@@ -78,11 +77,14 @@ export default function AdminReports() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Navbar user={user} title="Analytics & Reports" showBack />
+      <Navbar user={user} title="Analytics & Reports" showBack scrollY={scrollY} />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
+          !isDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}
@@ -206,7 +208,7 @@ export default function AdminReports() {
           </View>
           <Ionicons name="arrow-forward" size={20} color={colors.primary} />
         </Pressable>
-      </ScrollView>
+      </Animated.ScrollView>
 
       <BottomBar user={user} />
     </View>

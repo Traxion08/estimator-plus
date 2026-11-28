@@ -5,11 +5,11 @@ import {
   Text,
   StyleSheet,
   Pressable,
+  Animated,
   ScrollView,
   TextInput,
   Alert,
   Switch,
-  useWindowDimensions,
   Platform
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -25,7 +25,7 @@ import {
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { PasswordEye } from "../lib/PasswordEye";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 
@@ -46,8 +46,7 @@ const permissionOptions: { key: PermissionKey; label: string; desc: string }[] =
 
 export default function AdminUsers() {
   const { colors, mode } = useTheme();
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [users, setUsers] = useState<AppUser[]>([]);
@@ -226,6 +225,7 @@ export default function AdminUsers() {
         user={currentUser}
         title="Staff & Showroom Locations"
         showBack
+        scrollY={scrollY}
         rightAction={
           canManageUsers ? (
             <View style={styles.headerActionRow}>
@@ -249,9 +249,12 @@ export default function AdminUsers() {
         }
       />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
+          !isDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}
@@ -776,7 +779,7 @@ export default function AdminUsers() {
             })
           )}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       <BottomBar user={currentUser} />
     </View>

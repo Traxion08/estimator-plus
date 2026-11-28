@@ -5,9 +5,8 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ScrollView,
-  TextInput,
-  useWindowDimensions
+  Animated,
+  TextInput
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { customAlert, showConfirm } from "../lib/CustomAlert";
@@ -25,15 +24,14 @@ import {
 } from "../data/store";
 import { scheduleFollowUpNotification } from "../lib/followUpNotifications";
 import { useTheme } from "../lib/Theme";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation } from "../lib/QuotationPdf";
 import * as Linking from "expo-linking";
 
 export default function EnquiryReview() {
   const { colors, mode } = useTheme();
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [user, setUser] = useState<AppUser | null>(null);
@@ -232,11 +230,14 @@ export default function EnquiryReview() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Navbar user={user} title="Review Quotation" showBack />
+      <Navbar user={user} title="Review Quotation" showBack scrollY={scrollY} />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
+          !isDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}
@@ -589,7 +590,7 @@ export default function EnquiryReview() {
             </View>
           </View>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       <BottomBar user={user} />
     </View>

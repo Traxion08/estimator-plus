@@ -6,9 +6,8 @@ import {
   StyleSheet,
   TextInput,
   Pressable,
-  ScrollView,
-  Alert,
-  useWindowDimensions
+  Animated,
+  Alert
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
@@ -20,14 +19,13 @@ import {
   AppUser
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 
 export default function Vehicles() {
   const { colors, mode } = useTheme();
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
@@ -119,6 +117,7 @@ export default function Vehicles() {
         user={user}
         title="Vehicle Master"
         showBack
+        scrollY={scrollY}
         rightAction={
           <Pressable
             style={[styles.addToggleBtn, { backgroundColor: colors.primary }]}
@@ -130,9 +129,12 @@ export default function Vehicles() {
         }
       />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
+          !isDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}
@@ -349,7 +351,7 @@ export default function Vehicles() {
             </View>
           ))}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       <BottomBar user={user} />
     </View>

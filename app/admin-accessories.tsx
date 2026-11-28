@@ -5,10 +5,10 @@ import {
   Text,
   StyleSheet,
   Pressable,
+  Animated,
   ScrollView,
   TextInput,
-  Alert,
-  useWindowDimensions
+  Alert
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
@@ -23,7 +23,7 @@ import {
   AppUser
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR } from "../lib/QuotationPdf";
@@ -32,8 +32,7 @@ const numeric = (val: string) => val.replace(/[^0-9.]/g, "");
 
 export default function Accessories() {
   const { colors, mode } = useTheme();
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [items, setItems] = useState<Accessory[]>([]);
@@ -190,6 +189,7 @@ export default function Accessories() {
         user={user}
         title="Accessory Master"
         showBack
+        scrollY={scrollY}
         rightAction={
           <Pressable
             style={[styles.addToggleBtn, { backgroundColor: colors.primary }]}
@@ -201,9 +201,12 @@ export default function Accessories() {
         }
       />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
+          !isDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}
@@ -474,7 +477,7 @@ export default function Accessories() {
             );
           })}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       <BottomBar user={user} />
     </View>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { router } from "expo-router";
 import {
   ActivityIndicator,
+  Animated,
   Modal,
   Platform,
   Pressable,
@@ -9,8 +10,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  View,
-  useWindowDimensions
+  View
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as FileSystem from "expo-file-system/legacy";
@@ -24,7 +24,7 @@ import {
   AppUser
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import {
@@ -39,8 +39,7 @@ import {
 
 export default function AdminStock() {
   const { colors, mode } = useTheme();
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [allowed, setAllowed] = useState(false);
@@ -285,6 +284,7 @@ export default function AdminStock() {
         user={user}
         title="Stock & Inventory"
         showBack
+        scrollY={scrollY}
         rightAction={
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
             {/* Download Excel Template */}
@@ -333,9 +333,12 @@ export default function AdminStock() {
         }
       />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
+          !isDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}
@@ -660,7 +663,7 @@ export default function AdminStock() {
             );
           })}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Excel Import Preview & Confirmation Modal */}
       <Modal

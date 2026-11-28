@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   Pressable,
+  Animated,
   ScrollView,
   TextInput,
   Modal,
@@ -31,7 +32,7 @@ import {
   subscribeToRealtime
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation } from "../lib/QuotationPdf";
@@ -40,6 +41,7 @@ import * as Linking from "expo-linking";
 export default function Estimate() {
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
+  const { scrollY, onScroll, headerSpacer, isDesktop: isHeaderDesktop } = useFloatingHeader();
   const isDesktop = width >= 1024;
   const isTablet = width >= 768;
 
@@ -579,11 +581,14 @@ export default function Estimate() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Navbar user={user} title="Accessories Estimator" showBack />
+      <Navbar user={user} title="Accessories Estimator" showBack scrollY={scrollY} />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
+          !isHeaderDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}
@@ -1258,7 +1263,7 @@ export default function Estimate() {
             </View>
           </View>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Modal 1: Add Custom Pack */}
       <Modal visible={showAddPackModal} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setShowAddPackModal(false)}>

@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions, Platform, Linking } from "react-native";
+import { View, Text, StyleSheet, Pressable, Animated, useWindowDimensions, Platform, Linking } from "react-native";
 import { useEffect, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
@@ -13,14 +13,14 @@ import {
   loadBranches
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
-import { Navbar } from "../lib/Navbar";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR } from "../lib/QuotationPdf";
 
 export default function Admin() {
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
   const isTablet = width >= 640;
 
   const [user, setUser] = useState<AppUser | null>(null);
@@ -61,11 +61,14 @@ export default function Admin() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Navbar user={user} title={isSuperAdmin ? "Super Admin Console" : "Manager Workspace"} showBack />
+      <Navbar user={user} title={isSuperAdmin ? "Super Admin Console" : "Manager Workspace"} showBack scrollY={scrollY} />
 
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
+          !isDesktop && { paddingTop: headerSpacer },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}
@@ -390,7 +393,7 @@ export default function Admin() {
             </Pressable>
           )}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       <BottomBar user={user} />
     </View>

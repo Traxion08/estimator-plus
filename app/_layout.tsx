@@ -2,10 +2,16 @@ import { Stack, usePathname, router } from "expo-router";
 import { useEffect, useState } from "react";
 import * as SplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { loadSession, AppUser, recordHeartbeat } from "../data/store";
-import { ThemeProvider } from "../lib/Theme";
+import { ThemeProvider, useTheme } from "../lib/Theme";
 import { CustomAlertModal } from "../lib/CustomAlert";
 import { LoadingScreen } from "../lib/LoadingScreen";
+
+function ThemedStatusBar() {
+  const { mode } = useTheme();
+  return <StatusBar style={mode === "dark" ? "light" : "dark"} translucent backgroundColor="transparent" />;
+}
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -47,6 +53,7 @@ export default function Layout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
+        <ThemedStatusBar />
         <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
         <CustomAlertModal />
       </ThemeProvider>
