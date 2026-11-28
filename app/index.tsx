@@ -84,7 +84,7 @@ export default function Home() {
     Boolean(user && (user.role === "super_admin" || user.role === "admin"));
 
   const canAccessEnquiries =
-    Boolean(user && (user.role === "super_admin" || user.role === "admin" || user.canViewEnquiries));
+    Boolean(user && (user.role === "super_admin" || user.canViewEnquiries));
 
   const totalPipelineValue = enquiries.reduce((sum, e) => sum + e.total, 0);
 

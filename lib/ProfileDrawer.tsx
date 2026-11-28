@@ -86,7 +86,7 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
     Boolean(user && (user.role === "super_admin" || user.role === "admin"));
 
   const canAccessEnquiries =
-    Boolean(user && (user.role === "super_admin" || user.role === "admin" || user.canViewEnquiries));
+    Boolean(user && (user.role === "super_admin" || user.canViewEnquiries));
 
   return (
     <>
@@ -211,7 +211,7 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                   </Pressable>
                 )}
 
-                {(user?.role === "super_admin" || user?.role === "admin") && (
+                {(user?.role === "super_admin" || (user?.role === "admin" && user?.canManageStock)) && (
                   <Pressable
                     style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
                     onPress={() => {
