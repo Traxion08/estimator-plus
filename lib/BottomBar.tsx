@@ -77,7 +77,8 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
     setMenuOpen(false);
   }, [pathname]);
 
-  const bottomOffset = Platform.OS === "web" ? 14 : Math.max(insets.bottom, 10) + 6;
+  const bottomInset = Platform.OS === "web" ? 0 : Math.max(insets.bottom, 6);
+  const barHeight = 60 + bottomInset;
 
   const canAccessAdmin =
     Boolean(user && (user.role === "super_admin" || user.role === "admin"));
@@ -264,9 +265,10 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   if (width >= 900) return null;
 
   const dockBg = mode === "dark" ? "#111827" : "#0F172A";
-  const dockBorder = mode === "dark" ? "rgba(255, 255, 255, 0.12)" : "rgba(15, 23, 42, 0.22)";
+  const dockBorder = mode === "dark" ? "rgba(255, 255, 255, 0.10)" : "rgba(15, 23, 42, 0.25)";
   const activeColor = "#EF4444";
-  const inactiveIconColor = "#CBD5E1";
+  const activeLabelColor = "#FFFFFF";
+  const inactiveColor = "#94A3B8";
 
   const handleOpenModule = (route: string) => {
     setMenuOpen(false);
@@ -295,7 +297,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
             style={[
               styles.speedDialContainer,
               {
-                bottom: bottomOffset + 2,
+                bottom: Math.max(bottomInset, 8) + 14,
                 opacity: opacityAnim,
                 transform: [{ translateY: slideAnim }]
               }
@@ -352,14 +354,14 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
         </View>
       </Modal>
 
-      {/* Separated Floating "+" Speed-Dial Squircle FAB at Bottom-Right (like Google Drive video) */}
+      {/* Separated Floating "+" Speed-Dial Squircle FAB at Bottom-Right (above full-width bar) */}
       {!menuOpen && (
         <View
           pointerEvents="box-none"
           style={[
             styles.separatedFabWrapper,
             {
-              bottom: bottomOffset + 68
+              bottom: barHeight + 14
             }
           ]}
         >
@@ -377,61 +379,61 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
         </View>
       )}
 
-      {/* Clean Centered Bottom Navigation Pill (without "+") */}
+      {/* Full-Width Docked Bottom Navigation Bar (Original Icon + Label layout in Obsidian & Crimson) */}
       <View
-        pointerEvents="box-none"
         style={[
-          styles.floatingWrapper,
+          styles.bar,
           {
-            bottom: bottomOffset
+            backgroundColor: dockBg,
+            borderTopColor: dockBorder,
+            height: barHeight,
+            paddingBottom: bottomInset
           }
         ]}
       >
-        <View
-          style={[
-            styles.mainPill,
-            {
-              backgroundColor: dockBg,
-              borderColor: dockBorder
-            }
-          ]}
-        >
-          {tabs.map(tab => {
-            const isActive =
-              tab.route === "/" ? pathname === "/" : pathname.startsWith(tab.route);
-            return (
-              <Pressable
-                key={tab.route}
-                onPress={() => router.push(tab.route as any)}
-                style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.72 }]}
-                accessibilityRole="button"
-                accessibilityLabel={tab.label}
-                hitSlop={6}
+        {tabs.map(tab => {
+          const isActive =
+            tab.route === "/" ? pathname === "/" : pathname.startsWith(tab.route);
+          return (
+            <Pressable
+              key={tab.route}
+              onPress={() => router.push(tab.route as any)}
+              style={({ pressed }) => [styles.tab, pressed && { opacity: 0.78 }]}
+              accessibilityRole="button"
+              accessibilityLabel={tab.label}
+            >
+              <View
+                style={[
+                  styles.iconPillWrap,
+                  isActive && styles.iconPillWrapActive
+                ]}
               >
-                <View style={styles.iconContainer}>
-                  <Ionicons
-                    name={isActive ? tab.iconActive : tab.iconOutline}
-                    size={21}
-                    color={isActive ? activeColor : inactiveIconColor}
-                  />
-                  {tab.badge && tab.badge > 0 ? (
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>
-                        {tab.badge > 99 ? "99+" : tab.badge}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-                <View
-                  style={[
-                    styles.activeDot,
-                    { backgroundColor: isActive ? activeColor : "transparent" }
-                  ]}
+                <Ionicons
+                  name={isActive ? tab.iconActive : tab.iconOutline}
+                  size={20}
+                  color={isActive ? activeColor : inactiveColor}
                 />
-              </Pressable>
-            );
-          })}
-        </View>
+                {tab.badge && tab.badge > 0 ? (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>
+                      {tab.badge > 99 ? "99+" : tab.badge}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text
+                style={[
+                  styles.label,
+                  { color: isActive ? activeLabelColor : inactiveColor },
+                  isActive && styles.labelActive
+                ]}
+                numberOfLines={1}
+              >
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
     </>
   );
@@ -535,7 +537,7 @@ const styles = StyleSheet.create({
     })
   },
 
-  /* Separated Bottom-Right "+" Squircle FAB (detached from bottom pill) */
+  /* Separated Bottom-Right "+" Squircle FAB above the docked bar */
   separatedFabWrapper: {
     position: "absolute",
     right: 16,
@@ -565,60 +567,54 @@ const styles = StyleSheet.create({
     })
   },
 
-  /* Centered Bottom Navigation Pill */
-  floatingWrapper: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    zIndex: 130,
-    alignItems: "center",
-    paddingHorizontal: 16
-  },
-  mainPill: {
+  /* Full-width Obsidian & Crimson Docked Bottom Navigation Bar */
+  bar: {
     flexDirection: "row",
+    borderTopWidth: 1,
     alignItems: "center",
     justifyContent: "space-around",
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 1,
-    paddingHorizontal: 18,
-    minWidth: 230,
+    paddingTop: 5,
+    zIndex: 120,
     ...Platform.select({
       web: {
-        boxShadow: "0 14px 32px rgba(2, 6, 23, 0.36)"
+        position: "sticky" as any,
+        bottom: 0,
+        boxShadow: "0 -4px 18px rgba(2, 6, 23, 0.28)"
       },
       default: {
-        shadowColor: "#020617",
-        shadowOpacity: 0.35,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: 8 },
-        elevation: 10
+        elevation: 12
       }
     })
   },
-  tabBtn: {
+  tab: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 6
+    paddingVertical: 2
   },
-  iconContainer: {
+  iconPillWrap: {
     position: "relative",
-    width: 26,
-    height: 24,
+    width: 48,
+    height: 28,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center"
   },
-  activeDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    marginTop: 4
+  iconPillWrapActive: {
+    backgroundColor: "rgba(239, 68, 68, 0.18)"
+  },
+  label: {
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 2
+  },
+  labelActive: {
+    fontWeight: "800"
   },
   badge: {
     position: "absolute",
-    top: -4,
-    right: -7,
+    top: -1,
+    right: 4,
     backgroundColor: "#DC2626",
     borderRadius: 8,
     minWidth: 16,
