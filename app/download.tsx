@@ -36,7 +36,7 @@ export default function DownloadPage() {
 
   // Official EAS Build Preview APK artifact (signed Android binary)
   const OFFICIAL_EAS_APK_URL =
-    "https://expo.dev/artifacts/eas/vaPtbRwjM3rrfNfcaR7T9rltJ6Mw8wxzqf2OT9b3Qa0.apk";
+    "https://expo.dev/artifacts/eas/HWCzg0y3a5_fQ8lIKGqMTfaCX8QEAcl-ozX7f_jITfQ.apk";
 
   // Compute default download URL (points to official signed EAS cloud artifact)
   const defaultApkUrl = OFFICIAL_EAS_APK_URL;
