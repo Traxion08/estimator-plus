@@ -40,17 +40,11 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
 
   const slideAnim = useRef(new Animated.Value(28)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
-  const plusRotateAnim = useRef(new Animated.Value(0)).current;
   const isNative = Platform.OS !== "web";
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(plusRotateAnim, {
-        toValue: menuOpen ? 1 : 0,
-        duration: 200,
-        useNativeDriver: isNative
-      }),
-      ...(menuOpen
+    Animated.parallel(
+      menuOpen
         ? [
             Animated.spring(slideAnim, {
               toValue: 0,
@@ -75,9 +69,9 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
               duration: 130,
               useNativeDriver: isNative
             })
-          ])
-    ]).start();
-  }, [menuOpen, slideAnim, opacityAnim, plusRotateAnim, isNative]);
+          ]
+    ).start();
+  }, [menuOpen, slideAnim, opacityAnim, isNative]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -274,11 +268,6 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   const activeColor = "#EF4444";
   const inactiveIconColor = "#CBD5E1";
 
-  const plusRotate = plusRotateAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "45deg"]
-  });
-
   const handleOpenModule = (route: string) => {
     setMenuOpen(false);
     router.push(route as any);
@@ -383,9 +372,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
             accessibilityRole="button"
             accessibilityLabel="Open Quick Modules"
           >
-            <Animated.View style={{ transform: [{ rotate: plusRotate }] }}>
-              <Ionicons name="add" size={28} color="#FFFFFF" />
-            </Animated.View>
+            <Ionicons name="add" size={28} color="#FFFFFF" />
           </Pressable>
         </View>
       )}
