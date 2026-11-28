@@ -306,7 +306,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
             style={[
               styles.speedDialContainer,
               {
-                bottom: bottomOffset,
+                bottom: bottomOffset + 2,
                 opacity: opacityAnim,
                 transform: [{ translateY: slideAnim }]
               }
@@ -333,7 +333,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
                     accessibilityRole="button"
                     accessibilityLabel={action.label}
                   >
-                    <Ionicons name={action.icon} size={19} color={action.iconColor} />
+                    <Ionicons name={action.icon} size={18} color={action.iconColor} />
                     <Text style={styles.speedDialLabel}>{action.label}</Text>
                     {action.badge && action.badge > 0 ? (
                       <View style={styles.speedDialBadge}>
@@ -347,7 +347,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
               })}
             </ScrollView>
 
-            {/* Bottom-right Circular Close ("X") Button aligned cleanly like Drive speed dial */}
+            {/* Bottom-right Circular Close ("X") Button */}
             <Pressable
               onPress={() => setMenuOpen(false)}
               style={({ pressed }) => [
@@ -363,7 +363,34 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
         </View>
       </Modal>
 
-      {/* Floating Bottom Dock Bar */}
+      {/* Separated Floating "+" Speed-Dial Squircle FAB at Bottom-Right (like Google Drive video) */}
+      {!menuOpen && (
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.separatedFabWrapper,
+            {
+              bottom: bottomOffset + 68
+            }
+          ]}
+        >
+          <Pressable
+            onPress={() => setMenuOpen(true)}
+            style={({ pressed }) => [
+              styles.separatedFabButton,
+              pressed && { transform: [{ scale: 0.94 }], opacity: 0.9 }
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Open Quick Modules"
+          >
+            <Animated.View style={{ transform: [{ rotate: plusRotate }] }}>
+              <Ionicons name="add" size={28} color="#FFFFFF" />
+            </Animated.View>
+          </Pressable>
+        </View>
+      )}
+
+      {/* Clean Centered Bottom Navigation Pill (without "+") */}
       <View
         pointerEvents="box-none"
         style={[
@@ -373,85 +400,50 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
           }
         ]}
       >
-        <View style={styles.dockRow}>
-          {/* Main Dark Obsidian Pill */}
-          <View
-            style={[
-              styles.mainPill,
-              {
-                backgroundColor: dockBg,
-                borderColor: dockBorder
-              }
-            ]}
-          >
-            {tabs.map(tab => {
-              const isActive =
-                tab.route === "/" ? pathname === "/" : pathname.startsWith(tab.route);
-              return (
-                <Pressable
-                  key={tab.route}
-                  onPress={() => router.push(tab.route as any)}
-                  style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.72 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={tab.label}
-                  hitSlop={6}
-                >
-                  <View style={styles.iconContainer}>
-                    <Ionicons
-                      name={isActive ? tab.iconActive : tab.iconOutline}
-                      size={21}
-                      color={isActive ? activeColor : inactiveIconColor}
-                    />
-                    {tab.badge && tab.badge > 0 ? (
-                      <View style={styles.badge}>
-                        <Text style={styles.badgeText}>
-                          {tab.badge > 99 ? "99+" : tab.badge}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <View
-                    style={[
-                      styles.activeDot,
-                      { backgroundColor: isActive ? activeColor : "transparent" }
-                    ]}
+        <View
+          style={[
+            styles.mainPill,
+            {
+              backgroundColor: dockBg,
+              borderColor: dockBorder
+            }
+          ]}
+        >
+          {tabs.map(tab => {
+            const isActive =
+              tab.route === "/" ? pathname === "/" : pathname.startsWith(tab.route);
+            return (
+              <Pressable
+                key={tab.route}
+                onPress={() => router.push(tab.route as any)}
+                style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.72 }]}
+                accessibilityRole="button"
+                accessibilityLabel={tab.label}
+                hitSlop={6}
+              >
+                <View style={styles.iconContainer}>
+                  <Ionicons
+                    name={isActive ? tab.iconActive : tab.iconOutline}
+                    size={21}
+                    color={isActive ? activeColor : inactiveIconColor}
                   />
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* Subtle Curved Neck Bridge connecting Capsule + Action Circle */}
-          <View
-            pointerEvents="none"
-            style={[styles.neckBridge, { backgroundColor: dockBg }]}
-          />
-
-          {/* Attached Circular Obsidian Ring + Crimson "+" Speed-Dial Trigger */}
-          <View
-            style={[
-              styles.fabHalo,
-              {
-                backgroundColor: dockBg,
-                borderColor: dockBorder
-              }
-            ]}
-          >
-            <Pressable
-              onPress={() => setMenuOpen(v => !v)}
-              style={({ pressed }) => [
-                styles.fabButton,
-                menuOpen && styles.fabButtonActive,
-                pressed && { transform: [{ scale: 0.93 }], opacity: 0.9 }
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={menuOpen ? "Close Quick Modules" : "Open Quick Modules"}
-            >
-              <Animated.View style={{ transform: [{ rotate: plusRotate }] }}>
-                <Ionicons name="add" size={26} color="#FFFFFF" />
-              </Animated.View>
-            </Pressable>
-          </View>
+                  {tab.badge && tab.badge > 0 ? (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>
+                        {tab.badge > 99 ? "99+" : tab.badge}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                <View
+                  style={[
+                    styles.activeDot,
+                    { backgroundColor: isActive ? activeColor : "transparent" }
+                  ]}
+                />
+              </Pressable>
+            );
+          })}
         </View>
       </View>
     </>
@@ -473,28 +465,28 @@ const styles = StyleSheet.create({
   },
   speedDialContainer: {
     position: "absolute",
-    right: 18,
-    left: 18,
+    right: 16,
+    left: 16,
     alignItems: "flex-end",
     zIndex: 200
   },
   speedDialScroll: {
-    maxHeight: 520,
+    maxHeight: 590,
     marginBottom: 14,
     width: "100%"
   },
   speedDialStack: {
     alignItems: "flex-end",
-    gap: 10,
+    gap: 9,
     paddingVertical: 4
   },
   speedDialPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 13,
-    paddingHorizontal: 18,
-    borderRadius: 18,
+    gap: 11,
+    paddingVertical: 11,
+    paddingHorizontal: 16,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.12)",
     ...Platform.select({
@@ -516,7 +508,7 @@ const styles = StyleSheet.create({
   },
   speedDialLabel: {
     color: "#FFFFFF",
-    fontSize: 14.5,
+    fontSize: 14,
     fontWeight: "700",
     letterSpacing: 0.1
   },
@@ -556,30 +548,54 @@ const styles = StyleSheet.create({
     })
   },
 
-  /* Dock Pill + Attached Circle */
+  /* Separated Bottom-Right "+" Squircle FAB (detached from bottom pill) */
+  separatedFabWrapper: {
+    position: "absolute",
+    right: 16,
+    zIndex: 135
+  },
+  separatedFabButton: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    backgroundColor: "#DC2626",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
+    alignItems: "center",
+    justifyContent: "center",
+    ...Platform.select({
+      web: {
+        boxShadow: "0 10px 24px rgba(220, 38, 38, 0.42)",
+        cursor: "pointer" as any
+      },
+      default: {
+        shadowColor: "#DC2626",
+        shadowOpacity: 0.42,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 6 },
+        elevation: 10
+      }
+    })
+  },
+
+  /* Centered Bottom Navigation Pill */
   floatingWrapper: {
     position: "absolute",
     left: 0,
     right: 0,
     zIndex: 130,
     alignItems: "center",
-    paddingHorizontal: 14
-  },
-  dockRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center"
+    paddingHorizontal: 16
   },
   mainPill: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    height: 58,
-    borderRadius: 29,
+    height: 56,
+    borderRadius: 28,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    minWidth: 210,
-    zIndex: 2,
+    paddingHorizontal: 18,
+    minWidth: 230,
     ...Platform.select({
       web: {
         boxShadow: "0 14px 32px rgba(2, 6, 23, 0.36)"
@@ -596,7 +612,7 @@ const styles = StyleSheet.create({
   tabBtn: {
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     paddingVertical: 6
   },
   iconContainer: {
@@ -630,56 +646,5 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 8.5,
     fontWeight: "900"
-  },
-  neckBridge: {
-    width: 18,
-    height: 30,
-    marginHorizontal: -9,
-    zIndex: 1
-  },
-  fabHalo: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 2,
-    ...Platform.select({
-      web: {
-        boxShadow: "0 14px 32px rgba(2, 6, 23, 0.38)"
-      },
-      default: {
-        shadowColor: "#020617",
-        shadowOpacity: 0.36,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: 8 },
-        elevation: 11
-      }
-    })
-  },
-  fabButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "#DC2626",
-    alignItems: "center",
-    justifyContent: "center",
-    ...Platform.select({
-      web: {
-        boxShadow: "0 4px 14px rgba(220, 38, 38, 0.45)",
-        cursor: "pointer" as any
-      },
-      default: {
-        shadowColor: "#DC2626",
-        shadowOpacity: 0.45,
-        shadowRadius: 8,
-        shadowOffset: { width: 0, height: 3 },
-        elevation: 5
-      }
-    })
-  },
-  fabButtonActive: {
-    backgroundColor: "#991B1B"
   }
 });
