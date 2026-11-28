@@ -271,7 +271,7 @@ export default function Enquiries() {
         scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
-          !isDesktop && { paddingTop: headerSpacer },
+          !isDesktop && { paddingTop: headerSpacer, paddingBottom: 108 },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}

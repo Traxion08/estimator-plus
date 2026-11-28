@@ -247,7 +247,7 @@ export default function AdminAssets() {
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={[styles.container, !isDesktop && { paddingTop: headerSpacer }, isDesktop && styles.desktopContainer]}
+        contentContainerStyle={[styles.container, !isDesktop && { paddingTop: headerSpacer, paddingBottom: 108 }, isDesktop && styles.desktopContainer]}
         showsVerticalScrollIndicator={false}
       >
         {/* KPI Summary Cards */}

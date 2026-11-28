@@ -12,7 +12,7 @@ interface BottomBarProps {
 }
 
 export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
-  const { colors } = useTheme();
+  const { mode } = useTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
@@ -20,13 +20,15 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   // Hide on desktop since Navbar provides top navigation
   if (width >= 900) return null;
 
-  const bottomInset = Platform.OS === "web" ? 0 : Math.max(insets.bottom, 6);
+  const bottomOffset = Platform.OS === "web" ? 14 : Math.max(insets.bottom, 10) + 6;
 
   const canAccessAdmin =
     Boolean(user && (user.role === "super_admin" || user.role === "admin"));
 
   const canAccessEnquiries =
     Boolean(user && (user.role === "super_admin" || user.canViewEnquiries));
+
+  const canStaffStock = Boolean(user && user.role === "user" && user.canManageStock);
 
   const tabs = [
     {
@@ -52,6 +54,16 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
           }
         ]
       : []),
+    ...(canStaffStock
+      ? [
+          {
+            label: "Stock",
+            route: "/admin-stock",
+            iconOutline: "cube-outline" as const,
+            iconActive: "cube" as const
+          }
+        ]
+      : []),
     ...(canAccessAdmin
       ? [
           {
@@ -64,112 +76,228 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
       : [])
   ];
 
+  // Obsidian dock palette inspired by flagship automotive instrumentation
+  const dockBg = mode === "dark" ? "#111827" : "#0F172A";
+  const dockBorder = mode === "dark" ? "rgba(255, 255, 255, 0.12)" : "rgba(15, 23, 42, 0.22)";
+  const activeColor = "#EF4444";
+  const inactiveIconColor = "#CBD5E1";
+
   return (
     <View
+      pointerEvents="box-none"
       style={[
-        styles.bar,
+        styles.floatingWrapper,
         {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          height: 58 + bottomInset,
-          paddingBottom: bottomInset
+          bottom: bottomOffset
         }
       ]}
     >
-      {tabs.map(tab => {
-        const isActive =
-          tab.route === "/" ? pathname === "/" : pathname.startsWith(tab.route);
-        return (
-          <Pressable
-            key={tab.route}
-            onPress={() => router.push(tab.route as any)}
-            style={styles.tab}
-            accessibilityRole="button"
-            accessibilityLabel={tab.label}
-          >
-            <View style={styles.iconContainer}>
-              <Ionicons
-                name={isActive ? tab.iconActive : tab.iconOutline}
-                size={22}
-                color={isActive ? colors.primary : colors.muted}
-              />
-              {tab.badge && tab.badge > 0 ? (
-                <View style={[styles.badge, { backgroundColor: colors.primary }]}>
-                  <Text style={styles.badgeText}>{tab.badge > 99 ? "99+" : tab.badge}</Text>
+      <View style={styles.dockRow}>
+        {/* Main Dark Obsidian Pill */}
+        <View
+          style={[
+            styles.mainPill,
+            {
+              backgroundColor: dockBg,
+              borderColor: dockBorder
+            }
+          ]}
+        >
+          {tabs.map(tab => {
+            const isActive =
+              tab.route === "/" ? pathname === "/" : pathname.startsWith(tab.route);
+            return (
+              <Pressable
+                key={tab.route}
+                onPress={() => router.push(tab.route as any)}
+                style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.72 }]}
+                accessibilityRole="button"
+                accessibilityLabel={tab.label}
+                hitSlop={6}
+              >
+                <View style={styles.iconContainer}>
+                  <Ionicons
+                    name={isActive ? tab.iconActive : tab.iconOutline}
+                    size={21}
+                    color={isActive ? activeColor : inactiveIconColor}
+                  />
+                  {tab.badge && tab.badge > 0 ? (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>
+                        {tab.badge > 99 ? "99+" : tab.badge}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
-              ) : null}
-            </View>
-            <Text
-              style={[
-                styles.label,
-                { color: isActive ? colors.primary : colors.muted },
-                isActive && styles.labelActive
-              ]}
-            >
-              {tab.label}
-            </Text>
+                <View
+                  style={[
+                    styles.activeDot,
+                    { backgroundColor: isActive ? activeColor : "transparent" }
+                  ]}
+                />
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* Subtle Curved Neck Bridge connecting Capsule + Action Circle */}
+        <View
+          pointerEvents="none"
+          style={[styles.neckBridge, { backgroundColor: dockBg }]}
+        />
+
+        {/* Attached Circular Obsidian Ring + Crimson "+" Quick Estimate Button */}
+        <View
+          style={[
+            styles.fabHalo,
+            {
+              backgroundColor: dockBg,
+              borderColor: dockBorder
+            }
+          ]}
+        >
+          <Pressable
+            onPress={() => {
+              if (pathname !== "/estimate") {
+                router.push("/estimate");
+              }
+            }}
+            style={({ pressed }) => [
+              styles.fabButton,
+              pressed && { transform: [{ scale: 0.93 }], opacity: 0.9 }
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Create New Estimate"
+          >
+            <Ionicons name="add" size={26} color="#FFFFFF" />
           </Pressable>
-        );
-      })}
+        </View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
+  floatingWrapper: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    zIndex: 130,
+    alignItems: "center",
+    paddingHorizontal: 14
+  },
+  dockRow: {
     flexDirection: "row",
-    height: 60,
-    borderTopWidth: 1,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  mainPill: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    paddingBottom: Platform.OS === "ios" ? 14 : 4,
-    paddingTop: 4,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    minWidth: 210,
+    zIndex: 2,
     ...Platform.select({
       web: {
-        position: "sticky" as any,
-        bottom: 0,
-        boxShadow: "0 -2px 10px rgba(0, 0, 0, 0.04)"
+        boxShadow: "0 14px 32px rgba(2, 6, 23, 0.36)"
       },
       default: {
-        elevation: 8
+        shadowColor: "#020617",
+        shadowOpacity: 0.35,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 8 },
+        elevation: 10
       }
     })
   },
-  tab: {
-    flex: 1,
+  tabBtn: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 4
+    paddingHorizontal: 13,
+    paddingVertical: 6
   },
   iconContainer: {
     position: "relative",
-    width: 28,
-    height: 28,
+    width: 26,
+    height: 24,
     alignItems: "center",
     justifyContent: "center"
   },
-  label: {
-    fontSize: 11,
-    fontWeight: "600",
-    marginTop: 2
-  },
-  labelActive: {
-    fontWeight: "800"
+  activeDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    marginTop: 4
   },
   badge: {
     position: "absolute",
-    top: -2,
-    right: -8,
+    top: -4,
+    right: -7,
+    backgroundColor: "#DC2626",
     borderRadius: 8,
     minWidth: 16,
     height: 16,
-    paddingHorizontal: 4,
+    paddingHorizontal: 3,
     alignItems: "center",
-    justifyContent: "center"
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: "#0F172A"
   },
   badgeText: {
     color: "#FFFFFF",
-    fontSize: 9,
+    fontSize: 8.5,
     fontWeight: "900"
+  },
+  neckBridge: {
+    width: 18,
+    height: 30,
+    marginHorizontal: -9,
+    zIndex: 1
+  },
+  fabHalo: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 2,
+    ...Platform.select({
+      web: {
+        boxShadow: "0 14px 32px rgba(2, 6, 23, 0.38)"
+      },
+      default: {
+        shadowColor: "#020617",
+        shadowOpacity: 0.36,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 8 },
+        elevation: 11
+      }
+    })
+  },
+  fabButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
+    ...Platform.select({
+      web: {
+        boxShadow: "0 4px 14px rgba(220, 38, 38, 0.45)",
+        cursor: "pointer" as any
+      },
+      default: {
+        shadowColor: "#DC2626",
+        shadowOpacity: 0.45,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 3 },
+        elevation: 5
+      }
+    })
   }
 });

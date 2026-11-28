@@ -588,7 +588,7 @@ export default function Estimate() {
         scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContainer,
-          !isHeaderDesktop && { paddingTop: headerSpacer },
+          !isHeaderDesktop && { paddingTop: headerSpacer, paddingBottom: 108 },
           isDesktop && styles.desktopContainer
         ]}
         showsVerticalScrollIndicator={false}

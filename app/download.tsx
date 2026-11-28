@@ -176,7 +176,7 @@ export default function DownloadPage() {
         scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scrollContent,
-          !isDesktop && { paddingTop: headerSpacer },
+          !isDesktop && { paddingTop: headerSpacer, paddingBottom: 108 },
           isDesktop && styles.desktopScrollContent
         ]}
         showsVerticalScrollIndicator={false}
