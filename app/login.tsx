@@ -823,9 +823,9 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(9, 14, 25, 0.8)",
     borderColor: "rgba(255, 255, 255, 0.12)",
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 48
+    borderRadius: 25,
+    paddingHorizontal: 18,
+    height: 50
   },
   inputBoxFocused: {
     borderColor: "#EF4444",
@@ -841,11 +841,14 @@ const styles = StyleSheet.create({
     flex: 1,
     color: "#FFFFFF",
     fontSize: 14,
-    height: "100%"
+    height: "100%",
+    ...Platform.select({
+      web: { outlineStyle: "none" as any }
+    })
   },
   submitButton: {
-    height: 50,
-    borderRadius: 12,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: "#DC2626",
     alignItems: "center",
     justifyContent: "center",
