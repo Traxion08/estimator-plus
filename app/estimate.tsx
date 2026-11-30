@@ -789,7 +789,7 @@ export default function Estimate() {
                   <Ionicons name="search" size={16} color={colors.muted} />
                   <TextInput
                     style={[styles.searchInput, { color: colors.ink }]}
-                    placeholder="Search accessories by name, SKU or category..."
+                    placeholder="Search accessories or SKU..."
                     placeholderTextColor={colors.muted}
                     value={searchQuery}
                     onChangeText={setSearchQuery}

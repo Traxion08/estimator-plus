@@ -529,7 +529,7 @@ export default function AdminStock() {
             <Ionicons name="search" size={18} color={colors.muted} />
             <TextInput
               style={[styles.searchInput, { color: colors.ink }]}
-              placeholder="Search accessories by name, SKU, category, or segment..."
+              placeholder="Search accessories or SKU..."
               placeholderTextColor={colors.muted}
               value={query}
               onChangeText={setQuery}
@@ -545,10 +545,10 @@ export default function AdminStock() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.segmentsRow}>
             {[
               { id: "all", label: "All Segments", icon: "grid-outline" },
-              { id: "passenger", label: "🚗 Passenger (PV)", icon: "car-sport-outline" },
-              { id: "commercial", label: "🚚 Commercial (CV)", icon: "bus-outline" },
-              { id: "ev", label: "⚡ Electric (EV)", icon: "flash-outline" },
-              { id: "xmart", label: "🔁 X-MART Pre-Owned", icon: "repeat-outline" }
+              { id: "passenger", label: "Passenger (PV)", icon: "car-sport-outline" },
+              { id: "commercial", label: "Commercial (CV)", icon: "bus-outline" },
+              { id: "ev", label: "Electric (EV)", icon: "flash-outline" },
+              { id: "xmart", label: "X-MART Pre-Owned", icon: "repeat-outline" }
             ].map(seg => {
               const isSelected = segmentFilter === seg.id;
               return (
@@ -683,7 +683,7 @@ export default function AdminStock() {
                           : { color: "#059669" }
                       ]}
                     >
-                      {currentStock} UNITS
+                      {Math.max(0, currentStock)} UNITS
                     </Text>
                   </View>
 

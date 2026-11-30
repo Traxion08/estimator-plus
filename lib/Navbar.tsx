@@ -319,9 +319,6 @@ export function Navbar({
           }
         ]}
       >
-        {/* Subtle top crimson showroom accent hairline */}
-        <View style={styles.pillTopAccent} />
-
         <View style={styles.mobilePillInner}>
           {/* Left slot: Back pill (sub-screens) or Theme button (Home) to keep center visually balanced */}
           <View style={styles.pillSideLeft}>
@@ -570,7 +567,12 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 120,
     alignItems: "center",
-    paddingHorizontal: 12
+    paddingHorizontal: 12,
+    ...Platform.select({
+      web: {
+        position: "fixed" as any
+      }
+    })
   },
   mobilePill: {
     width: "100%",
@@ -591,15 +593,6 @@ const styles = StyleSheet.create({
         elevation: 8
       }
     })
-  },
-  pillTopAccent: {
-    height: 2.5,
-    width: 48,
-    alignSelf: "center",
-    borderBottomLeftRadius: 4,
-    borderBottomRightRadius: 4,
-    backgroundColor: "#DC2626",
-    opacity: 0.9
   },
   mobilePillInner: {
     minHeight: 52,
@@ -678,7 +671,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     maxWidth: 160,
-    height: 36,
-    overflow: "hidden"
+    height: 38
   }
 });

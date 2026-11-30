@@ -17,7 +17,7 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const logoDimensions =
     size === "sm"
-      ? { width: 160, height: 48 }
+      ? { width: 130, height: 38 }
       : size === "lg"
       ? { width: 260, height: 80 }
       : { width: 210, height: 62 };

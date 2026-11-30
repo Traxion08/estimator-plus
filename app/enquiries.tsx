@@ -32,6 +32,7 @@ import {
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
+import { LoadingScreen } from "../lib/LoadingScreen";
 import { formatINR, printQuotation } from "../lib/QuotationPdf";
 
 export default function Enquiries() {
@@ -102,7 +103,7 @@ export default function Enquiries() {
     });
   }, [items, searchQuery, statusFilter, vehiclesList]);
 
-  if (!allowed) return <View style={[styles.screen, { backgroundColor: colors.background }]} />;
+  if (!allowed) return <LoadingScreen message="Loading enquiries..." />;
 
   const handlePrint = async (item: CustomerEnquiry) => {
     const vehicle = vehiclesList.find(v => String(v.id) === String(item.vehicleId)) || {
@@ -303,7 +304,7 @@ export default function Enquiries() {
             <Ionicons name="search" size={18} color={colors.muted} />
             <TextInput
               style={[styles.searchInput, { color: colors.ink }]}
-              placeholder="Search enquiries by customer name, phone, vehicle or notes..."
+              placeholder="Search customer, phone or model..."
               placeholderTextColor={colors.muted}
               value={searchQuery}
               onChangeText={setSearchQuery}

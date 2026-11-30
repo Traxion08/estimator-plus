@@ -416,7 +416,7 @@ export default function EnquiryReview() {
                   onPress={handleCall}
                 >
                   <Ionicons name="call" size={16} color="#FFFFFF" />
-                  <Text style={styles.commBtnText}>Call Customer</Text>
+                  <Text style={styles.commBtnText}>Call</Text>
                 </Pressable>
 
                 <Pressable
@@ -432,7 +432,7 @@ export default function EnquiryReview() {
                   onPress={handlePrint}
                 >
                   <Ionicons name="print-outline" size={16} color={colors.ink} />
-                  <Text style={[styles.commBtnText, { color: colors.ink }]}>Print Quote</Text>
+                  <Text style={[styles.commBtnText, { color: colors.ink }]}>Print</Text>
                 </Pressable>
               </View>
             </View>

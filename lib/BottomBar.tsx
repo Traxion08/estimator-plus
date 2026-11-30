@@ -278,81 +278,83 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   return (
     <>
       {/* Material Speed-Dial Vertical Pill Menu triggered by "+" */}
-      <Modal
-        visible={menuOpen}
-        transparent
-        statusBarTranslucent
-        animationType="none"
-        onRequestClose={() => setMenuOpen(false)}
-      >
-        <View style={styles.modalRoot}>
-          <Pressable
-            style={styles.modalBackdrop}
-            onPress={() => setMenuOpen(false)}
-            accessibilityLabel="Close modules menu"
-          />
-
-          <Animated.View
-            pointerEvents="box-none"
-            style={[
-              styles.speedDialContainer,
-              {
-                bottom: Math.max(bottomInset, 8) + 14,
-                opacity: opacityAnim,
-                transform: [{ translateY: slideAnim }]
-              }
-            ]}
-          >
-            {/* Right-aligned vertical stack of self-contained pill buttons */}
-            <ScrollView
-              style={styles.speedDialScroll}
-              contentContainerStyle={styles.speedDialStack}
-              showsVerticalScrollIndicator={false}
-            >
-              {speedDialActions.map(action => {
-                const isCurrent = pathname === action.route;
-                return (
-                  <Pressable
-                    key={action.id}
-                    onPress={() => handleOpenModule(action.route)}
-                    style={({ pressed }) => [
-                      styles.speedDialPill,
-                      { backgroundColor: action.pillBg },
-                      isCurrent && styles.speedDialPillActive,
-                      pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={action.label}
-                  >
-                    <Ionicons name={action.icon} size={18} color={action.iconColor} />
-                    <Text style={styles.speedDialLabel}>{action.label}</Text>
-                    {action.badge && action.badge > 0 ? (
-                      <View style={styles.speedDialBadge}>
-                        <Text style={styles.speedDialBadgeText}>
-                          {action.badge > 99 ? "99+" : action.badge}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            {/* Bottom-right Circular Close ("X") Button */}
+      {menuOpen ? (
+        <Modal
+          visible={true}
+          transparent
+          statusBarTranslucent
+          animationType="none"
+          onRequestClose={() => setMenuOpen(false)}
+        >
+          <View style={styles.modalRoot}>
             <Pressable
+              style={styles.modalBackdrop}
               onPress={() => setMenuOpen(false)}
-              style={({ pressed }) => [
-                styles.speedDialCloseCircle,
-                pressed && { transform: [{ scale: 0.93 }], opacity: 0.9 }
+              accessibilityLabel="Close modules menu"
+            />
+
+            <Animated.View
+              pointerEvents="box-none"
+              style={[
+                styles.speedDialContainer,
+                {
+                  bottom: barHeight + 14,
+                  opacity: opacityAnim,
+                  transform: [{ translateY: slideAnim }]
+                }
               ]}
-              accessibilityRole="button"
-              accessibilityLabel="Close quick modules"
             >
-              <Ionicons name="close" size={24} color="#0F172A" />
-            </Pressable>
-          </Animated.View>
-        </View>
-      </Modal>
+              {/* Right-aligned vertical stack of self-contained pill buttons */}
+              <ScrollView
+                style={styles.speedDialScroll}
+                contentContainerStyle={styles.speedDialStack}
+                showsVerticalScrollIndicator={false}
+              >
+                {speedDialActions.map(action => {
+                  const isCurrent = pathname === action.route;
+                  return (
+                    <Pressable
+                      key={action.id}
+                      onPress={() => handleOpenModule(action.route)}
+                      style={({ pressed }) => [
+                        styles.speedDialPill,
+                        { backgroundColor: action.pillBg },
+                        isCurrent && styles.speedDialPillActive,
+                        pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={action.label}
+                    >
+                      <Ionicons name={action.icon} size={18} color={action.iconColor} />
+                      <Text style={styles.speedDialLabel}>{action.label}</Text>
+                      {action.badge && action.badge > 0 ? (
+                        <View style={styles.speedDialBadge}>
+                          <Text style={styles.speedDialBadgeText}>
+                            {action.badge > 99 ? "99+" : action.badge}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              {/* Bottom-right Circular Close ("X") Button */}
+              <Pressable
+                onPress={() => setMenuOpen(false)}
+                style={({ pressed }) => [
+                  styles.speedDialCloseCircle,
+                  pressed && { transform: [{ scale: 0.93 }], opacity: 0.9 }
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Close quick modules"
+              >
+                <Ionicons name="close" size={26} color="#FFFFFF" />
+              </Pressable>
+            </Animated.View>
+          </View>
+        </Modal>
+      ) : null}
 
       {/* Separated Floating "+" Speed-Dial Squircle FAB at Bottom-Right (above full-width bar) */}
       {!menuOpen && (
@@ -518,21 +520,23 @@ const styles = StyleSheet.create({
   speedDialCloseCircle: {
     width: 56,
     height: 56,
-    borderRadius: 28,
-    backgroundColor: "#E2E8F0",
+    borderRadius: 18,
+    backgroundColor: "#DC2626",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
     alignItems: "center",
     justifyContent: "center",
     ...Platform.select({
       web: {
-        boxShadow: "0 10px 26px rgba(0, 0, 0, 0.4)",
+        boxShadow: "0 10px 24px rgba(220, 38, 38, 0.42)",
         cursor: "pointer" as any
       },
       default: {
-        shadowColor: "#000000",
-        shadowOpacity: 0.38,
-        shadowRadius: 14,
+        shadowColor: "#DC2626",
+        shadowOpacity: 0.42,
+        shadowRadius: 12,
         shadowOffset: { width: 0, height: 6 },
-        elevation: 12
+        elevation: 10
       }
     })
   },
@@ -541,7 +545,14 @@ const styles = StyleSheet.create({
   separatedFabWrapper: {
     position: "absolute",
     right: 16,
-    zIndex: 135
+    width: 56,
+    height: 56,
+    zIndex: 1010,
+    ...Platform.select({
+      web: {
+        position: "fixed" as any
+      }
+    })
   },
   separatedFabButton: {
     width: 56,
@@ -574,11 +585,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-around",
     paddingTop: 5,
-    zIndex: 120,
+    zIndex: 1000,
     ...Platform.select({
       web: {
-        position: "sticky" as any,
+        position: "fixed" as any,
         bottom: 0,
+        left: 0,
+        right: 0,
+        width: "100%",
         boxShadow: "0 -4px 18px rgba(2, 6, 23, 0.28)"
       },
       default: {
@@ -590,7 +604,13 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 2
+    paddingVertical: 2,
+    ...Platform.select({
+      web: {
+        cursor: "pointer" as any,
+        userSelect: "none" as any
+      }
+    })
   },
   iconPillWrap: {
     position: "relative",
