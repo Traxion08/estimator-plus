@@ -28,7 +28,8 @@ export default function Layout() {
 
   useEffect(() => {
     if (session === undefined) return;
-    if (!session && pathname !== "/login") router.replace("/login");
+    const isPublicRoute = pathname === "/login" || pathname === "/download";
+    if (!session && !isPublicRoute) router.replace("/login");
     if (session && pathname === "/login") router.replace("/");
   }, [session, pathname]);
 
