@@ -242,7 +242,7 @@ export default function DownloadPage() {
               <Text style={styles.metaDot}>•</Text>
               <View style={styles.metaItem}>
                 <Ionicons name="flash-outline" size={14} color="#10B981" />
-                <Text style={[styles.metaText, { color: "#10B981" }]}>Supabase Realtime</Text>
+                <Text style={[styles.metaText, { color: "#10B981" }]}>Live Cloud Sync</Text>
               </View>
             </View>
           </View>
@@ -591,6 +591,8 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
     gap: 10,
     marginTop: 8
   },
