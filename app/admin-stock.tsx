@@ -443,7 +443,7 @@ export default function AdminStock() {
                             { color: isSelected ? "#FFFFFF" : colors.ink }
                           ]}
                         >
-                          {a.name} ({stockTotals[String(a.id)] || 0} left)
+                          {a.name} ({Math.max(0, stockTotals[String(a.id)] || 0)} left)
                         </Text>
                       </Pressable>
                     );

@@ -569,11 +569,15 @@ export default function Estimate() {
       return;
     }
     const accessoryIds = Object.keys(selectedItems).join(",");
+    const quantitiesParam = Object.entries(selectedItems)
+      .map(([id, qty]) => `${id}:${qty}`)
+      .join(",");
     router.push({
       pathname: "/enquiry",
       params: {
         vehicle: String(selectedVehicleId),
         accessories: accessoryIds,
+        quantities: quantitiesParam,
         discount: String(discount)
       }
     });

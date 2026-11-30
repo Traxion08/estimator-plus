@@ -34,6 +34,7 @@ export default function Enquiry() {
   const params = useLocalSearchParams<{
     vehicle?: string;
     accessories?: string;
+    quantities?: string;
     discount?: string;
   }>();
 
@@ -88,11 +89,23 @@ export default function Enquiry() {
     return availableAccessories.filter(a => selectedIds.includes(String(a.id)));
   }, [availableAccessories, selectedIds]);
 
-  const partsSubtotal = chosenAccessories.reduce((sum, a) => sum + a.price, 0);
-  const labourSubtotal = chosenAccessories.reduce((sum, a) => sum + a.install, 0);
+  const qtyMap = useMemo(() => {
+    const rawQ = Array.isArray(params.quantities) ? params.quantities.join(",") : params.quantities || "";
+    const map: Record<string, number> = {};
+    rawQ.split(",").filter(Boolean).forEach(pair => {
+      const [id, q] = pair.split(":");
+      if (id) map[String(id)] = Math.max(1, Number(q) || 1);
+    });
+    return map;
+  }, [params.quantities]);
+
+  const getQty = (id: string | number) => qtyMap[String(id)] || 1;
+
+  const partsSubtotal = chosenAccessories.reduce((sum, a) => sum + a.price * getQty(a.id), 0);
+  const labourSubtotal = chosenAccessories.reduce((sum, a) => sum + a.install * getQty(a.id), 0);
   const taxable = Math.max(0, partsSubtotal + labourSubtotal - discountVal);
   const gst = chosenAccessories.reduce((sum, a) => {
-    return sum + ((a.price + a.install) * (a.gst || 18)) / 100;
+    return sum + ((a.price + a.install) * getQty(a.id) * (a.gst || 18)) / 100;
   }, 0);
   const grandTotal = Math.round(taxable + gst);
 
@@ -124,7 +137,7 @@ export default function Enquiry() {
           accessoryId: a.id,
           accessoryName: a.name,
           code: a.code,
-          quantity: 1
+          quantity: getQty(a.id)
         })),
         subtotal: partsSubtotal + labourSubtotal,
         gst,
@@ -312,6 +325,7 @@ export default function Enquiry() {
               >
                 {availableAccessories.map(a => {
                   const isChecked = selectedIds.includes(String(a.id));
+                  const qty = getQty(a.id);
                   return (
                     <Pressable
                       key={String(a.id)}
@@ -332,11 +346,11 @@ export default function Enquiry() {
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.accItemName, { color: colors.ink }]}>{a.name}</Text>
                         <Text style={[styles.accItemMeta, { color: colors.muted }]}>
-                          {a.code} • {a.category}
+                          {a.code} • {a.category}{isChecked && qty > 1 ? ` • Qty: ${qty}` : ""}
                         </Text>
                       </View>
                       <Text style={[styles.accItemPrice, { color: colors.ink }]}>
-                        {formatINR(a.price + a.install)}
+                        {formatINR((a.price + a.install) * (isChecked ? qty : 1))}
                       </Text>
                     </Pressable>
                   );

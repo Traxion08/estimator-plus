@@ -223,7 +223,7 @@ export default function AdminUsers() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Navbar
         user={currentUser}
-        title="Staff & Showroom Locations"
+        title="Staff & Users"
         showBack
         scrollY={scrollY}
         rightAction={
@@ -298,7 +298,7 @@ export default function AdminUsers() {
             <Ionicons name="search" size={18} color={colors.muted} />
             <TextInput
               style={[styles.searchInput, { color: colors.ink }]}
-              placeholder="Search staff by name, email, or showroom city..."
+              placeholder="Search staff, email or city..."
               placeholderTextColor={colors.muted}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -726,9 +726,9 @@ export default function AdminUsers() {
                             {branch?.address ? branch.address : "Please assign a branch to this staff member"}
                           </Text>
 
-                          {branch?.phone && (
+                          {Boolean(branch?.phone?.trim()) && (
                             <Text style={[styles.branchPhoneText, { color: colors.inkSecondary }]}>
-                              📞 {branch.phone}
+                              📞 {branch!.phone}
                             </Text>
                           )}
                         </View>
