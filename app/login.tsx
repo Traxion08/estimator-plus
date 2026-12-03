@@ -37,12 +37,34 @@ export default function Login() {
   const [focusedInput, setFocusedInput] = useState<"email" | "password" | null>(null);
 
   // Animations
-  const pulseAnim = useRef(new Animated.Value(0)).current;
+  const lavaAnim1 = useRef(new Animated.Value(0)).current;
+  const lavaAnim2 = useRef(new Animated.Value(0)).current;
+  const lavaAnim3 = useRef(new Animated.Value(0)).current;
+  const lavaAnim4 = useRef(new Animated.Value(0)).current;
   const enterFade = useRef(new Animated.Value(0)).current;
   const enterSlide = useRef(new Animated.Value(24)).current;
   const isNative = Platform.OS !== "web";
 
   useEffect(() => {
+    // Fix Chrome/WebView autofill bright white background inside dark pill inputs
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      if (!document.getElementById("autobahn-autofill-fix")) {
+        const styleEl = document.createElement("style");
+        styleEl.id = "autobahn-autofill-fix";
+        styleEl.textContent = `
+          input:-webkit-autofill,
+          input:-webkit-autofill:hover,
+          input:-webkit-autofill:focus {
+            -webkit-box-shadow: 0 0 0 1000px #0B1120 inset !important;
+            -webkit-text-fill-color: #FFFFFF !important;
+            caret-color: #FFFFFF !important;
+            transition: background-color 5000s ease-in-out 0s;
+          }
+        `;
+        document.head.appendChild(styleEl);
+      }
+    }
+
     // Smooth entrance
     Animated.parallel([
       Animated.timing(enterFade, {
@@ -58,21 +80,19 @@ export default function Login() {
       })
     ]).start();
 
-    // Ambient background neon breathing loop
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 3200,
-          useNativeDriver: isNative
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0,
-          duration: 3200,
-          useNativeDriver: isNative
-        })
-      ])
-    ).start();
+    // Organic lava-lamp fluid motion loops (staggered durations for non-repeating feel)
+    const startLoop = (anim: Animated.Value, duration: number) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(anim, { toValue: 1, duration, useNativeDriver: isNative }),
+          Animated.timing(anim, { toValue: 0, duration, useNativeDriver: isNative })
+        ])
+      ).start();
+
+    startLoop(lavaAnim1, 9000);
+    startLoop(lavaAnim2, 12500);
+    startLoop(lavaAnim3, 15000);
+    startLoop(lavaAnim4, 10500);
   }, []);
 
   const submit = async () => {
@@ -113,22 +133,44 @@ export default function Login() {
     }
   };
 
-  // Interpolated neon orb opacities
-  const neonGlow1 = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.35, 0.75]
-  });
+  // Lava-lamp organic fluid transforms
+  const lava1Style = {
+    transform: [
+      { translateX: lavaAnim1.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-40, 120, 40] }) },
+      { translateY: lavaAnim1.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-30, 140, 260] }) },
+      { scale: lavaAnim1.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.95, 1.28, 1.05] }) }
+    ]
+  };
 
-  const neonGlow2 = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.4, 0.8]
-  });
+  const lava2Style = {
+    transform: [
+      { translateX: lavaAnim2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [50, -140, -60] }) },
+      { translateY: lavaAnim2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [40, -160, -240] }) },
+      { scale: lavaAnim2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1.05, 0.85, 1.25] }) }
+    ]
+  };
+
+  const lava3Style = {
+    transform: [
+      { translateX: lavaAnim3.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-90, 90, -20] }) },
+      { translateY: lavaAnim3.interpolate({ inputRange: [0, 0.5, 1], outputRange: [120, -90, 60] }) },
+      { scale: lavaAnim3.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1.15, 0.9, 1.2] }) }
+    ]
+  };
+
+  const lava4Style = {
+    transform: [
+      { translateX: lavaAnim4.interpolate({ inputRange: [0, 0.5, 1], outputRange: [80, -80, 110] }) },
+      { translateY: lavaAnim4.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-110, 80, -40] }) },
+      { scale: lavaAnim4.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.9, 1.22, 0.96] }) }
+    ]
+  };
 
   return (
     <View style={styles.page}>
       <StatusBar style="light" />
 
-      {/* 1. TOP NEON GRADIENT RIBBON (Crimson -> Electric Violet -> Cyber Cyan) */}
+      {/* 1. TOP CRIMSON / EMBER / TEAL ACCENT RIBBON */}
       <View style={styles.topNeonRibbonContainer}>
         <View style={styles.topNeonGrad1} />
         <View style={styles.topNeonGrad2} />
@@ -136,10 +178,13 @@ export default function Login() {
         <View style={styles.topNeonGrad4} />
       </View>
 
-      {/* 2. BACKGROUND AMBIENT NEON GLOW ORBS */}
-      <Animated.View style={[styles.ambientOrbTopLeft, { opacity: neonGlow1 }]} pointerEvents="none" />
-      <Animated.View style={[styles.ambientOrbBottomRight, { opacity: neonGlow2 }]} pointerEvents="none" />
-      <View style={styles.ambientGridOverlay} pointerEvents="none" />
+      {/* 2. DYNAMIC LAVA-LAMP FLUID BLOB BACKGROUND */}
+      <View style={styles.lavaCanvas} pointerEvents="none">
+        <Animated.View style={[styles.lavaBlobCrimson, lava1Style]} />
+        <Animated.View style={[styles.lavaBlobEmber, lava2Style]} />
+        <Animated.View style={[styles.lavaBlobTeal, lava3Style]} />
+        <Animated.View style={[styles.lavaBlobCore, lava4Style]} />
+      </View>
 
       {/* 3. SLEEK TOP BAR */}
       <View
@@ -315,9 +360,10 @@ const styles = StyleSheet.create({
   page: {
     flex: 1,
     backgroundColor: "#070B14",
-    position: "relative"
+    position: "relative",
+    overflow: "hidden"
   },
-  // 1. Top Neon Gradient Ribbon
+  // 1. Top Accent Ribbon
   topNeonRibbonContainer: {
     height: 4,
     width: "100%",
@@ -325,63 +371,87 @@ const styles = StyleSheet.create({
     zIndex: 30
   },
   topNeonGrad1: {
-    flex: 2,
-    backgroundColor: "#EF4444",
+    flex: 2.5,
+    backgroundColor: "#DC2626",
     ...Platform.select({
-      web: { boxShadow: "0 0 12px #EF4444" }
+      web: { boxShadow: "0 0 12px #DC2626" }
     })
   },
   topNeonGrad2: {
     flex: 1.5,
-    backgroundColor: "#F43F5E"
+    backgroundColor: "#EF4444"
   },
   topNeonGrad3: {
     flex: 2,
-    backgroundColor: "#8B5CF6",
+    backgroundColor: "#EA580C",
     ...Platform.select({
-      web: { boxShadow: "0 0 12px #8B5CF6" }
+      web: { boxShadow: "0 0 12px #EA580C" }
     })
   },
   topNeonGrad4: {
-    flex: 2.5,
-    backgroundColor: "#00F0FF",
+    flex: 2,
+    backgroundColor: "#0F766E",
     ...Platform.select({
-      web: { boxShadow: "0 0 14px #00F0FF" }
+      web: { boxShadow: "0 0 12px #0F766E" }
     })
   },
-  // 2. Ambient Glow Orbs
-  ambientOrbTopLeft: {
-    position: "absolute",
-    top: -120,
-    left: -120,
-    width: 380,
-    height: 380,
-    borderRadius: 190,
-    backgroundColor: "rgba(220, 38, 38, 0.28)",
-    ...Platform.select({
-      web: { filter: "blur(90px)" }
-    })
-  },
-  ambientOrbBottomRight: {
-    position: "absolute",
-    bottom: -100,
-    right: -100,
-    width: 420,
-    height: 420,
-    borderRadius: 210,
-    backgroundColor: "rgba(0, 240, 255, 0.18)",
-    ...Platform.select({
-      web: { filter: "blur(110px)" }
-    })
-  },
-  ambientGridOverlay: {
+  // 2. Dynamic Lava-Lamp Fluid Blobs
+  lavaCanvas: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    opacity: 0.03,
-    backgroundColor: "transparent"
+    overflow: "hidden",
+    zIndex: 1
+  },
+  lavaBlobCrimson: {
+    position: "absolute",
+    top: "6%",
+    left: "8%",
+    width: 380,
+    height: 380,
+    borderRadius: 190,
+    backgroundColor: "rgba(220, 38, 38, 0.45)",
+    ...Platform.select({
+      web: { filter: "blur(75px)", willChange: "transform" } as any
+    })
+  },
+  lavaBlobEmber: {
+    position: "absolute",
+    bottom: "8%",
+    right: "10%",
+    width: 340,
+    height: 340,
+    borderRadius: 170,
+    backgroundColor: "rgba(234, 88, 12, 0.36)",
+    ...Platform.select({
+      web: { filter: "blur(80px)", willChange: "transform" } as any
+    })
+  },
+  lavaBlobTeal: {
+    position: "absolute",
+    top: "35%",
+    right: "18%",
+    width: 390,
+    height: 390,
+    borderRadius: 195,
+    backgroundColor: "rgba(15, 118, 110, 0.38)",
+    ...Platform.select({
+      web: { filter: "blur(85px)", willChange: "transform" } as any
+    })
+  },
+  lavaBlobCore: {
+    position: "absolute",
+    top: "30%",
+    left: "28%",
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: "rgba(185, 28, 28, 0.32)",
+    ...Platform.select({
+      web: { filter: "blur(70px)", willChange: "transform" } as any
+    })
   },
   // 3. Top Bar
   topBar: {
@@ -725,12 +795,13 @@ const styles = StyleSheet.create({
   inputBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(9, 14, 25, 0.8)",
+    backgroundColor: "#0B1120",
     borderColor: "rgba(255, 255, 255, 0.12)",
     borderWidth: 1,
     borderRadius: 25,
     paddingHorizontal: 18,
-    height: 50
+    height: 50,
+    overflow: "hidden"
   },
   inputBoxFocused: {
     borderColor: "#EF4444",
