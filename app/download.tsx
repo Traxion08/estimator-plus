@@ -34,15 +34,13 @@ export default function DownloadPage() {
   const [isEditingUrl, setIsEditingUrl] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-  // Same-origin proxy URL so the downloaded file is always named Autoestimator.apk
+  // Same-origin nginx proxy URL so the downloaded file is always named Autoestimator.apk
   const defaultApkUrl =
     Platform.OS === "web" && typeof window !== "undefined" && !window.location.hostname.includes("localhost")
-      ? `${window.location.origin}/api/download/Autoestimator.apk`
-      : "https://autobahnestimator.vercel.app/api/download/Autoestimator.apk";
+      ? `${window.location.origin}/downloads/Autoestimator.apk`
+      : "https://autobahnestimator.vercel.app/downloads/Autoestimator.apk";
 
-  const activeApkUrl = customUrl.trim()
-    ? `https://autobahnestimator.vercel.app/api/download/Autoestimator.apk?url=${encodeURIComponent(customUrl.trim())}`
-    : defaultApkUrl;
+  const activeApkUrl = customUrl.trim() || defaultApkUrl;
 
   useEffect(() => {
     if (Platform.OS !== "web") {
