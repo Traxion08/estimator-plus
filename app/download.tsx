@@ -34,14 +34,15 @@ export default function DownloadPage() {
   const [isEditingUrl, setIsEditingUrl] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-  // Official EAS Build Preview APK artifact (signed Android binary)
-  const OFFICIAL_EAS_APK_URL =
-    "https://expo.dev/artifacts/eas/HWCzg0y3a5_fQ8lIKGqMTfaCX8QEAcl-ozX7f_jITfQ.apk";
+  // Same-origin proxy URL so the downloaded file is always named Autoestimator.apk
+  const defaultApkUrl =
+    Platform.OS === "web" && typeof window !== "undefined" && !window.location.hostname.includes("localhost")
+      ? `${window.location.origin}/api/download/Autoestimator.apk`
+      : "https://autobahnestimator.vercel.app/api/download/Autoestimator.apk";
 
-  // Compute default download URL (points to official signed EAS cloud artifact)
-  const defaultApkUrl = OFFICIAL_EAS_APK_URL;
-
-  const activeApkUrl = customUrl.trim() || defaultApkUrl;
+  const activeApkUrl = customUrl.trim()
+    ? `https://autobahnestimator.vercel.app/api/download/Autoestimator.apk?url=${encodeURIComponent(customUrl.trim())}`
+    : defaultApkUrl;
 
   useEffect(() => {
     if (Platform.OS !== "web") {
@@ -72,9 +73,7 @@ export default function DownloadPage() {
         // Create an explicit download link
         const a = document.createElement("a");
         a.href = activeApkUrl;
-        a.download = "autoestimator-mahindra.apk";
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
+        a.download = "Autoestimator.apk";
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -212,7 +211,7 @@ export default function DownloadPage() {
                   <Text style={styles.downloadBtnMain}>
                     {downloading ? "Starting Download..." : "Download Android APK"}
                   </Text>
-                  <Text style={styles.downloadBtnSub}>v1.0.2 Enterprise • autoestimator-mahindra.apk</Text>
+                  <Text style={styles.downloadBtnSub}>v1.0.2 Enterprise • Autoestimator.apk</Text>
                 </View>
               </Pressable>
 

@@ -12,6 +12,7 @@ import { StockModule } from './stock/stock.module';
 import { EnquiryModule } from './enquiry/enquiry.module';
 import { EventsModule } from './events/events.module';
 import { HealthController } from './health/health.controller';
+import { DownloadController } from './download/download.controller';
 
 @Module({
   imports: [
@@ -87,6 +88,6 @@ import { HealthController } from './health/health.controller';
     EnquiryModule,
     EventsModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, DownloadController],
 })
 export class AppModule {}
