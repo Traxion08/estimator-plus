@@ -182,93 +182,11 @@ export default function Login() {
         <Animated.View
           style={[
             styles.mainLayout,
-            isDesktop && styles.mainLayoutDesktop,
             { opacity: enterFade, transform: [{ translateY: enterSlide }] }
           ]}
         >
-          {/* LEFT COLUMN: Visual Showcase & Dealership Power Pillars */}
-          <View style={[styles.leftCol, isDesktop && styles.leftColDesktop]}>
-            {/* Live Operational Status Capsule */}
-            <View style={styles.statusCapsuleRow}>
-              <View style={styles.statusCapsule}>
-                <View style={styles.pulseDotWrapper}>
-                  <View style={styles.pulseDotPing} />
-                  <View style={styles.pulseDotCenter} />
-                </View>
-                <Text style={styles.statusCapsuleText}>MAHINDRA HQ CLOUD CONNECTED</Text>
-              </View>
-              <View style={styles.fleetBadge}>
-                <Ionicons name="car-sport" size={12} color="#00F0FF" />
-                <Text style={styles.fleetBadgeText}>2026 FLEET</Text>
-              </View>
-            </View>
-
-            {/* Hero Brand Title */}
-            <View style={styles.brandHeroWrap}>
-              <Text style={styles.heroPreTitle}>ENTERPRISE SHOWROOM SUITE</Text>
-              <Text style={styles.heroTitle}>
-                Precision Estimator &{"\n"}
-                <Text style={styles.heroTitleGradient}>Accessories Portal</Text>
-              </Text>
-              <Text style={styles.heroSubtitle}>
-                Official dealer workstation for Autobahn Mahindra consultants. Instant quotations, multi-branch location tracking, and real-time inventory synchronization.
-              </Text>
-            </View>
-
-            {/* High-Tech Interactive Key Pillars (Cards with Neon Badges) */}
-            <View style={styles.pillarsGrid}>
-              <View style={styles.pillarCard}>
-                <View style={[styles.pillarIconBox, { borderColor: "rgba(0, 240, 255, 0.4)", backgroundColor: "rgba(0, 240, 255, 0.12)" }]}>
-                  <Ionicons name="flash-outline" size={20} color="#00F0FF" />
-                </View>
-                <View style={styles.pillarTextCol}>
-                  <Text style={styles.pillarHeading}>Instant Quotations</Text>
-                  <Text style={styles.pillarDesc}>Generate branded PDF estimates with GST in seconds.</Text>
-                </View>
-              </View>
-
-              <View style={styles.pillarCard}>
-                <View style={[styles.pillarIconBox, { borderColor: "rgba(239, 68, 68, 0.4)", backgroundColor: "rgba(239, 68, 68, 0.12)" }]}>
-                  <Ionicons name="shield-checkmark-outline" size={20} color="#EF4444" />
-                </View>
-                <View style={styles.pillarTextCol}>
-                  <Text style={styles.pillarHeading}>100% Genuine Mahindra</Text>
-                  <Text style={styles.pillarDesc}>Factory-backed warranty & authentic catalog pricing.</Text>
-                </View>
-              </View>
-
-              <View style={styles.pillarCard}>
-                <View style={[styles.pillarIconBox, { borderColor: "rgba(139, 92, 246, 0.4)", backgroundColor: "rgba(139, 92, 246, 0.12)" }]}>
-                  <Ionicons name="location-outline" size={20} color="#A78BFA" />
-                </View>
-                <View style={styles.pillarTextCol}>
-                  <Text style={styles.pillarHeading}>Multi-Branch Tracking</Text>
-                  <Text style={styles.pillarDesc}>Kochi, Kottayam & Ambattkavu pipeline sync.</Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Quick Metrics Bar */}
-            <View style={styles.metricsBar}>
-              <View style={styles.metricItem}>
-                <Text style={[styles.metricValue, { color: "#EF4444" }]}>12+</Text>
-                <Text style={styles.metricLabel}>Vehicle Models</Text>
-              </View>
-              <View style={styles.metricDivider} />
-              <View style={styles.metricItem}>
-                <Text style={[styles.metricValue, { color: "#00F0FF" }]}>100%</Text>
-                <Text style={styles.metricLabel}>Verified Fitment</Text>
-              </View>
-              <View style={styles.metricDivider} />
-              <View style={styles.metricItem}>
-                <Text style={[styles.metricValue, { color: "#10B981" }]}>Live</Text>
-                <Text style={styles.metricLabel}>Cloud Sync</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* RIGHT COLUMN: Futuristic Neon Glass Login Card */}
-          <View style={[styles.rightCol, isDesktop && styles.rightColDesktop]}>
+          {/* Centered Login Card */}
+          <View style={styles.rightCol}>
             <View style={styles.glassCard}>
               {/* Card Top Neon Ambient Line */}
               <View style={styles.cardNeonHeaderLine} />
@@ -279,12 +197,8 @@ export default function Login() {
                     <BrandLogo variant="car" compact size="sm" />
                     <View>
                       <Text style={styles.cardTitle}>Staff Sign In</Text>
-                      <Text style={styles.cardSub}>Dealership authentication required</Text>
+                      <Text style={styles.cardSub}>Autobahn Mahindra Dealership</Text>
                     </View>
-                  </View>
-                  <View style={styles.sslBadge}>
-                    <Ionicons name="lock-closed" size={13} color="#10B981" />
-                    <Text style={styles.sslBadgeText}>TLS 1.3</Text>
                   </View>
                 </View>
               </View>
@@ -377,21 +291,13 @@ export default function Login() {
                   )}
                 </Pressable>
               </View>
-
-              {/* Dealership Security Badge */}
-              <View style={styles.securitySeal}>
-                <Ionicons name="shield-checkmark" size={14} color="#10B981" />
-                <Text style={styles.securitySealText}>
-                  Authorised Autobahn Mahindra Gateway • 256-Bit Encrypted
-                </Text>
-              </View>
             </View>
           </View>
         </Animated.View>
 
         {/* Footer */}
         <Text style={styles.footerText}>
-          Autoestimator Mahindra Accessories Suite • Production Enterprise Build
+          Autoestimator • Autobahn Mahindra
         </Text>
       </ScrollView>
 
@@ -559,10 +465,9 @@ const styles = StyleSheet.create({
   },
   mainLayout: {
     width: "100%",
-    maxWidth: 1120,
+    maxWidth: 440,
     alignSelf: "center",
-    flexDirection: "column",
-    gap: 36
+    flexDirection: "column"
   },
   mainLayoutDesktop: {
     flexDirection: "row",
