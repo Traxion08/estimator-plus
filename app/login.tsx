@@ -37,16 +37,12 @@ export default function Login() {
   const [focusedInput, setFocusedInput] = useState<"email" | "password" | null>(null);
 
   // Animations
-  const lavaAnim1 = useRef(new Animated.Value(0)).current;
-  const lavaAnim2 = useRef(new Animated.Value(0)).current;
-  const lavaAnim3 = useRef(new Animated.Value(0)).current;
-  const lavaAnim4 = useRef(new Animated.Value(0)).current;
   const enterFade = useRef(new Animated.Value(0)).current;
   const enterSlide = useRef(new Animated.Value(24)).current;
   const isNative = Platform.OS !== "web";
 
   useEffect(() => {
-    // Fix Chrome/WebView autofill bright white background inside dark frosted inputs
+    // Fix Chrome/WebView autofill bright white background inside transparent frosted inputs
     if (Platform.OS === "web" && typeof document !== "undefined") {
       if (!document.getElementById("autobahn-autofill-fix")) {
         const styleEl = document.createElement("style");
@@ -55,7 +51,7 @@ export default function Login() {
           input:-webkit-autofill,
           input:-webkit-autofill:hover,
           input:-webkit-autofill:focus {
-            -webkit-box-shadow: 0 0 0 1000px #16161B inset !important;
+            -webkit-box-shadow: 0 0 0 1000px #0D121D inset !important;
             -webkit-text-fill-color: #FFFFFF !important;
             caret-color: #FFFFFF !important;
             transition: background-color 5000s ease-in-out 0s;
@@ -79,20 +75,6 @@ export default function Login() {
         useNativeDriver: isNative
       })
     ]).start();
-
-    // Organic lava-lamp fluid motion loops (staggered durations for non-repeating feel)
-    const startLoop = (anim: Animated.Value, duration: number) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(anim, { toValue: 1, duration, useNativeDriver: isNative }),
-          Animated.timing(anim, { toValue: 0, duration, useNativeDriver: isNative })
-        ])
-      ).start();
-
-    startLoop(lavaAnim1, 9000);
-    startLoop(lavaAnim2, 12500);
-    startLoop(lavaAnim3, 15000);
-    startLoop(lavaAnim4, 10500);
   }, []);
 
   const submit = async () => {
@@ -133,51 +115,13 @@ export default function Login() {
     }
   };
 
-  // Lava-lamp organic fluid transforms
-  const lava1Style = {
-    transform: [
-      { translateX: lavaAnim1.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-40, 120, 40] }) },
-      { translateY: lavaAnim1.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-30, 140, 260] }) },
-      { scale: lavaAnim1.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.95, 1.28, 1.05] }) }
-    ]
-  };
-
-  const lava2Style = {
-    transform: [
-      { translateX: lavaAnim2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [50, -140, -60] }) },
-      { translateY: lavaAnim2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [40, -160, -240] }) },
-      { scale: lavaAnim2.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1.05, 0.85, 1.25] }) }
-    ]
-  };
-
-  const lava3Style = {
-    transform: [
-      { translateX: lavaAnim3.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-90, 90, -20] }) },
-      { translateY: lavaAnim3.interpolate({ inputRange: [0, 0.5, 1], outputRange: [120, -90, 60] }) },
-      { scale: lavaAnim3.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1.15, 0.9, 1.2] }) }
-    ]
-  };
-
-  const lava4Style = {
-    transform: [
-      { translateX: lavaAnim4.interpolate({ inputRange: [0, 0.5, 1], outputRange: [80, -80, 110] }) },
-      { translateY: lavaAnim4.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-110, 80, -40] }) },
-      { scale: lavaAnim4.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.9, 1.22, 0.96] }) }
-    ]
-  };
-
   return (
     <View style={styles.page}>
       <StatusBar style="light" />
 
-      {/* 1. PURE DARK CANVAS + SWEEPING LAVA / LIGHT RIBBON BACKDROP */}
-      <View style={styles.lavaCanvas} pointerEvents="none">
-        <Animated.View style={[styles.ribbonArcPrimary, lava1Style]} />
-        <Animated.View style={[styles.ribbonArcSecondary, lava2Style]} />
-        <Animated.View style={[styles.lavaBlobCrimson, lava3Style]} />
-        <Animated.View style={[styles.lavaBlobEmber, lava4Style]} />
-        <Animated.View style={[styles.lavaBlobTeal, lava2Style]} />
-      </View>
+      {/* 1. SUBTLE STATIC CORNER AMBIENT GLOW */}
+      <View style={styles.ambientOrbTopLeft} pointerEvents="none" />
+      <View style={styles.ambientOrbBottomRight} pointerEvents="none" />
 
       {/* 2. CENTERED FROSTED GLASS MODAL */}
       <ScrollView
@@ -326,90 +270,33 @@ export default function Login() {
 const styles = StyleSheet.create({
   page: {
     flex: 1,
-    backgroundColor: "#040406",
+    backgroundColor: "#070B14",
     position: "relative",
     overflow: "hidden"
   },
-  // 1. Dynamic Lava & Sweeping Ribbon Backdrop
-  lavaCanvas: {
+  // 1. Subtle Static Corner Ambient Glow
+  ambientOrbTopLeft: {
     position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    overflow: "hidden",
-    zIndex: 1
-  },
-  ribbonArcPrimary: {
-    position: "absolute",
-    top: "-10%",
-    right: "-12%",
-    width: 620,
-    height: 620,
-    borderRadius: 310,
-    borderWidth: 52,
-    borderColor: "rgba(220, 38, 38, 0.42)",
-    backgroundColor: "transparent",
+    top: -120,
+    left: -120,
+    width: 380,
+    height: 380,
+    borderRadius: 190,
+    backgroundColor: "rgba(220, 38, 38, 0.22)",
     ...Platform.select({
-      web: {
-        filter: "blur(42px)",
-        boxShadow: "0 0 90px rgba(234, 88, 12, 0.35), inset 0 0 60px rgba(15, 118, 110, 0.35)",
-        willChange: "transform"
-      } as any
+      web: { filter: "blur(90px)" }
     })
   },
-  ribbonArcSecondary: {
+  ambientOrbBottomRight: {
     position: "absolute",
-    bottom: "-22%",
-    left: "-14%",
-    width: 680,
-    height: 680,
-    borderRadius: 340,
-    borderWidth: 46,
-    borderColor: "rgba(15, 118, 110, 0.40)",
-    backgroundColor: "transparent",
+    bottom: -100,
+    right: -100,
+    width: 420,
+    height: 420,
+    borderRadius: 210,
+    backgroundColor: "rgba(0, 240, 255, 0.14)",
     ...Platform.select({
-      web: {
-        filter: "blur(48px)",
-        boxShadow: "0 0 110px rgba(220, 38, 38, 0.32)",
-        willChange: "transform"
-      } as any
-    })
-  },
-  lavaBlobCrimson: {
-    position: "absolute",
-    top: "12%",
-    right: "18%",
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    backgroundColor: "rgba(220, 38, 38, 0.44)",
-    ...Platform.select({
-      web: { filter: "blur(75px)", willChange: "transform" } as any
-    })
-  },
-  lavaBlobEmber: {
-    position: "absolute",
-    bottom: "10%",
-    right: "16%",
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    backgroundColor: "rgba(234, 88, 12, 0.40)",
-    ...Platform.select({
-      web: { filter: "blur(78px)", willChange: "transform" } as any
-    })
-  },
-  lavaBlobTeal: {
-    position: "absolute",
-    bottom: "12%",
-    left: "18%",
-    width: 360,
-    height: 360,
-    borderRadius: 180,
-    backgroundColor: "rgba(15, 118, 110, 0.38)",
-    ...Platform.select({
-      web: { filter: "blur(85px)", willChange: "transform" } as any
+      web: { filter: "blur(110px)" }
     })
   },
   // 3. Top Bar
@@ -678,7 +565,7 @@ const styles = StyleSheet.create({
     maxWidth: 400,
     alignSelf: "center",
     borderRadius: 24,
-    backgroundColor: "rgba(18, 18, 22, 0.72)",
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
     borderColor: "rgba(255, 255, 255, 0.14)",
     borderWidth: 1,
     padding: 26,
@@ -686,11 +573,11 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     ...Platform.select({
       web: {
-        boxShadow: "0 28px 70px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.12)",
-        backdropFilter: "blur(28px)"
+        boxShadow: "0 24px 64px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16)",
+        backdropFilter: "blur(24px)"
       },
       default: {
-        elevation: 10
+        elevation: 8
       }
     })
   },
