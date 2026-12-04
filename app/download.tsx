@@ -254,24 +254,6 @@ export default function DownloadPage() {
                 <Text style={styles.whatsappBtnText}>Share on WhatsApp</Text>
               </Pressable>
             </View>
-
-            {/* Quick Meta Specs */}
-            <View style={styles.metaRow}>
-              <View style={styles.metaItem}>
-                <Ionicons name="phone-portrait-outline" size={14} color="#94A3B8" />
-                <Text style={styles.metaText}>Android 8.0+</Text>
-              </View>
-              <Text style={styles.metaDot}>•</Text>
-              <View style={styles.metaItem}>
-                <Ionicons name="cube-outline" size={14} color="#94A3B8" />
-                <Text style={styles.metaText}>Ready to Install</Text>
-              </View>
-              <Text style={styles.metaDot}>•</Text>
-              <View style={styles.metaItem}>
-                <Ionicons name="flash-outline" size={14} color="#10B981" />
-                <Text style={[styles.metaText, { color: "#10B981" }]}>Live Cloud Sync</Text>
-              </View>
-            </View>
           </View>
 
           {/* QR Code & Share Link Section */}
