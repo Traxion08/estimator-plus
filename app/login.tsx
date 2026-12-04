@@ -58,9 +58,7 @@ const LOGIN_TOKENS = {
 } as const;
 
 export default function Login() {
-  const { mode, toggle } = useTheme();
-  const t = mode === "dark" ? LOGIN_TOKENS.dark : LOGIN_TOKENS.light;
-  const isDark = mode === "dark";
+  const t = LOGIN_TOKENS.dark;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -155,7 +153,7 @@ export default function Login() {
 
   return (
     <View style={[styles.page, { backgroundColor: t.bg }, webSmoothTransition]}>
-      <StatusBar style={isDark ? "light" : "dark"} />
+      <StatusBar style="light" />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -215,35 +213,14 @@ export default function Login() {
                 )}
               </View>
 
-              <View style={styles.topRightActions}>
-                <Pressable
-                  onPress={toggle}
-                  style={({ pressed }) => [
-                    styles.iconCircleBtn,
-                    {
-                      backgroundColor: t.bgSubtle,
-                      borderColor: t.borderStrong
-                    },
-                    pressed && { opacity: 0.75 },
-                    webSmoothTransition
-                  ]}
-                  accessibilityLabel={`Switch to ${isDark ? "light" : "dark"} mode`}
-                >
-                  <Ionicons
-                    name={isDark ? "sunny-outline" : "moon-outline"}
-                    size={16}
-                    color={t.text}
-                  />
-                </Pressable>
-                <View
-                  style={[
-                    styles.iconCircleBtn,
-                    { backgroundColor: t.bgSubtle, borderColor: t.border },
-                    webSmoothTransition
-                  ]}
-                >
-                  <BrandLogo variant="car" compact size="sm" />
-                </View>
+              <View
+                style={[
+                  styles.iconCircleBtn,
+                  { backgroundColor: t.bgSubtle, borderColor: t.border },
+                  webSmoothTransition
+                ]}
+              >
+                <BrandLogo variant="car" compact size="sm" />
               </View>
             </View>
 
