@@ -86,7 +86,9 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   const canAccessEnquiries =
     Boolean(user && (user.role === "super_admin" || user.canViewEnquiries));
 
-  const canStaffStock = Boolean(user && user.role === "user" && user.canManageStock);
+  const canAccessStock = Boolean(
+    user && (user.role === "super_admin" || user.canManageStock)
+  );
 
   const isSuperAdmin = user?.role === "super_admin";
 
@@ -115,7 +117,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
             }
           ]
         : []),
-      ...(canStaffStock
+      ...(canAccessStock
         ? [
             {
               label: "Stock",
@@ -136,7 +138,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
           ]
         : [])
     ],
-    [canAccessAdmin, canAccessEnquiries, canStaffStock, enquiriesBadge]
+    [canAccessAdmin, canAccessEnquiries, canAccessStock, enquiriesBadge]
   );
 
   // Google-Drive-style vertical Speed Dial pills (top -> bottom ascending from "+")

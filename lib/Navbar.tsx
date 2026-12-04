@@ -112,6 +112,7 @@ export function Navbar({
     { label: "Dashboard", route: "/", icon: "speedometer-outline" as const },
     { label: "Estimator", route: "/estimate", icon: "calculator-outline" as const },
     { label: "Enquiries", route: "/enquiries", icon: "document-text-outline" as const, requireEnquiryAccess: true },
+    { label: "Stock", route: "/admin-stock", icon: "cube-outline" as const, requireStockAccess: true },
     { label: "Admin Console", route: "/admin", icon: "shield-checkmark-outline" as const, requireAdmin: true }
   ];
 
@@ -120,6 +121,9 @@ export function Navbar({
 
   const canAccessEnquiries =
     Boolean(user && (user.role === "super_admin" || user.canViewEnquiries));
+
+  const canAccessStock =
+    Boolean(user && (user.role === "super_admin" || user.canManageStock));
 
   const cameraTopOffset = Math.max(
     insets.top,
@@ -189,6 +193,7 @@ export function Navbar({
                 {navLinks.map(link => {
                   if (link.requireAdmin && !canAccessAdmin) return null;
                   if (link.requireEnquiryAccess && !canAccessEnquiries) return null;
+                  if (link.requireStockAccess && !canAccessStock) return null;
                   const isActive = pathname === link.route;
                   return (
                     <Pressable
