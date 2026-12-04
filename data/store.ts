@@ -415,13 +415,17 @@ export async function deleteAccessory(id: string | number): Promise<void> {
 // ---------------------- USERS ----------------------
 export async function loadUsers(): Promise<AppUser[]> {
   try {
-    const { data, error } = await supabase.from("app_users").select("*");
+    const { data, error } = await supabase
+      .from("app_users")
+      .select(
+        "id, name, email, role, branch_id, active, can_view_enquiries, can_view_reports, can_view_users, can_manage_accessory_prices, can_manage_stock"
+      );
     if (!error && data && data.length) {
       const mapped = data.map((u: any) => normalizeUser({
         id: u.id,
         name: u.name,
         email: u.email,
-        password: u.password,
+        password: "",
         role: u.role,
         branchId: u.branch_id,
         active: u.active !== false,
@@ -437,22 +441,21 @@ export async function loadUsers(): Promise<AppUser[]> {
   } catch {}
 
   const users = await readList<AppUser>(USERS_KEY);
-  if (users.length) return users.map(normalizeUser);
+  if (users.length) return users.map(u => normalizeUser({ ...u, password: "" }));
   return [];
 }
 
 export async function saveUser(user: AppUser): Promise<void> {
   const users = await loadUsers();
-  const normalized = normalizeUser(user);
+  const normalized = normalizeUser({ ...user, password: "" });
   const updated = [normalized, ...users.filter(item => item.id !== user.id)];
   await writeStored(USERS_KEY, JSON.stringify(updated));
 
   try {
-    await supabase.from("app_users").upsert({
+    const payload: Record<string, any> = {
       id: user.id,
       name: user.name,
       email: user.email,
-      password: user.password,
       role: user.role,
       branch_id: user.branchId,
       active: user.active,
@@ -461,7 +464,11 @@ export async function saveUser(user: AppUser): Promise<void> {
       can_view_users: user.canViewUsers,
       can_manage_accessory_prices: user.canManageAccessoryPrices,
       can_manage_stock: user.canManageStock
-    });
+    };
+    if (user.password) {
+      payload.password = user.password;
+    }
+    await supabase.from("app_users").upsert(payload);
   } catch {}
 }
 
@@ -478,19 +485,42 @@ export async function deleteUser(id: string): Promise<void> {
 export async function authenticate(email: string, password: string): Promise<AppUser | null> {
   const cleanEmail = email.trim().toLowerCase();
   const cleanPassword = password.trim();
+  if (!cleanEmail || !cleanPassword) return null;
 
-  const users = await loadUsers();
-  const user = users.find(item => {
-    if (!item.active) return false;
-    const itemEmail = item.email.toLowerCase();
+  try {
+    const { data, error } = await supabase
+      .from("app_users")
+      .select(
+        "id, name, email, password, role, branch_id, active, can_view_enquiries, can_view_reports, can_view_users, can_manage_accessory_prices, can_manage_stock"
+      )
+      .ilike("email", cleanEmail)
+      .limit(1);
 
-    return itemEmail === cleanEmail && item.password === cleanPassword;
-  });
+    if (!error && data && data.length > 0) {
+      const row = data[0] as any;
+      if (row.active !== false && row.password === cleanPassword) {
+        const safeUser = normalizeUser({
+          id: row.id,
+          name: row.name,
+          email: row.email,
+          password: "",
+          role: row.role,
+          branchId: row.branch_id,
+          active: true,
+          canViewEnquiries: row.can_view_enquiries === true,
+          canViewReports: row.can_view_reports === true,
+          canViewUsers: row.can_view_users === true,
+          canManageAccessoryPrices: row.can_manage_accessory_prices === true,
+          canManageStock: row.can_manage_stock === true
+        });
+        await writeStored(SESSION_KEY, JSON.stringify(safeUser));
+        return safeUser;
+      }
+      return null;
+    }
+  } catch {}
 
-  if (user) {
-    await writeStored(SESSION_KEY, JSON.stringify(user));
-  }
-  return user || null;
+  return null;
 }
 
 export async function loadSession(): Promise<AppUser | null> {
