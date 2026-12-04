@@ -70,7 +70,7 @@ export default function Enquiries() {
         loadEnquiries(),
         loadVehicles(),
         loadAccessories(),
-        new Promise<void>(resolve => setTimeout(resolve, 1800))
+        new Promise<void>(resolve => setTimeout(resolve, 1500))
       ]).then(([session, loadedEnquiries, loadedVehicles, loadedAccessories]) => {
         if (!active) return;
         if (session?.role !== "super_admin" && !session?.canViewEnquiries) {
