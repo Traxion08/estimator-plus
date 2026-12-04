@@ -37,6 +37,8 @@ export default function Login() {
   const [focusedInput, setFocusedInput] = useState<"email" | "password" | null>(null);
 
   // Animations
+  const orbitAnim = useRef(new Animated.Value(0)).current;
+  const breathAnim = useRef(new Animated.Value(0)).current;
   const enterFade = useRef(new Animated.Value(0)).current;
   const enterSlide = useRef(new Animated.Value(24)).current;
   const isNative = Platform.OS !== "web";
@@ -51,7 +53,7 @@ export default function Login() {
           input:-webkit-autofill,
           input:-webkit-autofill:hover,
           input:-webkit-autofill:focus {
-            -webkit-box-shadow: 0 0 0 1000px #0D121D inset !important;
+            -webkit-box-shadow: 0 0 0 1000px #09090D inset !important;
             -webkit-text-fill-color: #FFFFFF !important;
             caret-color: #FFFFFF !important;
             transition: background-color 5000s ease-in-out 0s;
@@ -75,6 +77,22 @@ export default function Login() {
         useNativeDriver: isNative
       })
     ]).start();
+
+    // Slow continuous orbital sweep + subtle breathing
+    Animated.loop(
+      Animated.timing(orbitAnim, {
+        toValue: 1,
+        duration: 26000,
+        useNativeDriver: isNative
+      })
+    ).start();
+
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(breathAnim, { toValue: 1, duration: 7000, useNativeDriver: isNative }),
+        Animated.timing(breathAnim, { toValue: 0, duration: 7000, useNativeDriver: isNative })
+      ])
+    ).start();
   }, []);
 
   const submit = async () => {
@@ -115,13 +133,30 @@ export default function Login() {
     }
   };
 
+  const ribbonPrimaryTransform = {
+    transform: [
+      { rotate: orbitAnim.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) },
+      { scale: breathAnim.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.06] }) }
+    ]
+  };
+
+  const ribbonSecondaryTransform = {
+    transform: [
+      { rotate: orbitAnim.interpolate({ inputRange: [0, 1], outputRange: ["360deg", "0deg"] }) },
+      { scale: breathAnim.interpolate({ inputRange: [0, 1], outputRange: [1.04, 0.95] }) }
+    ]
+  };
+
   return (
     <View style={styles.page}>
       <StatusBar style="light" />
 
-      {/* 1. SUBTLE STATIC CORNER AMBIENT GLOW */}
-      <View style={styles.ambientOrbTopLeft} pointerEvents="none" />
-      <View style={styles.ambientOrbBottomRight} pointerEvents="none" />
+      {/* 1. PURE BLACK CANVAS + ANIMATED SWEEPING 3D LIGHT RIBBON (Dribbble-style refraction) */}
+      <View style={styles.ribbonBackdrop} pointerEvents="none">
+        <Animated.View style={[styles.ribbonGlowHalo, ribbonSecondaryTransform]} />
+        <Animated.View style={[styles.ribbonSweepOuter, ribbonPrimaryTransform]} />
+        <Animated.View style={[styles.ribbonSweepInner, ribbonSecondaryTransform]} />
+      </View>
 
       {/* 2. CENTERED FROSTED GLASS MODAL */}
       <ScrollView
@@ -270,33 +305,83 @@ export default function Login() {
 const styles = StyleSheet.create({
   page: {
     flex: 1,
-    backgroundColor: "#070B14",
+    backgroundColor: "#000000",
     position: "relative",
     overflow: "hidden"
   },
-  // 1. Subtle Static Corner Ambient Glow
-  ambientOrbTopLeft: {
+  // 1. Crisp Sweeping 3D Light Ribbon Backdrop (refracts through transparent glass modal)
+  ribbonBackdrop: {
     position: "absolute",
-    top: -120,
-    left: -120,
-    width: 380,
-    height: 380,
-    borderRadius: 190,
-    backgroundColor: "rgba(220, 38, 38, 0.22)",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    zIndex: 1
+  },
+  ribbonGlowHalo: {
+    position: "absolute",
+    width: 760,
+    height: 760,
+    borderRadius: 380,
+    opacity: 0.55,
     ...Platform.select({
-      web: { filter: "blur(90px)" }
+      web: {
+        background:
+          "conic-gradient(from 140deg at 50% 50%, rgba(37, 99, 235, 0.0) 0deg, rgba(56, 189, 248, 0.55) 75deg, rgba(245, 158, 11, 0.48) 145deg, rgba(239, 68, 68, 0.35) 210deg, rgba(37, 99, 235, 0.55) 295deg, rgba(37, 99, 235, 0.0) 360deg)",
+        filter: "blur(58px)",
+        willChange: "transform"
+      } as any,
+      default: {
+        borderWidth: 44,
+        borderColor: "rgba(56, 189, 248, 0.25)"
+      }
     })
   },
-  ambientOrbBottomRight: {
+  ribbonSweepOuter: {
     position: "absolute",
-    bottom: -100,
-    right: -100,
-    width: 420,
-    height: 420,
-    borderRadius: 210,
-    backgroundColor: "rgba(0, 240, 255, 0.14)",
+    width: 680,
+    height: 680,
+    borderRadius: 340,
     ...Platform.select({
-      web: { filter: "blur(110px)" }
+      web: {
+        backgroundImage:
+          "conic-gradient(from 20deg at 50% 50%, rgba(255,255,255,0.92) 0deg, rgba(56,189,248,0.95) 55deg, rgba(37,99,235,0.85) 125deg, rgba(0,0,0,0) 190deg, rgba(245,158,11,0.88) 245deg, rgba(244,63,94,0.8) 305deg, rgba(255,255,255,0.92) 360deg)",
+        WebkitMaskImage:
+          "radial-gradient(farthest-side, transparent calc(100% - 30px), #000 calc(100% - 28px))",
+        maskImage:
+          "radial-gradient(farthest-side, transparent calc(100% - 30px), #000 calc(100% - 28px))",
+        filter: "blur(3px)",
+        willChange: "transform"
+      } as any,
+      default: {
+        borderWidth: 22,
+        borderColor: "rgba(56, 189, 248, 0.55)"
+      }
+    })
+  },
+  ribbonSweepInner: {
+    position: "absolute",
+    width: 530,
+    height: 530,
+    borderRadius: 265,
+    ...Platform.select({
+      web: {
+        backgroundImage:
+          "conic-gradient(from 190deg at 50% 50%, rgba(255,255,255,0.95) 0deg, rgba(251,191,36,0.92) 50deg, rgba(239,68,68,0.75) 110deg, rgba(0,0,0,0) 175deg, rgba(56,189,248,0.9) 250deg, rgba(37,99,235,0.8) 320deg, rgba(255,255,255,0.95) 360deg)",
+        WebkitMaskImage:
+          "radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 12px))",
+        maskImage:
+          "radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 12px))",
+        filter: "blur(2px)",
+        willChange: "transform"
+      } as any,
+      default: {
+        borderWidth: 12,
+        borderColor: "rgba(251, 191, 36, 0.4)"
+      }
     })
   },
   // 3. Top Bar
