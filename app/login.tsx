@@ -20,6 +20,7 @@ import { authenticate } from "../data/store";
 import { BrandLogo } from "../lib/BrandLogo";
 import { PasswordEye } from "../lib/PasswordEye";
 import { LoadingScreen } from "../lib/LoadingScreen";
+import { IntroBackdrop } from "../lib/IntroBackdrop";
 import { useTheme } from "../lib/Theme";
 
 export default function Login() {
@@ -38,7 +39,8 @@ export default function Login() {
 
   // Animations
   const enterFade = useRef(new Animated.Value(0)).current;
-  const enterSlide = useRef(new Animated.Value(24)).current;
+  const enterSlide = useRef(new Animated.Value(20)).current;
+  const enterScale = useRef(new Animated.Value(0.94)).current;
   const isNative = Platform.OS !== "web";
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export default function Login() {
           input:-webkit-autofill,
           input:-webkit-autofill:hover,
           input:-webkit-autofill:focus {
-            -webkit-box-shadow: 0 0 0 1000px #09090D inset !important;
+            -webkit-box-shadow: 0 0 0 1000px #1C1C20 inset !important;
             -webkit-text-fill-color: #FFFFFF !important;
             caret-color: #FFFFFF !important;
             transition: background-color 5000s ease-in-out 0s;
@@ -61,17 +63,26 @@ export default function Login() {
       }
     }
 
-    // Smooth entrance
+    // Pop in the translucent Sign In modal smoothly as the full-page intro settles
     Animated.parallel([
       Animated.timing(enterFade, {
         toValue: 1,
-        duration: 500,
+        duration: 420,
+        delay: 480,
         useNativeDriver: isNative
       }),
       Animated.spring(enterSlide, {
         toValue: 0,
         friction: 8,
-        tension: 60,
+        tension: 65,
+        delay: 480,
+        useNativeDriver: isNative
+      }),
+      Animated.spring(enterScale, {
+        toValue: 1,
+        friction: 8,
+        tension: 65,
+        delay: 480,
         useNativeDriver: isNative
       })
     ]).start();
@@ -119,6 +130,9 @@ export default function Login() {
     <View style={styles.page}>
       <StatusBar style="light" />
 
+      {/* Full-page expanding crimson & charcoal intro animation settling into #121215 */}
+      <IntroBackdrop />
+
       {/* 2. CENTERED FROSTED GLASS MODAL */}
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -128,7 +142,10 @@ export default function Login() {
         <Animated.View
           style={[
             styles.mainLayout,
-            { opacity: enterFade, transform: [{ translateY: enterSlide }] }
+            {
+              opacity: enterFade,
+              transform: [{ translateY: enterSlide }, { scale: enterScale }]
+            }
           ]}
         >
           <View style={styles.glassCard}>
@@ -266,7 +283,7 @@ export default function Login() {
 const styles = StyleSheet.create({
   page: {
     flex: 1,
-    backgroundColor: "#000000",
+    backgroundColor: "#121215",
     position: "relative",
     overflow: "hidden"
   },
