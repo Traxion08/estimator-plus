@@ -203,8 +203,7 @@ export default function DownloadPage() {
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
-            <Ionicons name="arrow-back" size={17} color={colors.ink} />
-            <Text style={[styles.backBtnText, { color: colors.ink }]}>Back</Text>
+            <Ionicons name="arrow-back" size={19} color={colors.ink} />
           </Pressable>
         </View>
 
@@ -253,98 +252,6 @@ export default function DownloadPage() {
                 <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
                 <Text style={styles.whatsappBtnText}>Share on WhatsApp</Text>
               </Pressable>
-            </View>
-          </View>
-
-          {/* QR Code & Share Link Section */}
-          <View style={[styles.shareSection, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={styles.qrCol}>
-              <View style={[styles.qrBox, { backgroundColor: "#FFFFFF" }]}>
-                <Image
-                  source={{ uri: qrCodeUrl }}
-                  style={styles.qrImage}
-                  resizeMode="contain"
-                />
-              </View>
-              <Text style={[styles.qrNote, { color: colors.muted }]}>
-                Scan with Android camera to download directly on your phone
-              </Text>
-            </View>
-
-            <View style={styles.shareTextCol}>
-              <Text style={[styles.shareTitle, { color: colors.ink }]}>Distribute to Dealership Team</Text>
-              <Text style={[styles.shareSub, { color: colors.muted }]}>
-                Share this direct download link with sales executives across all branch showrooms.
-              </Text>
-
-              <View style={[styles.urlDisplayBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
-                <Text style={[styles.urlDisplayText, { color: colors.ink }]} numberOfLines={1}>
-                  {activeApkUrl}
-                </Text>
-              </View>
-
-              <View style={styles.copyRow}>
-                <Pressable
-                  style={[styles.copyBtn, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}
-                  onPress={handleCopyLink}
-                >
-                  <Ionicons
-                    name={copied ? "checkmark" : "copy-outline"}
-                    size={16}
-                    color={copied ? colors.success : colors.ink}
-                  />
-                  <Text style={[styles.copyBtnText, { color: copied ? colors.success : colors.ink }]}>
-                    {copied ? "Link Copied!" : "Copy APK Link"}
-                  </Text>
-                </Pressable>
-
-                {isSuperAdmin && (
-                  <Pressable
-                    style={[styles.editUrlBtn, { borderColor: colors.border }]}
-                    onPress={() => setIsEditingUrl(v => !v)}
-                  >
-                    <Ionicons name="settings-outline" size={15} color={colors.primary} />
-                    <Text style={[styles.editUrlBtnText, { color: colors.primary }]}>
-                      {isEditingUrl ? "Cancel" : "Configure Custom URL"}
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
-
-              {/* Super Admin Custom URL Input */}
-              {isEditingUrl && isSuperAdmin && (
-                <View style={[styles.customUrlBox, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
-                  <Text style={[styles.customUrlLabel, { color: colors.ink }]}>
-                    Custom APK / EAS Cloud Build URL (Optional)
-                  </Text>
-                  <TextInput
-                    style={[styles.customUrlInput, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }]}
-                    placeholder="https://expo.dev/artifacts/eas/...apk or GitHub release URL"
-                    placeholderTextColor={colors.muted}
-                    value={customUrl}
-                    onChangeText={setCustomUrl}
-                    autoCapitalize="none"
-                  />
-                  <View style={styles.customUrlActions}>
-                    <Pressable
-                      style={[styles.saveUrlBtn, { backgroundColor: colors.primary }]}
-                      onPress={handleSaveCustomUrl}
-                    >
-                      <Text style={styles.saveUrlBtnText}>Save URL</Text>
-                    </Pressable>
-                    <Pressable
-                      style={[styles.resetUrlBtn, { borderColor: colors.border }]}
-                      onPress={() => {
-                        setCustomUrl("");
-                        AsyncStorage.removeItem(CUSTOM_APK_URL_KEY);
-                        setIsEditingUrl(false);
-                      }}
-                    >
-                      <Text style={[styles.resetUrlBtnText, { color: colors.muted }]}>Reset to Default</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              )}
             </View>
           </View>
         </View>
@@ -472,20 +379,15 @@ const styles = StyleSheet.create({
     marginBottom: 16
   },
   backBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
     ...Platform.select({
       web: { cursor: "pointer" as any }
     })
-  },
-  backBtnText: {
-    fontSize: 13.5,
-    fontWeight: "700"
   },
   scrollContent: {
     padding: 16,
@@ -500,6 +402,8 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#2A2A2E",
     overflow: "hidden",
     marginBottom: 28,
     ...Platform.select({
@@ -513,8 +417,6 @@ const styles = StyleSheet.create({
   },
   heroLogoSection: {
     backgroundColor: "#141416",
-    borderBottomWidth: 1,
-    borderBottomColor: "#2A2A2E",
     paddingVertical: 36,
     paddingHorizontal: 24,
     alignItems: "center",
