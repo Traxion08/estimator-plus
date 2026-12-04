@@ -25,7 +25,16 @@ import { loadSession, AppUser } from "../data/store";
 const CUSTOM_APK_URL_KEY = "autobahn_custom_apk_download_url";
 
 export default function DownloadPage() {
-  const { colors, mode } = useTheme();
+  const colors = {
+    background: "#0A0A0B",
+    surface: "#141416",
+    surfaceSubtle: "#1C1C1F",
+    border: "#2A2A2E",
+    ink: "#F5F5F5",
+    muted: "#A1A1AA",
+    primary: "#E11D2E",
+    success: "#22C55E"
+  };
   const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
@@ -165,8 +174,8 @@ export default function DownloadPage() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <StatusBar style={mode === "dark" ? "light" : "dark"} translucent backgroundColor="transparent" />
-      <Navbar user={currentUser} title="Android App APK" showBack onBackPress={() => router.replace("/")} scrollY={scrollY} />
+      <StatusBar style="light" translucent backgroundColor="transparent" />
+      <Navbar user={currentUser} title="Android App APK" showBack onBackPress={() => router.replace(currentUser ? "/" : "/login")} scrollY={scrollY} />
 
       <Animated.ScrollView
         onScroll={onScroll}
@@ -481,7 +490,9 @@ const styles = StyleSheet.create({
     })
   },
   heroLogoSection: {
-    backgroundColor: "#18181D",
+    backgroundColor: "#141416",
+    borderBottomWidth: 1,
+    borderBottomColor: "#2A2A2E",
     paddingVertical: 36,
     paddingHorizontal: 24,
     alignItems: "center",
@@ -535,19 +546,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#DC2626",
+    backgroundColor: "#E11D2E",
     paddingVertical: 14,
     paddingHorizontal: 24,
-    borderRadius: 14,
+    borderRadius: 10,
     minWidth: 260,
     justifyContent: "center",
     ...Platform.select({
       web: {
-        boxShadow: "0 4px 14px rgba(220, 38, 38, 0.4)",
         cursor: "pointer" as any
       },
       default: {
-        elevation: 4
+        elevation: 2
       }
     })
   },
@@ -811,7 +821,7 @@ const styles = StyleSheet.create({
     lineHeight: 17
   },
   codeSnippet: {
-    backgroundColor: "#121215",
+    backgroundColor: "#0A0A0B",
     borderRadius: 8,
     padding: 10,
     marginTop: 4
