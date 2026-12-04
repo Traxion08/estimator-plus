@@ -1,5 +1,5 @@
-import { useEffect, useState, useMemo } from "react";
-import { router } from "expo-router";
+import { useEffect, useState, useMemo, useCallback } from "react";
+import { router, useFocusEffect } from "expo-router";
 import { useTheme } from "../lib/Theme";
 import {
   View,
@@ -46,6 +46,7 @@ export default function Enquiries() {
   const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
   const [accessoryList, setAccessoryList] = useState<Accessory[]>([]);
   const [allowed, setAllowed] = useState(false);
+  const [syncing, setSyncing] = useState(true);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
@@ -59,9 +60,19 @@ export default function Enquiries() {
     setItems(loaded);
   };
 
-  useEffect(() => {
-    Promise.all([loadSession(), loadEnquiries(), loadVehicles(), loadAccessories()]).then(
-      ([session, loadedEnquiries, loadedVehicles, loadedAccessories]) => {
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setSyncing(true);
+
+      Promise.all([
+        loadSession(),
+        loadEnquiries(),
+        loadVehicles(),
+        loadAccessories(),
+        new Promise<void>(resolve => setTimeout(resolve, 1800))
+      ]).then(([session, loadedEnquiries, loadedVehicles, loadedAccessories]) => {
+        if (!active) return;
         if (session?.role !== "super_admin" && !session?.canViewEnquiries) {
           router.replace("/");
           return;
@@ -71,9 +82,16 @@ export default function Enquiries() {
         setItems(loadedEnquiries);
         setVehiclesList(loadedVehicles);
         setAccessoryList(loadedAccessories);
-      }
-    );
+        setSyncing(false);
+      });
 
+      return () => {
+        active = false;
+      };
+    }, [])
+  );
+
+  useEffect(() => {
     // Realtime live sync across devices
     const unsubscribe = subscribeToRealtime((table) => {
       if (table === "enquiries") loadEnquiries().then(setItems);
@@ -103,7 +121,7 @@ export default function Enquiries() {
     });
   }, [items, searchQuery, statusFilter, vehiclesList]);
 
-  if (!allowed) return <LoadingScreen message="Loading enquiries..." />;
+  if (!allowed || syncing) return <LoadingScreen message="Syncing live enquiries..." />;
 
   const handlePrint = async (item: CustomerEnquiry) => {
     const vehicle = vehiclesList.find(v => String(v.id) === String(item.vehicleId)) || {
