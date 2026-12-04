@@ -87,7 +87,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
     Boolean(user && (user.role === "super_admin" || user.canViewEnquiries));
 
   const canAccessStock = Boolean(
-    user && (user.role === "super_admin" || user.canManageStock)
+    user && (user.role === "super_admin" || user.role === "admin" || user.canManageStock)
   );
 
   const isSuperAdmin = user?.role === "super_admin";
@@ -219,7 +219,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
       });
     }
 
-    if (isSuperAdmin || user?.canManageStock) {
+    if (canAccessStock) {
       items.push({
         id: "stock",
         label: "Stock & Inventory",

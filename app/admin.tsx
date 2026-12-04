@@ -206,7 +206,7 @@ export default function Admin() {
           )}
 
           {/* Stock & Inventory */}
-          {(isSuperAdmin || user?.canManageStock) && (
+          {(isSuperAdmin || user?.role === "admin" || user?.canManageStock) && (
             <Pressable
               style={({ pressed }) => [
                 styles.moduleCard,
@@ -233,7 +233,7 @@ export default function Admin() {
           )}
 
           {/* Asset & Parts Master (Stock Management) */}
-          {(isSuperAdmin || user?.canManageStock) && (
+          {(isSuperAdmin || user?.role === "admin" || user?.canManageStock) && (
             <Pressable
               style={({ pressed }) => [
                 styles.moduleCard,

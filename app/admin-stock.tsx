@@ -82,7 +82,10 @@ export default function AdminStock() {
   useEffect(() => {
     Promise.all([loadSession(), loadAccessories(), loadStock()]).then(
       ([session, loadedAccessories, loadedRecords]) => {
-        const canManage = session?.role === "super_admin" || session?.canManageStock;
+        const canManage =
+          session?.role === "super_admin" ||
+          session?.role === "admin" ||
+          session?.canManageStock;
         if (!canManage) {
           router.replace("/");
           return;

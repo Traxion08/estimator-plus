@@ -123,7 +123,7 @@ export function Navbar({
     Boolean(user && (user.role === "super_admin" || user.canViewEnquiries));
 
   const canAccessStock =
-    Boolean(user && (user.role === "super_admin" || user.canManageStock));
+    Boolean(user && (user.role === "super_admin" || user.role === "admin" || user.canManageStock));
 
   const cameraTopOffset = Math.max(
     insets.top,
