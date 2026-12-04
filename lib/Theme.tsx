@@ -33,21 +33,21 @@ export const lightTheme = {
 };
 
 export const darkTheme = {
-  ink: "#F8FAFC",
-  inkSecondary: "#CBD5E1",
-  muted: "#94A3B8",
-  mutedLight: "#64748B",
+  ink: "#FAFAFA",
+  inkSecondary: "#D4D4D8",
+  muted: "#A1A1AA",
+  mutedLight: "#71717A",
   primary: "#EF4444",
   primaryDark: "#DC2626",
   primaryLight: "#3B1417",
   primaryGlow: "rgba(239, 68, 68, 0.25)",
-  background: "#0A0F1D",
-  backgroundSecondary: "#101626",
-  surface: "#131A29",
-  surfaceSubtle: "#1B2438",
-  surfaceHover: "#232F48",
-  border: "#243046",
-  borderStrong: "#374761",
+  background: "#121215",
+  backgroundSecondary: "#18181C",
+  surface: "#18181D",
+  surfaceSubtle: "#222228",
+  surfaceHover: "#2A2A32",
+  border: "#27272E",
+  borderStrong: "#3F3F46",
   success: "#10B981",
   successLight: "#064E3B",
   warning: "#F59E0B",
@@ -55,8 +55,8 @@ export const darkTheme = {
   info: "#3B82F6",
   infoLight: "#172554",
   softPrimary: "#2D1216",
-  softBlue: "#152238",
-  card: "#131A29",
+  softBlue: "#172030",
+  card: "#18181D",
   shadowColor: "#000000"
 };
 
@@ -96,14 +96,11 @@ async function writeMode(mode: ThemeMode) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<ThemeMode>("light");
+  const [mode, setModeState] = useState<ThemeMode>("dark");
 
   useEffect(() => {
     readMode().then(value => {
       if (value) setModeState(value);
-      else if (Platform.OS === "web" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches) {
-        setModeState("dark");
-      }
     });
   }, []);
 

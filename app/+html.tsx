@@ -16,32 +16,32 @@ export default function Root({ children }: PropsWithChildren) {
         <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
         <link rel="shortcut icon" href="/favicon.ico?v=2" />
         <link rel="apple-touch-icon" href="/assets/icon.png" />
-        <meta name="theme-color" content="#0A0F1D" />
+        <meta name="theme-color" content="#121215" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <ScrollViewStyleReset />
         <style
           dangerouslySetInnerHTML={{
             __html: `
           html, body {
-            background-color: #0A0F1D !important;
+            background-color: #121215 !important;
             margin: 0;
             padding: 0;
             height: 100%;
             overflow-x: hidden;
-            color: #F8FAFC;
+            color: #FAFAFA;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
           }
           #root {
             display: flex;
             height: 100%;
             flex: 1;
-            background-color: #0A0F1D;
+            background-color: #121215;
           }
         `
           }}
         />
       </head>
-      <body style={{ backgroundColor: "#0A0F1D", margin: 0 }}>{children}</body>
+      <body style={{ backgroundColor: "#121215", margin: 0 }}>{children}</body>
     </html>
   );
 }

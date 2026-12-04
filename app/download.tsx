@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
     })
   },
   heroLogoSection: {
-    backgroundColor: "#0A0F1D",
+    backgroundColor: "#18181D",
     paddingVertical: 36,
     paddingHorizontal: 24,
     alignItems: "center",
@@ -811,7 +811,7 @@ const styles = StyleSheet.create({
     lineHeight: 17
   },
   codeSnippet: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#121215",
     borderRadius: 8,
     padding: 10,
     marginTop: 4

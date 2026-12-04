@@ -287,9 +287,9 @@ export function Navbar({
     : 1;
 
   const pillSurface =
-    mode === "dark" ? "rgba(15, 23, 42, 0.90)" : "rgba(255, 255, 255, 0.95)";
+    mode === "dark" ? "rgba(24, 24, 29, 0.88)" : "rgba(255, 255, 255, 0.95)";
   const pillBorder =
-    mode === "dark" ? "rgba(148, 163, 184, 0.22)" : "rgba(15, 23, 42, 0.09)";
+    mode === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(15, 23, 42, 0.09)";
 
   // When a narrow phone screen has both Back + rightAction, keep the center title airy
   // by omitting the redundant header theme button (still 1 tap away in ProfileDrawer).

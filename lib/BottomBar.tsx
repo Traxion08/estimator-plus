@@ -264,8 +264,8 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   // Hide on desktop since Navbar provides top navigation
   if (width >= 900) return null;
 
-  const dockBg = mode === "dark" ? "#111827" : "#0F172A";
-  const dockBorder = mode === "dark" ? "rgba(255, 255, 255, 0.10)" : "rgba(15, 23, 42, 0.25)";
+  const dockBg = mode === "dark" ? "#18181D" : "#121215";
+  const dockBorder = mode === "dark" ? "rgba(255, 255, 255, 0.10)" : "rgba(255, 255, 255, 0.08)";
   const activeColor = "#EF4444";
   const activeLabelColor = "#FFFFFF";
   const inactiveColor = "#94A3B8";
@@ -643,7 +643,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#0F172A"
+    borderColor: "#121215"
   },
   badgeText: {
     color: "#FFFFFF",
