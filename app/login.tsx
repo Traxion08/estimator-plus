@@ -126,12 +126,14 @@ export default function Login() {
     }
   };
 
+  const isDark = mode === "dark";
+
   return (
-    <View style={styles.page}>
-      <StatusBar style="light" />
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
+      <StatusBar style={isDark ? "light" : "dark"} />
 
       {/* Full-page expanding crimson & charcoal intro animation settling into #121215 */}
-      <IntroBackdrop />
+      {isDark && <IntroBackdrop />}
 
       {/* 2. CENTERED FROSTED GLASS MODAL */}
       <ScrollView
@@ -148,11 +150,27 @@ export default function Login() {
             }
           ]}
         >
-          <View style={styles.glassCard}>
+          <View
+            style={[
+              styles.glassCard,
+              {
+                backgroundColor: isDark ? "rgba(24, 24, 29, 0.86)" : colors.surface,
+                borderColor: colors.border
+              }
+            ]}
+          >
             {/* Top Row: Segmented Pill Switcher + Brand Badge */}
             <View style={styles.modalTopRow}>
-              <View style={styles.segmentedPill}>
-                <View style={styles.segmentedTabActive}>
+              <View
+                style={[
+                  styles.segmentedPill,
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: colors.border
+                  }
+                ]}
+              >
+                <View style={[styles.segmentedTabActive, { backgroundColor: colors.primary }]}>
                   <Text style={styles.segmentedTabActiveText}>Sign in</Text>
                 </View>
                 {Platform.OS === "web" && (
@@ -164,37 +182,47 @@ export default function Login() {
                     ]}
                     accessibilityLabel="Download Android App APK"
                   >
-                    <Text style={styles.segmentedTabInactiveText}>Android APK</Text>
+                    <Text style={[styles.segmentedTabInactiveText, { color: colors.muted }]}>
+                      Android APK
+                    </Text>
                   </Pressable>
                 )}
               </View>
 
-              <View style={styles.topCircleBadge}>
+              <View
+                style={[
+                  styles.topCircleBadge,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }
+                ]}
+              >
                 <BrandLogo variant="car" compact size="sm" />
               </View>
             </View>
 
             {/* Modal Heading */}
-            <Text style={styles.cardTitle}>Sign in to workspace</Text>
+            <Text style={[styles.cardTitle, { color: colors.ink }]}>Sign in to workspace</Text>
 
             {/* Form Inputs (Placeholder-inside-input style) */}
             <View style={styles.formContainer}>
               <View
                 style={[
                   styles.inputBox,
-                  focusedInput === "email" && styles.inputBoxFocused
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: focusedInput === "email" ? colors.primary : colors.border
+                  }
                 ]}
               >
                 <Ionicons
                   name="mail-outline"
                   size={16}
-                  color={focusedInput === "email" ? "#FFFFFF" : "#71717A"}
+                  color={focusedInput === "email" ? colors.primary : colors.muted}
                   style={styles.inputIcon}
                 />
                 <TextInput
-                  style={styles.textInput}
+                  style={[styles.textInput, { color: colors.ink }]}
                   placeholder="Enter your dealership email"
-                  placeholderTextColor="#71717A"
+                  placeholderTextColor={colors.mutedLight}
                   value={email}
                   onChangeText={setEmail}
                   autoCapitalize="none"
@@ -207,19 +235,22 @@ export default function Login() {
               <View
                 style={[
                   styles.inputBox,
-                  focusedInput === "password" && styles.inputBoxFocused
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: focusedInput === "password" ? colors.primary : colors.border
+                  }
                 ]}
               >
                 <Ionicons
                   name="lock-closed-outline"
                   size={16}
-                  color={focusedInput === "password" ? "#FFFFFF" : "#71717A"}
+                  color={focusedInput === "password" ? colors.primary : colors.muted}
                   style={styles.inputIcon}
                 />
                 <TextInput
-                  style={[styles.textInput, { paddingRight: 40 }]}
+                  style={[styles.textInput, { color: colors.ink, paddingRight: 40 }]}
                   placeholder="Enter your password"
-                  placeholderTextColor="#71717A"
+                  placeholderTextColor={colors.mutedLight}
                   secureTextEntry={!showPassword}
                   value={password}
                   onChangeText={setPassword}
@@ -230,14 +261,15 @@ export default function Login() {
                   enabled={password.length > 0}
                   visible={showPassword}
                   onPress={() => setShowPassword(v => !v)}
-                  color="#A1A1AA"
+                  color={colors.muted}
                 />
               </View>
 
-              {/* High-Contrast White Primary CTA */}
+              {/* Mahindra Red Primary CTA matching Home Page */}
               <Pressable
                 style={({ pressed }) => [
                   styles.submitButton,
+                  { backgroundColor: colors.primary },
                   busy && styles.submitButtonDisabled,
                   pressed && { opacity: 0.92, transform: [{ scale: 0.99 }] }
                 ]}
@@ -246,7 +278,7 @@ export default function Login() {
               >
                 {busy ? (
                   <View style={styles.submitLoadingRow}>
-                    <ActivityIndicator color="#09090B" size="small" />
+                    <ActivityIndicator color="#FFFFFF" size="small" />
                     <Text style={styles.submitButtonText}>Signing in...</Text>
                   </View>
                 ) : (
@@ -257,13 +289,13 @@ export default function Login() {
 
             {/* Subtle Divider */}
             <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>AUTOBAHN MAHINDRA</Text>
-              <View style={styles.dividerLine} />
+              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+              <Text style={[styles.dividerText, { color: colors.muted }]}>AUTOBAHN MAHINDRA</Text>
+              <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
             </View>
 
             {/* Micro-Footer */}
-            <Text style={styles.modalFooterCaption}>
+            <Text style={[styles.modalFooterCaption, { color: colors.muted }]}>
               Authorised dealership staff access • Autoestimator
             </Text>
           </View>
@@ -663,13 +695,13 @@ const styles = StyleSheet.create({
   submitButton: {
     height: 46,
     borderRadius: 10,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#EF4444",
     alignItems: "center",
     justifyContent: "center",
     marginTop: 6,
     ...Platform.select({
       web: {
-        boxShadow: "0 4px 16px rgba(0, 0, 0, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.12)",
+        boxShadow: "0 6px 20px rgba(239, 68, 68, 0.35)",
         cursor: "pointer" as any
       },
       default: {
@@ -687,7 +719,7 @@ const styles = StyleSheet.create({
     gap: 8
   },
   submitButtonText: {
-    color: "#09090B",
+    color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "700",
     letterSpacing: -0.1
