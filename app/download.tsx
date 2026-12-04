@@ -4,21 +4,18 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  Animated,
+  ScrollView,
   Platform,
   Linking,
-  Alert,
   Image,
-  TextInput
+  TextInput,
+  useWindowDimensions
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useTheme } from "../lib/Theme";
-import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
-import { BottomBar } from "../lib/BottomBar";
 import { BrandLogo } from "../lib/BrandLogo";
 import { loadSession, AppUser } from "../data/store";
 
@@ -35,7 +32,8 @@ export default function DownloadPage() {
     primary: "#E11D2E",
     success: "#22C55E"
   };
-  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
 
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [copied, setCopied] = useState(false);
@@ -172,21 +170,44 @@ export default function DownloadPage() {
     return null;
   }
 
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace(currentUser ? "/" : "/login");
+    }
+  };
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <StatusBar style="light" translucent backgroundColor="transparent" />
-      <Navbar user={currentUser} title="Android App APK" showBack onBackPress={() => router.replace(currentUser ? "/" : "/login")} scrollY={scrollY} />
 
-      <Animated.ScrollView
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+      <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          !isDesktop && { paddingTop: headerSpacer, paddingBottom: 108 },
           isDesktop && styles.desktopScrollContent
         ]}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.standaloneTopBar}>
+          <Pressable
+            onPress={handleBack}
+            style={({ pressed }) => [
+              styles.backBtn,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border
+              },
+              pressed && { opacity: 0.78 }
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="arrow-back" size={17} color={colors.ink} />
+            <Text style={[styles.backBtnText, { color: colors.ink }]}>Back</Text>
+          </Pressable>
+        </View>
+
         {/* Main Hero Card */}
         <View style={styles.heroCard}>
           <View style={styles.heroLogoSection}>
@@ -454,9 +475,7 @@ export default function DownloadPage() {
             </Text>
           </View>
         </View>
-      </Animated.ScrollView>
-
-      <BottomBar user={currentUser} />
+      </ScrollView>
     </View>
   );
 }
@@ -464,6 +483,27 @@ export default function DownloadPage() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1
+  },
+  standaloneTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16
+  },
+  backBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    ...Platform.select({
+      web: { cursor: "pointer" as any }
+    })
+  },
+  backBtnText: {
+    fontSize: 13.5,
+    fontWeight: "700"
   },
   scrollContent: {
     padding: 16,
