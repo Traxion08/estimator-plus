@@ -8,7 +8,9 @@ import {
   Animated,
   ScrollView,
   TextInput,
-  Alert
+  Alert,
+  Image,
+  Modal
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
@@ -27,6 +29,7 @@ import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR } from "../lib/QuotationPdf";
+import { pickAccessoryImage } from "../lib/accessoryImage";
 
 const numeric = (val: string) => val.replace(/[^0-9.]/g, "");
 
@@ -48,12 +51,15 @@ export default function Accessories() {
   const [install, setInstall] = useState("0");
   const [gst, setGst] = useState("18");
   const [description, setDescription] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
 
   // Edit in-place state
   const [editingId, setEditingId] = useState<string | number | null>(null);
   const [editPrice, setEditPrice] = useState("");
   const [editInstall, setEditInstall] = useState("");
   const [editGst, setEditGst] = useState("");
+  const [editImageUrl, setEditImageUrl] = useState("");
+  const [previewItem, setPreviewItem] = useState<Accessory | null>(null);
 
   // Search & Filter
   const [query, setQuery] = useState("");
@@ -100,7 +106,8 @@ export default function Accessories() {
       install: fitment,
       gst: tax,
       vehicleIds: vehiclesList.map(v => v.id),
-      description: description.trim()
+      description: description.trim(),
+      imageUrl: imageUrl.trim() || undefined
     };
 
     await addAccessory(newAccessory);
@@ -109,6 +116,7 @@ export default function Accessories() {
     setPrice("");
     setInstall("0");
     setDescription("");
+    setImageUrl("");
     setShowAddForm(false);
     await refresh();
     customAlert("Accessory Added", `${newAccessory.name} has been added to master catalog.`, undefined, "success");
@@ -119,6 +127,7 @@ export default function Accessories() {
     setEditPrice(String(item.price));
     setEditInstall(String(item.install));
     setEditGst(String(item.gst));
+    setEditImageUrl(item.imageUrl || "");
   };
 
   const saveEdit = async (item: Accessory) => {
@@ -131,11 +140,12 @@ export default function Accessories() {
       return;
     }
 
-    const updated = {
+    const updated: Accessory = {
       ...item,
       price: selling,
       install: fitment,
-      gst: tax
+      gst: tax,
+      imageUrl: editImageUrl.trim() || undefined
     };
 
     await saveAccessory(updated);
@@ -300,6 +310,52 @@ export default function Accessories() {
                   onChangeText={setDescription}
                 />
               </View>
+
+              <View style={styles.formField}>
+                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Accessory Photo</Text>
+                <View style={styles.photoPickerRow}>
+                  {imageUrl ? (
+                    <Image source={{ uri: imageUrl }} style={styles.formPhotoThumb} />
+                  ) : (
+                    <View style={[styles.formPhotoPlaceholder, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                      <Ionicons name="image-outline" size={22} color={colors.muted} />
+                    </View>
+                  )}
+                  <View style={{ flex: 1, gap: 8 }}>
+                    <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                      <Pressable
+                        style={[styles.photoPickBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                        onPress={async () => {
+                          const picked = await pickAccessoryImage();
+                          if (picked) setImageUrl(picked);
+                        }}
+                      >
+                        <Ionicons name="camera-outline" size={16} color={colors.primary} />
+                        <Text style={[styles.photoPickBtnText, { color: colors.primary }]}>
+                          {imageUrl ? "Change Photo" : "Upload Photo"}
+                        </Text>
+                      </Pressable>
+                      {imageUrl ? (
+                        <Pressable
+                          style={[styles.photoPickBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                          onPress={() => setImageUrl("")}
+                        >
+                          <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                          <Text style={[styles.photoPickBtnText, { color: "#DC2626" }]}>Remove</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                    <TextInput
+                      style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                      placeholder="Or paste image URL (https://...)"
+                      placeholderTextColor={colors.muted}
+                      value={imageUrl.startsWith("data:") ? "" : imageUrl}
+                      onChangeText={setImageUrl}
+                      autoCapitalize="none"
+                    />
+                  </View>
+                </View>
+              </View>
             </View>
 
             <Pressable
@@ -406,6 +462,52 @@ export default function Accessories() {
                       </View>
                     </View>
 
+                    <View style={styles.formField}>
+                      <Text style={[styles.fieldLabel, { color: colors.muted }]}>Accessory Photo</Text>
+                      <View style={styles.photoPickerRow}>
+                        {editImageUrl ? (
+                          <Image source={{ uri: editImageUrl }} style={styles.formPhotoThumb} />
+                        ) : (
+                          <View style={[styles.formPhotoPlaceholder, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
+                            <Ionicons name="image-outline" size={20} color={colors.muted} />
+                          </View>
+                        )}
+                        <View style={{ flex: 1, gap: 6 }}>
+                          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                            <Pressable
+                              style={[styles.photoPickBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                              onPress={async () => {
+                                const picked = await pickAccessoryImage();
+                                if (picked) setEditImageUrl(picked);
+                              }}
+                            >
+                              <Ionicons name="camera-outline" size={15} color={colors.primary} />
+                              <Text style={[styles.photoPickBtnText, { color: colors.primary }]}>
+                                {editImageUrl ? "Change Photo" : "Upload Photo"}
+                              </Text>
+                            </Pressable>
+                            {editImageUrl ? (
+                              <Pressable
+                                style={[styles.photoPickBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                                onPress={() => setEditImageUrl("")}
+                              >
+                                <Ionicons name="trash-outline" size={14} color="#DC2626" />
+                                <Text style={[styles.photoPickBtnText, { color: "#DC2626" }]}>Remove</Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
+                          <TextInput
+                            style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                            placeholder="Or paste image URL (https://...)"
+                            placeholderTextColor={colors.muted}
+                            value={editImageUrl.startsWith("data:") ? "" : editImageUrl}
+                            onChangeText={setEditImageUrl}
+                            autoCapitalize="none"
+                          />
+                        </View>
+                      </View>
+                    </View>
+
                     <View style={styles.editActions}>
                       <Pressable
                         style={[styles.saveEditBtn, { backgroundColor: colors.primary }]}
@@ -425,6 +527,20 @@ export default function Accessories() {
                 ) : (
                   /* Standard Display Mode */
                   <View style={styles.itemDisplayRow}>
+                    <Pressable
+                      onPress={() => item.imageUrl && setPreviewItem(item)}
+                      style={[
+                        styles.listThumbWrap,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }
+                      ]}
+                    >
+                      {item.imageUrl ? (
+                        <Image source={{ uri: item.imageUrl }} style={styles.listThumbImg} />
+                      ) : (
+                        <Ionicons name="image-outline" size={22} color={colors.muted} />
+                      )}
+                    </Pressable>
+
                     <View style={styles.itemInfo}>
                       <View style={styles.catRow}>
                         <View style={[styles.pillBadge, { backgroundColor: colors.surfaceSubtle }]}>
@@ -480,6 +596,50 @@ export default function Accessories() {
       </Animated.ScrollView>
 
       <BottomBar user={user} />
+
+      {/* Full-Screen Photo Preview Modal */}
+      <Modal
+        visible={Boolean(previewItem)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewItem(null)}
+      >
+        <View style={styles.previewBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPreviewItem(null)} />
+          {previewItem ? (
+            <View style={[styles.previewCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={styles.previewHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.previewTitle, { color: colors.ink }]} numberOfLines={1}>
+                    {previewItem.name}
+                  </Text>
+                  <Text style={[styles.previewSub, { color: colors.muted }]}>
+                    {previewItem.category} • {previewItem.code} • {formatINR(previewItem.price)}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setPreviewItem(null)}
+                  style={[styles.previewCloseBtn, { backgroundColor: colors.surfaceSubtle }]}
+                >
+                  <Ionicons name="close" size={18} color={colors.ink} />
+                </Pressable>
+              </View>
+              {previewItem.imageUrl ? (
+                <Image
+                  source={{ uri: previewItem.imageUrl }}
+                  style={styles.previewFullImage}
+                  resizeMode="contain"
+                />
+              ) : null}
+              {previewItem.description ? (
+                <Text style={[styles.previewDesc, { color: colors.inkSecondary }]}>
+                  {previewItem.description}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -724,5 +884,96 @@ const styles = StyleSheet.create({
   cancelEditText: {
     fontSize: 12,
     fontWeight: "700"
+  },
+  photoPickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12
+  },
+  formPhotoThumb: {
+    width: 68,
+    height: 68,
+    borderRadius: 12,
+    backgroundColor: "#0F172A"
+  },
+  formPhotoPlaceholder: {
+    width: 68,
+    height: 68,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  photoPickBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  photoPickBtnText: {
+    fontSize: 12,
+    fontWeight: "700"
+  },
+  listThumbWrap: {
+    width: 60,
+    height: 60,
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  listThumbImg: {
+    width: "100%",
+    height: "100%"
+  },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.72)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20
+  },
+  previewCard: {
+    width: "100%",
+    maxWidth: 460,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    gap: 12
+  },
+  previewHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12
+  },
+  previewTitle: {
+    fontSize: 16,
+    fontWeight: "800"
+  },
+  previewSub: {
+    fontSize: 12,
+    marginTop: 2
+  },
+  previewCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  previewFullImage: {
+    width: "100%",
+    height: 280,
+    borderRadius: 12,
+    backgroundColor: "#0F172A"
+  },
+  previewDesc: {
+    fontSize: 13,
+    lineHeight: 18
   }
 });

@@ -9,7 +9,8 @@ import {
   TextInput,
   Modal,
   useWindowDimensions,
-  Platform
+  Platform,
+  Image
 } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -35,7 +36,7 @@ import { useTheme } from "../lib/Theme";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
-import { formatINR, printQuotation } from "../lib/QuotationPdf";
+import { formatINR, printQuotation, shareQuotationWithPictures } from "../lib/QuotationPdf";
 import * as Linking from "expo-linking";
 
 export default function Estimate() {
@@ -51,6 +52,7 @@ export default function Estimate() {
   const [stockTotals, setStockTotals] = useState<Record<string, number>>({});
   const [customPacks, setCustomPacks] = useState<AccessoryPack[]>([]);
   const [enquiriesList, setEnquiriesList] = useState<CustomerEnquiry[]>([]);
+  const [previewAccessory, setPreviewAccessory] = useState<Accessory | null>(null);
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | number>("");
   const [selectedItems, setSelectedItems] = useState<Record<string, number>>({});
@@ -563,6 +565,43 @@ export default function Estimate() {
     }
   };
 
+  const handleShareWithPhotos = async () => {
+    if (!selectedVehicle || selectedList.length === 0) {
+      customAlert("Quotation is Empty", "Please select at least one accessory to share with photos.", undefined, "warning");
+      return;
+    }
+    try {
+      const outcome = await shareQuotationWithPictures({
+        customerName: "Valued Customer",
+        phone: "+91 (Showroom Enquiry)",
+        vehicle: selectedVehicle,
+        selectedAccessories: selectedList.map(item => item.accessory),
+        subtotal: partsSubtotal,
+        labourTotal: labourSubtotal,
+        gstTotal,
+        grandTotal,
+        quoteId: `EST-${Date.now().toString().slice(-6)}`,
+        dateString: new Date().toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric"
+        }),
+        salesRepName: user?.name || "Dealership Consultant",
+        branchName: "Autobahn Q1"
+      });
+      if (outcome === "downloaded") {
+        customAlert(
+          "Quotation Downloaded",
+          "Complete quotation with accessory photos has been downloaded so you can attach and send it to the customer.",
+          undefined,
+          "success"
+        );
+      }
+    } catch {
+      customAlert("Share Notice", "Unable to export quotation with photos on this device.", undefined, "warning");
+    }
+  };
+
   const handleSaveEnquiry = () => {
     if (!selectedVehicle || selectedList.length === 0) {
       customAlert("Quotation is Empty", "Please select at least one accessory before saving as customer enquiry.", undefined, "warning");
@@ -872,59 +911,76 @@ export default function Estimate() {
                         ]}
                       >
                         <View style={styles.accCardMain}>
-                          <View style={styles.accBadgeRow}>
-                            <View style={[styles.categoryBadge, { backgroundColor: colors.surfaceSubtle }]}>
-                              <Text style={[styles.categoryBadgeText, { color: colors.inkSecondary }]}>
-                                {item.category}
-                              </Text>
-                            </View>
-                            <Text style={[styles.skuText, { color: colors.muted }]} numberOfLines={1}>
-                              {activeVariant ? activeVariant.sku : item.code}
-                            </Text>
-                            {stockTotals[String(item.id)] !== undefined && (
-                              <View
-                                style={[
-                                  styles.stockCountChip,
-                                  {
-                                    backgroundColor:
-                                      stockTotals[String(item.id)] <= 0
-                                        ? colors.primaryLight
-                                        : stockTotals[String(item.id)] <= 3
-                                        ? colors.warningLight
-                                        : colors.successLight
-                                  }
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.stockCountChipText,
-                                    {
-                                      color:
-                                        stockTotals[String(item.id)] <= 0
-                                          ? colors.primary
-                                          : stockTotals[String(item.id)] <= 3
-                                          ? colors.warning
-                                          : colors.success
-                                    }
-                                  ]}
-                                >
-                                  {stockTotals[String(item.id)] <= 0
-                                    ? "Out of stock"
-                                    : `${stockTotals[String(item.id)]} in stock`}
+                          <View style={styles.accCardTopRow}>
+                            <Pressable
+                              onPress={() => item.imageUrl && setPreviewAccessory(item)}
+                              style={[
+                                styles.accThumbWrap,
+                                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }
+                              ]}
+                            >
+                              {item.imageUrl ? (
+                                <Image source={{ uri: item.imageUrl }} style={styles.accThumbImg} />
+                              ) : (
+                                <Ionicons name="image-outline" size={20} color={colors.muted} />
+                              )}
+                            </Pressable>
+                            <View style={{ flex: 1 }}>
+                              <View style={styles.accBadgeRow}>
+                                <View style={[styles.categoryBadge, { backgroundColor: colors.surfaceSubtle }]}>
+                                  <Text style={[styles.categoryBadgeText, { color: colors.inkSecondary }]}>
+                                    {item.category}
+                                  </Text>
+                                </View>
+                                <Text style={[styles.skuText, { color: colors.muted }]} numberOfLines={1}>
+                                  {activeVariant ? activeVariant.sku : item.code}
                                 </Text>
+                                {stockTotals[String(item.id)] !== undefined && (
+                                  <View
+                                    style={[
+                                      styles.stockCountChip,
+                                      {
+                                        backgroundColor:
+                                          stockTotals[String(item.id)] <= 0
+                                            ? colors.primaryLight
+                                            : stockTotals[String(item.id)] <= 3
+                                            ? colors.warningLight
+                                            : colors.successLight
+                                      }
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.stockCountChipText,
+                                        {
+                                          color:
+                                            stockTotals[String(item.id)] <= 0
+                                              ? colors.primary
+                                              : stockTotals[String(item.id)] <= 3
+                                              ? colors.warning
+                                              : colors.success
+                                        }
+                                      ]}
+                                    >
+                                      {stockTotals[String(item.id)] <= 0
+                                        ? "Out of stock"
+                                        : `${stockTotals[String(item.id)]} in stock`}
+                                    </Text>
+                                  </View>
+                                )}
                               </View>
-                            )}
-                          </View>
 
-                          <Text style={[styles.accName, { color: colors.ink }]}>
-                            {item.name}
-                            {activeVariant ? ` (${activeVariant.color})` : ''}
-                          </Text>
-                          {item.description && (
-                            <Text style={[styles.accDesc, { color: colors.muted }]} numberOfLines={2}>
-                              {item.description}
-                            </Text>
-                          )}
+                              <Text style={[styles.accName, { color: colors.ink }]}>
+                                {item.name}
+                                {activeVariant ? ` (${activeVariant.color})` : ''}
+                              </Text>
+                              {item.description && (
+                                <Text style={[styles.accDesc, { color: colors.muted }]} numberOfLines={2}>
+                                  {item.description}
+                                </Text>
+                              )}
+                            </View>
+                          </View>
 
                           {item.variants && item.variants.length > 0 && (
                             <View style={styles.variantContainer}>
@@ -1232,6 +1288,19 @@ export default function Estimate() {
                     <Ionicons name="logo-whatsapp" size={16} color="#059669" />
                     <Text style={[styles.secondaryBtnText, { color: "#059669" }]}>WhatsApp</Text>
                   </Pressable>
+
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.secondaryBtn,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                      pressed && { opacity: 0.7 }
+                    ]}
+                    onPress={handleShareWithPhotos}
+                    disabled={selectedList.length === 0}
+                  >
+                    <Ionicons name="share-social-outline" size={16} color={colors.primary} />
+                    <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>Share + Photos</Text>
+                  </Pressable>
                 </View>
 
                 {canRevertStock && (
@@ -1537,6 +1606,50 @@ export default function Estimate() {
       </Modal>
 
       <BottomBar user={user} />
+
+      {/* Accessory Photo Preview Modal */}
+      <Modal
+        visible={Boolean(previewAccessory)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewAccessory(null)}
+      >
+        <View style={styles.photoModalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPreviewAccessory(null)} />
+          {previewAccessory ? (
+            <View style={[styles.photoModalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={styles.photoModalHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.photoModalTitle, { color: colors.ink }]} numberOfLines={1}>
+                    {previewAccessory.name}
+                  </Text>
+                  <Text style={[styles.photoModalSub, { color: colors.muted }]}>
+                    {previewAccessory.category} • {previewAccessory.code} • {formatINR(previewAccessory.price)}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setPreviewAccessory(null)}
+                  style={[styles.photoModalClose, { backgroundColor: colors.surfaceSubtle }]}
+                >
+                  <Ionicons name="close" size={18} color={colors.ink} />
+                </Pressable>
+              </View>
+              {previewAccessory.imageUrl ? (
+                <Image
+                  source={{ uri: previewAccessory.imageUrl }}
+                  style={styles.photoModalImage}
+                  resizeMode="contain"
+                />
+              ) : null}
+              {previewAccessory.description ? (
+                <Text style={[styles.photoModalDesc, { color: colors.inkSecondary }]}>
+                  {previewAccessory.description}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -2309,4 +2422,68 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: "800"
   },
+  accCardTopRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12
+  },
+  accThumbWrap: {
+    width: 60,
+    height: 60,
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0
+  },
+  accThumbImg: {
+    width: "100%",
+    height: "100%"
+  },
+  photoModalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.72)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20
+  },
+  photoModalCard: {
+    width: "100%",
+    maxWidth: 460,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    gap: 12
+  },
+  photoModalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12
+  },
+  photoModalTitle: {
+    fontSize: 16,
+    fontWeight: "800"
+  },
+  photoModalSub: {
+    fontSize: 12,
+    marginTop: 2
+  },
+  photoModalClose: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  photoModalImage: {
+    width: "100%",
+    height: 280,
+    borderRadius: 12,
+    backgroundColor: "#0F172A"
+  },
+  photoModalDesc: {
+    fontSize: 13,
+    lineHeight: 18
+  }
 });

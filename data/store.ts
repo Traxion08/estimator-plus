@@ -33,6 +33,7 @@ export type Accessory = {
   vehicleIds: (string | number)[];
   segment?: "passenger" | "commercial" | "ev" | "xmart" | "all";
   description?: string;
+  imageUrl?: string;
   inStock?: boolean;
   hasVariants?: boolean;
   variants?: AccessoryVariant[];
@@ -282,6 +283,7 @@ export async function loadAccessories(): Promise<Accessory[]> {
       accessories = data.map((a: any) => {
         let variants: AccessoryVariant[] = [];
         let descriptionText = a.description || "";
+        let parsedImageUrl = a.image_url || a.imageUrl || "";
         if (Array.isArray(a.variants)) {
           variants = a.variants.map((v: any) => ({
             id: v.id || v.sku,
@@ -294,16 +296,23 @@ export async function loadAccessories(): Promise<Accessory[]> {
         } else if (typeof a.description === "string" && a.description.startsWith("{")) {
           try {
             const parsed = JSON.parse(a.description);
-            if (parsed && Array.isArray(parsed.variants)) {
-              variants = parsed.variants.map((v: any) => ({
-                id: v.id || v.sku,
-                color: v.color || "Standard",
-                colorCode: v.color_code || v.colorCode || "#222222",
-                sku: v.sku || a.code,
-                price: Number(v.price) || Number(a.price) || 0,
-                inStock: v.in_stock !== false && v.inStock !== false
-              }));
-              descriptionText = parsed.summary || "";
+            if (parsed) {
+              if (Array.isArray(parsed.variants)) {
+                variants = parsed.variants.map((v: any) => ({
+                  id: v.id || v.sku,
+                  color: v.color || "Standard",
+                  colorCode: v.color_code || v.colorCode || "#222222",
+                  sku: v.sku || a.code,
+                  price: Number(v.price) || Number(a.price) || 0,
+                  inStock: v.in_stock !== false && v.inStock !== false
+                }));
+              }
+              if (typeof parsed.summary === "string") {
+                descriptionText = parsed.summary;
+              }
+              if (!parsedImageUrl && typeof parsed.imageUrl === "string") {
+                parsedImageUrl = parsed.imageUrl;
+              }
             }
           } catch {}
         }
@@ -327,6 +336,7 @@ export async function loadAccessories(): Promise<Accessory[]> {
           gst: Number(a.gst_percent) || 18,
           vehicleIds: Array.isArray(a.compatible_vehicles) ? a.compatible_vehicles.map(String) : [],
           description: descriptionText,
+          imageUrl: parsedImageUrl || undefined,
           inStock: a.in_stock !== false,
           hasVariants: variants.length > 0,
           variants: variants
@@ -361,18 +371,24 @@ export async function saveAccessory(accessory: Accessory): Promise<void> {
 
   try {
     let descToSave = accessory.description || "";
-    if (accessory.variants && accessory.variants.length > 0) {
+    const hasVariants = Boolean(accessory.variants && accessory.variants.length > 0);
+    if (hasVariants || accessory.imageUrl) {
       descToSave = JSON.stringify({
         summary: accessory.description || "",
-        variants: accessory.variants.map(v => ({
-          id: v.id || v.sku,
-          color: v.color,
-          color_code: v.colorCode || "#222222",
-          sku: v.sku,
-          price: Number(v.price) || 0,
-          in_stock: v.inStock !== false
-        })),
-        has_variants: true
+        ...(accessory.imageUrl ? { imageUrl: accessory.imageUrl } : {}),
+        ...(hasVariants
+          ? {
+              variants: accessory.variants!.map(v => ({
+                id: v.id || v.sku,
+                color: v.color,
+                color_code: v.colorCode || "#222222",
+                sku: v.sku,
+                price: Number(v.price) || 0,
+                in_stock: v.inStock !== false
+              })),
+              has_variants: true
+            }
+          : {})
       });
     }
 
@@ -392,10 +408,14 @@ export async function saveAccessory(accessory: Accessory): Promise<void> {
     if (accessory.segment) {
       payload.segment = accessory.segment;
     }
+    if (accessory.imageUrl) {
+      payload.image_url = accessory.imageUrl;
+    }
 
-    const { error } = await supabase.from("accessories").upsert(payload);
-    if (error && error.message?.includes("segment")) {
-      delete payload.segment;
+    let { error } = await supabase.from("accessories").upsert(payload);
+    if (error && (error.message?.includes("segment") || error.message?.includes("image_url"))) {
+      if (error.message.includes("segment")) delete payload.segment;
+      if (error.message.includes("image_url")) delete payload.image_url;
       await supabase.from("accessories").upsert(payload);
     }
   } catch {}

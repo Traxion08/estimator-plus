@@ -1,5 +1,6 @@
 import { Accessory, CustomerEnquiry, Vehicle } from "../data/store";
 import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 
 export function formatINR(val: number): string {
@@ -43,8 +44,17 @@ export function generateQuotationHtml({
     <tr>
       <td style="text-align:center;color:#64748B;">${index + 1}</td>
       <td>
-        <strong style="color:#0F172A;font-size:14px;">${acc.name}</strong><br/>
-        <span style="color:#64748B;font-size:12px;">SKU: ${acc.code} | Category: ${acc.category}</span>
+        <div class="acc-row-cell">
+          ${
+            acc.imageUrl
+              ? `<img src="${acc.imageUrl}" alt="${acc.name}" class="acc-thumb" />`
+              : ""
+          }
+          <div>
+            <strong style="color:#0F172A;font-size:14px;">${acc.name}</strong><br/>
+            <span style="color:#64748B;font-size:12px;">SKU: ${acc.code} | Category: ${acc.category}</span>
+          </div>
+        </div>
       </td>
       <td style="text-align:right;">${formatINR(acc.price)}</td>
       <td style="text-align:right;">${acc.install > 0 ? formatINR(acc.install) : '<span style="color:#059669;">FREE</span>'}</td>
@@ -125,6 +135,19 @@ export function generateQuotationHtml({
       font-size: 12px;
       color: #64748B;
       margin-top: 3px;
+    }
+    .acc-row-cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .acc-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid #E2E8F0;
+      flex-shrink: 0;
     }
     .info-grid {
       display: grid;
@@ -364,4 +387,65 @@ export async function printQuotation(params: Parameters<typeof generateQuotation
     console.warn("Print quotation caught:", err);
     throw err;
   }
+}
+
+/**
+ * Generates and shares the complete quotation (including accessory photos) to customers.
+ * - On native: creates a PDF via expo-print and opens the system share sheet (WhatsApp, Email, etc.).
+ * - On web: uses Web Share API with an HTML quotation file (or downloads it + opens print view).
+ */
+export async function shareQuotationWithPictures(
+  params: Parameters<typeof generateQuotationHtml>[0]
+): Promise<"shared" | "downloaded"> {
+  const html = generateQuotationHtml(params);
+  const safeName = (params.customerName || "Customer").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const filename = `Autobahn_Quotation_${safeName}_${params.quoteId}.html`;
+
+  if (Platform.OS === "web") {
+    if (typeof window === "undefined" || typeof document === "undefined") {
+      return "downloaded";
+    }
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    try {
+      const file = new File([blob], filename, { type: "text/html" });
+      const nav = window.navigator as any;
+      if (nav?.share && nav?.canShare?.({ files: [file] })) {
+        await nav.share({
+          title: `Accessories Quotation - ${params.vehicle?.model || "Mahindra"}`,
+          text: `Accessories quotation with photos (${formatINR(params.grandTotal)})`,
+          files: [file]
+        });
+        return "shared";
+      }
+    } catch (err: any) {
+      if (err?.name === "AbortError") {
+        return "shared";
+      }
+    }
+
+    // Fallback on desktop browsers: download the photo-illustrated quotation file
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return "downloaded";
+  }
+
+  // Native Android / iOS: generate PDF with embedded images and share via system share sheet
+  const { uri } = await Print.printToFileAsync({ html });
+  const canShare = await Sharing.isAvailableAsync();
+  if (canShare) {
+    await Sharing.shareAsync(uri, {
+      mimeType: "application/pdf",
+      dialogTitle: `Share Quotation (${params.quoteId})`,
+      UTI: "com.adobe.pdf"
+    });
+    return "shared";
+  }
+  await Print.printAsync({ html });
+  return "shared";
 }

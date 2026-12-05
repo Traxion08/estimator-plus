@@ -6,7 +6,8 @@ import {
   StyleSheet,
   Pressable,
   Animated,
-  TextInput
+  TextInput,
+  Image
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { customAlert, showConfirm } from "../lib/CustomAlert";
@@ -26,7 +27,7 @@ import { scheduleFollowUpNotification } from "../lib/followUpNotifications";
 import { useTheme } from "../lib/Theme";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
-import { formatINR, printQuotation } from "../lib/QuotationPdf";
+import { formatINR, printQuotation, shareQuotationWithPictures } from "../lib/QuotationPdf";
 import * as Linking from "expo-linking";
 
 export default function EnquiryReview() {
@@ -200,6 +201,43 @@ export default function EnquiryReview() {
       });
     } catch (e) {
       customAlert("Print Notice", "Unable to open print preview on this device.", undefined, "warning");
+    }
+  };
+
+  const handleShareWithPhotos = async () => {
+    if (!vehicle) return;
+    try {
+      const getQty = (accId: string | number) =>
+        item.items?.find(entry => String(entry.accessoryId) === String(accId))?.quantity ?? 1;
+      const partsSub = selectedAccessories.reduce((s, a) => s + a.price * getQty(a.id), 0);
+      const labourSub = selectedAccessories.reduce((s, a) => s + a.install * getQty(a.id), 0);
+
+      const outcome = await shareQuotationWithPictures({
+        customerName: item.customerName,
+        phone: item.phone,
+        email: item.email,
+        vehicle,
+        selectedAccessories,
+        subtotal: partsSub,
+        labourTotal: labourSub,
+        gstTotal: item.gst,
+        grandTotal: item.total,
+        quoteId: item.id,
+        dateString: new Date(item.createdAt).toLocaleDateString("en-IN"),
+        salesRepName: item.createdByName,
+        branchName: item.branchName || "Autobahn Q1",
+        notes: item.notes
+      });
+      if (outcome === "downloaded") {
+        customAlert(
+          "Quotation Downloaded",
+          "Complete quotation with accessory photos has been downloaded so you can send it to the customer.",
+          undefined,
+          "success"
+        );
+      }
+    } catch {
+      customAlert("Share Notice", "Unable to export quotation with photos on this device.", undefined, "warning");
     }
   };
 
@@ -379,6 +417,9 @@ export default function EnquiryReview() {
                     item.items?.find(i => String(i.accessoryId) === String(acc.id))?.quantity || 1;
                   return (
                     <View key={acc.id} style={[styles.tableRow, { borderBottomColor: colors.border }]}>
+                      {acc.imageUrl ? (
+                        <Image source={{ uri: acc.imageUrl }} style={styles.reviewAccThumb} />
+                      ) : null}
                       <View style={{ flex: 1, paddingRight: 8 }}>
                         <Text style={[styles.itemName, { color: colors.ink }]}>{acc.name}</Text>
                         <Text style={[styles.itemCode, { color: colors.muted }]}>
@@ -433,6 +474,14 @@ export default function EnquiryReview() {
                 >
                   <Ionicons name="print-outline" size={16} color={colors.ink} />
                   <Text style={[styles.commBtnText, { color: colors.ink }]}>Print</Text>
+                </Pressable>
+
+                <Pressable
+                  style={[styles.commBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, borderWidth: 1 }]}
+                  onPress={handleShareWithPhotos}
+                >
+                  <Ionicons name="share-social-outline" size={16} color={colors.primary} />
+                  <Text style={[styles.commBtnText, { color: colors.primary }]}>Share + Photos</Text>
                 </Pressable>
               </View>
             </View>
@@ -887,5 +936,12 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "800"
+  },
+  reviewAccThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    marginRight: 10,
+    backgroundColor: "#0F172A"
   }
 });
