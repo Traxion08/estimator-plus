@@ -408,15 +408,21 @@ export async function saveAccessory(accessory: Accessory): Promise<void> {
     if (accessory.segment) {
       payload.segment = accessory.segment;
     }
-    if (accessory.imageUrl) {
-      payload.image_url = accessory.imageUrl;
-    }
+    payload.image_url = accessory.imageUrl || null;
 
-    let { error } = await supabase.from("accessories").upsert(payload);
-    if (error && (error.message?.includes("segment") || error.message?.includes("image_url"))) {
-      if (error.message.includes("segment")) delete payload.segment;
-      if (error.message.includes("image_url")) delete payload.image_url;
-      await supabase.from("accessories").upsert(payload);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { error } = await supabase.from("accessories").upsert(payload);
+      if (!error) break;
+      let stripped = false;
+      if (error.message?.includes("segment") && "segment" in payload) {
+        delete payload.segment;
+        stripped = true;
+      }
+      if (error.message?.includes("image_url") && "image_url" in payload) {
+        delete payload.image_url;
+        stripped = true;
+      }
+      if (!stripped) break;
     }
   } catch {}
 }
