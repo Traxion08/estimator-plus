@@ -1,72 +1,182 @@
-# Accessory Estimator
+<div align="center">
 
-Accessory Estimator is a dealership application for preparing vehicle accessory quotations and handling related enquiry, catalog, branch, and stock workflows. The repository contains an Expo mobile/web client, a separate Next.js administration dashboard, and a NestJS API.
+# 🚘 Autoestimator — Dealership Accessory & Inventory Platform
 
-## Applications
+**Showroom Quotation Builder • Accessory Photo Catalog • Stock & Inter-Branch/Dealer Transfers • Customer CRM**
 
-- **Expo client (`app/`, `lib/`)** — React Native with Expo Router. Staff can browse vehicles and compatible accessories, build and price quotations, review enquiries, export quotations as PDFs, and share them through WhatsApp.
-- **Administration dashboard (`admin/`)** — Next.js tools for managing accessories, vehicles, branches, inventory, enquiries, users, reports, and system data.
-- **API (`backend/`)** — NestJS REST and Socket.IO services with PostgreSQL persistence, JWT authentication, and a database-aware health endpoint.
+[![Expo SDK 57](https://img.shields.io/badge/Expo-SDK%2057-000020?style=for-the-badge&logo=expo&logoColor=white)](https://expo.dev/)
+[![React Native Web](https://img.shields.io/badge/Web%20%2B%20Android-React%20Native-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactnative.dev/)
+[![Next.js Admin](https://img.shields.io/badge/Admin-Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](./admin)
+[![NestJS API](https://img.shields.io/badge/API-NestJS-E0234E?style=for-the-badge&logo=nestjs&logoColor=white)](./backend)
+[![Supabase](https://img.shields.io/badge/Database-Supabase%20%2B%20Postgres-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](./supabase-schema.sql)
 
-## Architecture and data flow
+</div>
 
-The Expo client and administration dashboard currently connect directly to Supabase, including its Realtime service. They do **not** use the NestJS API. The API is a separate implementation backed by PostgreSQL; its data and authentication are not currently integrated with the client applications.
+---
 
-`supabase-schema.sql` describes the Supabase schema used by the clients. The API's PostgreSQL schema is managed separately, and no production migration set is checked in.
+## ✨ What Autoestimator Does
 
-## Run locally
+**Autoestimator** is a multi-platform dealership operations suite built for showroom sales consultants, warehouse managers, and dealership admins:
 
-Install the Expo client dependencies from the repository root and start the web app:
+| Module | Who Uses It | Key Capabilities |
+| :--- | :--- | :--- |
+| **🧮 Estimate Builder** (`/estimate`) | Sales Staff, Admins | Vehicle-filtered accessory selection, color variants, live GST/fitment calculation, **list-view accessory photo previews**, WhatsApp summary, Print PDF, and **Share + Photos** |
+| **📋 Customer Enquiries** (`/enquiries`, `/enquiry-review`) | Staff (`canViewEnquiries`), Super Admin | Lead tracking, follow-up scheduling, Call/WhatsApp/Print actions, **Share + Photos**, and **Bill & Deduct Stock** / **Revert Stock** |
+| **📦 Stock & Transfers** (`/admin-stock`) | Warehouse (`canManageStock`), Admin, Super Admin | Live inventory valuation, low-stock alerts, Excel/CSV bulk import & export, **Inter-Branch & Inter-Dealer Stock Transfers** with remarks, **Physical Copy Proof photo attachment**, and printable **Transfer Challan** |
+| **🛠️ Master Catalogs** (`/admin-accessories`, `/admin-vehicles`) | Admins, Super Admin | Add/edit accessories with **photo upload & full-screen preview**, pricing, fitment labor, GST %, and vehicle compatibility |
+| **🛡️ Admin Console & Analytics** (`/admin`, `/admin-reports`, `/admin-users`, `/admin-branches`) | Admin, Super Admin | Role & granular permission management (`canManageStock`, `canViewEnquiries`, `canViewReports`, etc.), branch management, revenue analytics |
+| **📱 Android APK Distribution** (`/download`) | Dealership Team | Direct Android `.apk` download page for showroom tablets and staff phones |
 
+---
+
+## 🔄 Working Pipelines (Current Build)
+
+### 1. System Architecture & Data Flow
+Currently, the **Expo Web/Mobile client** and **Next.js Admin** connect directly to **Supabase** (PostgreSQL + Realtime WebSockets) with `AsyncStorage` / `localStorage` offline caching in [`data/store.ts`](./data/store.ts). The **NestJS API** (`backend/`) is a separate PostgreSQL/TypeORM service with JWT + `RolesGuard` RBAC ready for unified API cutover.
+
+```mermaid
+flowchart LR
+    subgraph Clients
+        Web["Expo Web App<br/>(Nginx / Vercel / Cloud Run)"]
+        APK["Android APK<br/>(EAS Build)"]
+        AdminUI["Next.js Admin<br/>(/admin)"]
+    end
+
+    subgraph CloudData["Supabase Cloud"]
+        PG[(PostgreSQL)]
+        RT["Realtime Pub/Sub"]
+    end
+
+    subgraph OptionalAPI["NestJS API (/api/*)"]
+        Nest["NestJS + JwtAuthGuard + RolesGuard"]
+        NestPG[(PostgreSQL)]
+    end
+
+    Web <-->|HTTPS + Realtime| PG
+    Web <--> RT
+    APK <-->|HTTPS + Realtime| PG
+    AdminUI <--> PG
+    Nest <--> NestPG
+```
+
+### 2. Quotation, Photo Preview & Customer Share Pipeline
+```mermaid
+flowchart TD
+    A["Admin uploads/pastes photo in /admin-accessories"] --> B["Compressed JPEG Data URI / URL saved in store.ts"]
+    B --> C["Estimator (/estimate) displays 60x60 list thumbnail + tap-to-zoom modal"]
+    C --> D{"Share with Customer"}
+    D -->|WhatsApp| E["Text breakdown via wa.me"]
+    D -->|Print PDF| F["generateQuotationHtml() with embedded accessory photos"]
+    D -->|Share + Photos| G["shareQuotationWithPictures(): Mobile PDF share sheet / Web file share & download"]
+```
+
+### 3. Stock Inward, Transfer & Physical Proof Pipeline
+```mermaid
+flowchart TD
+    Inward["Receive Stock / Excel Import"] -->|"Positive StockRecord (+qty)"| Total["Live Stock Totals per SKU"]
+    Transfer["Stock Transfer (/admin-stock)"] --> Mode{"Transfer Module"}
+    Mode -->|To Branch| Branch["Select Dealership Branch"]
+    Mode -->|To External Dealer| Dealer["Enter External Dealer Name"]
+    Branch & Dealer --> Details["Add Qty, Challan Ref, Remarks & Physical Copy Proof Photo"]
+    Details -->|"Negative StockRecord (-qty, __TRANSFER__ metadata)"| Total
+    Details --> Challan["Print Stock Transfer Challan (with Proof Image & 3 Signature Blocks)"]
+```
+
+### 4. Build & Deployment Pipelines
+- **Web Production (`npm run build`):** Runs `expo export -p web` and copies `public/` assets (including `public/downloads/`) into `dist/`.
+- **Docker / Cloud (`Dockerfile`, `backend/Dockerfile`, `admin/Dockerfile`):** Multi-stage Node 20 Alpine builds. The `app` container serves `dist/` via Nginx + `apk-proxy.mjs` on `$PORT`.
+- **GCP Backup & Load Balancer ([`gcp/`](./gcp/README.md)):** Cloud Build compiles all 3 containers into Artifact Registry, deploys them to Cloud Run (`asia-south1`), and routes `/api/*`, `/admin*`, and `/*` through a Global External Application Load Balancer.
+- **Android APK (`eas.json`):** `npx eas build -p android --profile preview` builds a standalone `.apk` for direct dealership distribution.
+
+---
+
+## 📁 Repository Structure
+
+```text
+├── app/                     # Expo Router screens (Estimate, Enquiries, Stock, Admin, Login, Download)
+├── lib/                     # Shared UI, Theme, BottomBar, Navbar, QuotationPdf, StockTransferVoucher, accessoryImage
+├── data/store.ts            # Unified data store (Supabase queries + offline localStorage/AsyncStorage cache)
+├── admin/                   # Next.js administration dashboard (Dockerfile + App Router)
+├── backend/                 # NestJS REST + Socket.IO API (JWT + RolesGuard + TypeORM)
+├── gcp/                     # Google Cloud Run + Global Load Balancer deployment scripts
+├── supabase/                # Staged security hardening SQL (security_hardening.sql)
+├── supabase-schema.sql      # Core Supabase table definitions & Realtime setup
+├── Dockerfile               # Expo web + Nginx + APK proxy container
+├── docker-compose.yml       # Local / self-hosted multi-container orchestration
+└── vercel.json              # Vercel multi-service routing (/api, /admin, /*)
+```
+
+---
+
+## 🚀 Quick Start (Local Development)
+
+### Prerequisites
+- **Node.js 20+** and **npm** (`pnpm` for `admin/`)
+- Supabase project URL & Anon Key (see `.env.example`)
+
+### 1. Expo Web & Mobile App
 ```bash
 npm ci
-npm run web
+npm run web        # Start Expo web dev server
+npm run android    # Launch on Android emulator/device
+npm run build      # Export production web bundle to dist/
 ```
 
-For Android development and a static web export:
-
-```bash
-npm run android
-npm run build
-```
-
-The administration dashboard and API have independent dependencies:
-
+### 2. Next.js Admin Dashboard
 ```bash
 cd admin
 pnpm install --frozen-lockfile
 pnpm run dev
 ```
 
+### 3. NestJS Backend API
 ```bash
 cd backend
 npm ci
 npm run start:dev
 ```
 
-## Configuration
+---
 
-Use `.env.example` as the variable-name reference. The Expo client requires `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. The dashboard requires `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. These are public client-side values; never use a Supabase `service_role` or secret key in either app.
+## 🔐 Security & Cutover Checklist
 
-The API requires a private `DATABASE_URL` (or its documented `DB_*` connection settings) and a `JWT_SECRET` of at least 32 characters in production. Configure `ALLOWED_ORIGINS` with the exact browser origins allowed to call the API.
+> **Important:** Live dealership staff rely on the active deployment. Run database/auth cutovers during a planned maintenance window:
+1. **Environment Variables:** Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (and `NEXT_PUBLIC_*` for `admin/`) in your hosting environment, then remove fallback keys from [`lib/supabase.ts`](./lib/supabase.ts).
+2. **Apply Database Hardening:** Run [`supabase/security_hardening.sql`](./supabase/security_hardening.sql) in the Supabase SQL Editor to drop permissive beta policies, enable `pgcrypto`-hashed `authenticate_staff` RPC, and enforce role-scoped RLS.
+3. **Backend Secrets:** Set a 32+ character `JWT_SECRET`, `DB_*` / `DATABASE_URL`, and `ALLOWED_ORIGINS` before running `backend/` in production.
 
-## Deployment
+---
 
-- `vercel.json` describes a Vercel multi-service deployment for the Expo client, API, and dashboard.
-- `render.yaml` describes a separate Render deployment for the API.
-- `Dockerfile`, `admin/Dockerfile`, and the Compose files describe container builds and a self-hosted stack.
+## 🏢 Future Migration Tactics: Moving to a Physical / On-Premises Server
 
-These files describe deployment configuration; they do not prove that every hosted project is healthy or that one project is a failover for another. Check each provider's live deployment status, logs, domains, and environment settings before changing production routing.
+When migrating off cloud PaaS providers (Vercel / Supabase Cloud) onto a **dedicated physical dealership server** (Ubuntu/Debian Linux + Docker), follow this zero-downtime phased strategy:
 
-## Production readiness
+### Phase 1 — Provision the Physical Host & Reverse Proxy
+- **OS & Runtime:** Install Ubuntu Server LTS, Docker Engine, and Docker Compose plugin.
+- **Reverse Proxy & TLS:** Run **Nginx** or **Caddy** on ports `80`/`443` in front of the containers to terminate SSL (Let's Encrypt or internal dealership CA) and route:
+  - `/*` → `app` container (`:8080`)
+  - `/admin*` → `admin` container (`:3001`)
+  - `/api/*` → `backend` container (`:3000`)
+- **LAN + VPN Access:** Expose internally on the showroom LAN or via WireGuard/Tailscale VPN for multi-branch access without opening raw database ports to the public internet.
 
-The current architecture is **not ready for production use with real customer data**:
+### Phase 2 — Migrate Data from Supabase Cloud to Local PostgreSQL
+1. **Export Schema & Data:**
+   ```bash
+   pg_dump "$SUPABASE_DB_URL" --no-owner --no-acl -F c -f autobahn_backup.dump
+   ```
+2. **Restore into Self-Hosted Postgres Container:**
+   ```bash
+   pg_restore -U postgres -d accessory_estimator -c --if-exists autobahn_backup.dump
+   ```
+3. **Consolidate Client Calls onto NestJS API (`backend/`):**
+   - Point [`data/store.ts`](./data/store.ts) from direct Supabase REST calls to `EXPO_PUBLIC_API_URL` (`https://your-server/api`), using the NestJS `JwtAuthGuard` + `RolesGuard` endpoints already hardened in `backend/src/*`.
+   - Use Socket.IO in `backend/` to replace Supabase Realtime subscriptions.
 
-- The Supabase policies in `supabase-schema.sql` grant overly broad anonymous access, and demo credentials are stored in plaintext. Replace these policies and authentication flows before exposing customer data.
-- The mobile client and dashboard bypass the NestJS API, leaving separate data and authorization paths to reconcile.
-- The API has no checked-in database migrations or documented production schema-upgrade process.
-- Client-side role checks and demo authentication are not a substitute for server-validated authorization.
-- Credential-looking values were previously committed. Removing them from current files does not remove them from Git history; rotate affected keys, passwords, and JWT secrets.
-- Backups, monitoring, rate limits, recovery procedures, and live latency/availability checks still need to be established.
+### Phase 3 — Offload Media & Physical Proofs to Local Object Storage
+- Currently, accessory photos and stock transfer physical proofs are stored as compressed JPEG data URIs (or URLs) so they work anywhere with zero setup.
+- On a physical server with thousands of high-res photos, deploy **MinIO** (S3-compatible Docker container) on local RAID storage and store `/media/accessories/...` and `/media/transfers/...` URLs instead of inline base64 strings.
 
-The API health route is `GET /api/health`; it checks the PostgreSQL connection. Production API startup rejects a missing or short JWT secret, and TypeORM schema synchronization is disabled in production.
+### Phase 4 — Automated Backups, Monitoring & Cutover
+- **Daily `pg_dump` + Media Sync:** Schedule a nightly cron job exporting PostgreSQL dumps + MinIO buckets to an external NAS or encrypted off-site cloud bucket.
+- **Health Checks & Auto-Restart:** Configure `restart: unless-stopped` in [`docker-compose.production.yml`](./docker-compose.production.yml) and monitor `GET /api/health` with Uptime Kuma.
+- **DNS Cutover:** Lower DNS TTL to `60s`, run a final `pg_dump`/`pg_restore` during off-hours, switch DNS A-record (or Load Balancer backend) to the physical server IP, and verify login, estimator, and stock transfer printing before retiring the cloud instance.

@@ -10,14 +10,17 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  View
+  View,
+  Image
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as FileSystem from "expo-file-system/legacy";
 import {
   Accessory,
+  Branch,
   StockRecord,
   loadAccessories,
+  loadBranches,
   loadSession,
   loadStock,
   saveStock,
@@ -27,6 +30,13 @@ import { useTheme } from "../lib/Theme";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
+import { pickAccessoryImage } from "../lib/accessoryImage";
+import {
+  StockTransferMode,
+  encodeTransferNotes,
+  parseTransferNotes,
+  printStockTransferVoucher
+} from "../lib/StockTransferVoucher";
 import {
   DealershipSegment,
   ExcelParseSummary,
@@ -45,6 +55,7 @@ export default function AdminStock() {
   const [allowed, setAllowed] = useState(false);
   const [records, setRecords] = useState<StockRecord[]>([]);
   const [accessoryList, setAccessoryList] = useState<Accessory[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
 
   // Search & Filters
   const [query, setQuery] = useState("");
@@ -61,6 +72,17 @@ export default function AdminStock() {
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
 
+  // Stock Transfer Form states
+  const [showTransferForm, setShowTransferForm] = useState(false);
+  const [transferAccId, setTransferAccId] = useState<string | number>("");
+  const [transferMode, setTransferMode] = useState<StockTransferMode>("branch");
+  const [transferDest, setTransferDest] = useState("");
+  const [transferQty, setTransferQty] = useState("1");
+  const [transferDate, setTransferDate] = useState(new Date().toISOString().slice(0, 10));
+  const [transferRef, setTransferRef] = useState("");
+  const [transferRemarks, setTransferRemarks] = useState("");
+  const [transferProofUrl, setTransferProofUrl] = useState("");
+
   // Excel Import states & modal
   const fileInputRef = useRef<any>(null);
   const [isParsingExcel, setIsParsingExcel] = useState(false);
@@ -71,17 +93,19 @@ export default function AdminStock() {
   const [recordStockChecked, setRecordStockChecked] = useState(true);
 
   const refresh = async () => {
-    const [loadedAccessories, loadedRecords] = await Promise.all([
+    const [loadedAccessories, loadedRecords, loadedBranches] = await Promise.all([
       loadAccessories(),
-      loadStock()
+      loadStock(),
+      loadBranches()
     ]);
     setAccessoryList(loadedAccessories);
     setRecords(loadedRecords);
+    setBranches(loadedBranches);
   };
 
   useEffect(() => {
-    Promise.all([loadSession(), loadAccessories(), loadStock()]).then(
-      ([session, loadedAccessories, loadedRecords]) => {
+    Promise.all([loadSession(), loadAccessories(), loadStock(), loadBranches()]).then(
+      ([session, loadedAccessories, loadedRecords, loadedBranches]) => {
         const canManage =
           session?.role === "super_admin" ||
           session?.role === "admin" ||
@@ -94,7 +118,14 @@ export default function AdminStock() {
         setAllowed(true);
         setAccessoryList(loadedAccessories);
         setRecords(loadedRecords);
-        if (loadedAccessories.length > 0) setSelectedAccId(loadedAccessories[0].id);
+        setBranches(loadedBranches);
+        if (loadedAccessories.length > 0) {
+          setSelectedAccId(loadedAccessories[0].id);
+          setTransferAccId(loadedAccessories[0].id);
+        }
+        if (loadedBranches.length > 0) {
+          setTransferDest(loadedBranches[0].name);
+        }
       }
     );
   }, []);
@@ -184,6 +215,99 @@ export default function AdminStock() {
     await saveStock(record);
     await refresh();
   };
+
+  const saveTransfer = async () => {
+    const qty = Number(transferQty);
+    if (!transferAccId || !Number.isFinite(qty) || qty <= 0) {
+      customAlert("Invalid Transfer", "Select an accessory and enter a transfer quantity greater than 0.", undefined, "warning");
+      return;
+    }
+    const cleanDest = transferDest.trim();
+    if (!cleanDest) {
+      customAlert(
+        "Destination Required",
+        `Please specify the target ${transferMode === "dealer" ? "dealer name" : "branch name"}.`,
+        undefined,
+        "warning"
+      );
+      return;
+    }
+    const available = Math.max(0, stockTotals[String(transferAccId)] || 0);
+    if (qty > available) {
+      customAlert(
+        "Insufficient Stock",
+        `Only ${available} units are currently in stock for this item.`,
+        undefined,
+        "warning"
+      );
+      return;
+    }
+
+    const matchedAcc = accessoryList.find(a => String(a.id) === String(transferAccId));
+    const voucherId = `TRF-${Date.now().toString().slice(-6)}`;
+    const refCode = transferRef.trim() || voucherId;
+    const dateStr = transferDate.trim() || new Date().toISOString().slice(0, 10);
+
+    const record: StockRecord = {
+      id: voucherId,
+      accessoryId: transferAccId,
+      accessoryName: matchedAcc?.name || `Accessory #${transferAccId}`,
+      quantity: -Math.abs(qty),
+      supplier: `${transferMode === "dealer" ? "Dealer Transfer" : "Branch Transfer"} → ${cleanDest}`,
+      receivedAt: dateStr,
+      reference: refCode,
+      notes: encodeTransferNotes({
+        transferMode,
+        destination: cleanDest,
+        remarks: transferRemarks.trim(),
+        proofImageUrl: transferProofUrl.trim() || undefined,
+        authorizedBy: user?.name || "Warehouse Admin"
+      })
+    };
+
+    await saveStock(record);
+    setShowTransferForm(false);
+    setTransferQty("1");
+    setTransferRef("");
+    setTransferRemarks("");
+    setTransferProofUrl("");
+    await refresh();
+
+    customAlert(
+      "Stock Transfer Recorded",
+      `Transferred ${qty} units to ${cleanDest}. Print the physical Transfer Challan for your dispatch file?`,
+      [
+        { text: "Done", style: "cancel" },
+        {
+          text: "Print Physical Copy",
+          onPress: () => {
+            printStockTransferVoucher({
+              voucherId,
+              reference: refCode,
+              dateString: dateStr,
+              accessoryName: matchedAcc?.name || `Accessory #${transferAccId}`,
+              accessoryCode: matchedAcc?.code,
+              quantity: qty,
+              transferMode,
+              destination: cleanDest,
+              remarks: transferRemarks.trim(),
+              authorizedBy: user?.name || "Warehouse Admin",
+              proofImageUrl: transferProofUrl.trim() || undefined
+            }).catch(() => {});
+          }
+        }
+      ],
+      "success"
+    );
+  };
+
+  const transferRecords = useMemo(
+    () =>
+      records.filter(
+        r => String(r.id).startsWith("TRF-") || Boolean(parseTransferNotes(r.notes))
+      ),
+    [records]
+  );
 
   // Trigger file selection for Excel Import
   const handleTriggerExcelImport = async () => {
@@ -325,24 +449,55 @@ export default function AdminStock() {
                 <Text style={[styles.actionBtnText, { color: colors.ink }]}>Export</Text>
               </Pressable>
 
+              {/* Transfer Form Toggle */}
+              <Pressable
+                style={[styles.inwardBtn, { backgroundColor: "#0EA5E9" }]}
+                onPress={() => {
+                  setShowInwardForm(false);
+                  setShowTransferForm(v => !v);
+                }}
+              >
+                <Ionicons name={showTransferForm ? "close" : "swap-horizontal-outline"} size={16} color="#FFFFFF" />
+                <Text style={styles.inwardBtnText}>{showTransferForm ? "Cancel" : "Transfer Stock"}</Text>
+              </Pressable>
+
               {/* Inward Form Toggle */}
               <Pressable
                 style={[styles.inwardBtn, { backgroundColor: colors.primary }]}
-                onPress={() => setShowInwardForm(v => !v)}
+                onPress={() => {
+                  setShowTransferForm(false);
+                  setShowInwardForm(v => !v);
+                }}
               >
                 <Ionicons name={showInwardForm ? "close" : "add"} size={16} color="#FFFFFF" />
                 <Text style={styles.inwardBtnText}>{showInwardForm ? "Cancel" : "Receive Stock"}</Text>
               </Pressable>
             </View>
           ) : (
-            <Pressable
-              style={[styles.inwardBtn, { backgroundColor: colors.primary, paddingHorizontal: 10, paddingVertical: 6 }]}
-              onPress={() => setShowInwardForm(v => !v)}
-              hitSlop={6}
-            >
-              <Ionicons name={showInwardForm ? "close" : "add"} size={16} color="#FFFFFF" />
-              <Text style={[styles.inwardBtnText, { fontSize: 11.5 }]}>{showInwardForm ? "Close" : "Inward"}</Text>
-            </Pressable>
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              <Pressable
+                style={[styles.inwardBtn, { backgroundColor: "#0EA5E9", paddingHorizontal: 9, paddingVertical: 6 }]}
+                onPress={() => {
+                  setShowInwardForm(false);
+                  setShowTransferForm(v => !v);
+                }}
+                hitSlop={6}
+              >
+                <Ionicons name={showTransferForm ? "close" : "swap-horizontal-outline"} size={15} color="#FFFFFF" />
+                <Text style={[styles.inwardBtnText, { fontSize: 11.5 }]}>{showTransferForm ? "Close" : "Transfer"}</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.inwardBtn, { backgroundColor: colors.primary, paddingHorizontal: 10, paddingVertical: 6 }]}
+                onPress={() => {
+                  setShowTransferForm(false);
+                  setShowInwardForm(v => !v);
+                }}
+                hitSlop={6}
+              >
+                <Ionicons name={showInwardForm ? "close" : "add"} size={16} color="#FFFFFF" />
+                <Text style={[styles.inwardBtnText, { fontSize: 11.5 }]}>{showInwardForm ? "Close" : "Inward"}</Text>
+              </Pressable>
+            </View>
           )
         }
       />
@@ -521,6 +676,229 @@ export default function AdminStock() {
             >
               <Ionicons name="checkmark-done" size={18} color="#FFFFFF" />
               <Text style={styles.saveBtnText}>Record Delivery to Inventory</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* Stock Transfer Form (Branch / Dealer + Remarks + Physical Copy Proof) */}
+        {showTransferForm && (
+          <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.formHeader}>
+              <Ionicons name="swap-horizontal" size={20} color="#0EA5E9" />
+              <Text style={[styles.formTitle, { color: colors.ink }]}>Stock Transfer & Dispatch Challan</Text>
+            </View>
+
+            <View style={styles.formGrid}>
+              <View style={styles.formField}>
+                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Choose Accessory *</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.accChoiceScroll}>
+                  {accessoryList.map(a => {
+                    const isSelected = String(transferAccId) === String(a.id);
+                    return (
+                      <Pressable
+                        key={`trf-${String(a.id)}`}
+                        style={[
+                          styles.accChoiceChip,
+                          { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                          isSelected && { backgroundColor: "#0EA5E9", borderColor: "#0EA5E9" }
+                        ]}
+                        onPress={() => setTransferAccId(a.id)}
+                      >
+                        <Text
+                          style={[
+                            styles.accChoiceChipText,
+                            { color: isSelected ? "#FFFFFF" : colors.ink }
+                          ]}
+                        >
+                          {a.name} ({Math.max(0, stockTotals[String(a.id)] || 0)} left)
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+
+              <View style={styles.formField}>
+                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Transfer Module *</Text>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <Pressable
+                    style={[
+                      styles.transferModePill,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                      transferMode === "branch" && { backgroundColor: "#0EA5E9", borderColor: "#0EA5E9" }
+                    ]}
+                    onPress={() => {
+                      setTransferMode("branch");
+                      if (branches.length > 0 && !transferDest) setTransferDest(branches[0].name);
+                    }}
+                  >
+                    <Ionicons
+                      name="business-outline"
+                      size={15}
+                      color={transferMode === "branch" ? "#FFFFFF" : colors.ink}
+                    />
+                    <Text
+                      style={[
+                        styles.transferModeText,
+                        { color: transferMode === "branch" ? "#FFFFFF" : colors.ink }
+                      ]}
+                    >
+                      To Branch
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={[
+                      styles.transferModePill,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                      transferMode === "dealer" && { backgroundColor: "#8B5CF6", borderColor: "#8B5CF6" }
+                    ]}
+                    onPress={() => {
+                      setTransferMode("dealer");
+                      setTransferDest("");
+                    }}
+                  >
+                    <Ionicons
+                      name="storefront-outline"
+                      size={15}
+                      color={transferMode === "dealer" ? "#FFFFFF" : colors.ink}
+                    />
+                    <Text
+                      style={[
+                        styles.transferModeText,
+                        { color: transferMode === "dealer" ? "#FFFFFF" : colors.ink }
+                      ]}
+                    >
+                      To External Dealer
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {transferMode === "branch" && branches.length > 0 && (
+                <View style={styles.formField}>
+                  <Text style={[styles.fieldLabel, { color: colors.muted }]}>Quick-Pick Branch</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.accChoiceScroll}>
+                    {branches.map(b => {
+                      const active = transferDest === b.name;
+                      return (
+                        <Pressable
+                          key={b.id}
+                          style={[
+                            styles.accChoiceChip,
+                            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                            active && { backgroundColor: "#0EA5E9", borderColor: "#0EA5E9" }
+                          ]}
+                          onPress={() => setTransferDest(b.name)}
+                        >
+                          <Text style={[styles.accChoiceChipText, { color: active ? "#FFFFFF" : colors.ink }]}>
+                            {b.name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+
+              <View style={styles.rowFields}>
+                <View style={[styles.formField, { flex: 1 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>
+                    {transferMode === "dealer" ? "Dealer Name *" : "Target Branch *"}
+                  </Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder={transferMode === "dealer" ? "e.g. Apex Mahindra Thrissur" : "e.g. Autobahn Q1 Calicut"}
+                    placeholderTextColor={colors.muted}
+                    value={transferDest}
+                    onChangeText={setTransferDest}
+                  />
+                </View>
+
+                <View style={[styles.formField, { width: 110 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Qty *</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="1"
+                    placeholderTextColor={colors.muted}
+                    keyboardType="numeric"
+                    value={transferQty}
+                    onChangeText={setTransferQty}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.rowFields}>
+                <View style={[styles.formField, { flex: 1 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Challan / Ref No.</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="Auto-generated if blank"
+                    placeholderTextColor={colors.muted}
+                    value={transferRef}
+                    onChangeText={setTransferRef}
+                  />
+                </View>
+                <View style={[styles.formField, { flex: 1 }]}>
+                  <Text style={[styles.fieldLabel, { color: colors.ink }]}>Transfer Date</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="YYYY-MM-DD"
+                    placeholderTextColor={colors.muted}
+                    value={transferDate}
+                    onChangeText={setTransferDate}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.formField}>
+                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Remarks (Branch / Dealer / Dispatch Notes)</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                  placeholder="e.g. Urgent customer delivery, driver Rajan, VIN #1234..."
+                  placeholderTextColor={colors.muted}
+                  value={transferRemarks}
+                  onChangeText={setTransferRemarks}
+                />
+              </View>
+
+              <View style={styles.formField}>
+                <Text style={[styles.fieldLabel, { color: colors.ink }]}>Physical Copy Proof (Challan / Gate Pass Photo)</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  {transferProofUrl ? (
+                    <Image source={{ uri: transferProofUrl }} style={styles.proofThumb} />
+                  ) : null}
+                  <Pressable
+                    style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                    onPress={async () => {
+                      const picked = await pickAccessoryImage();
+                      if (picked) setTransferProofUrl(picked);
+                    }}
+                  >
+                    <Ionicons name="camera-outline" size={15} color="#0EA5E9" />
+                    <Text style={[styles.actionBtnText, { color: "#0EA5E9" }]}>
+                      {transferProofUrl ? "Change Proof Photo" : "Attach Physical Copy Photo"}
+                    </Text>
+                  </Pressable>
+                  {transferProofUrl ? (
+                    <Pressable
+                      style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                      onPress={() => setTransferProofUrl("")}
+                    >
+                      <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                      <Text style={[styles.actionBtnText, { color: "#DC2626" }]}>Remove</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            </View>
+
+            <Pressable
+              style={[styles.saveBtn, { backgroundColor: "#0EA5E9" }]}
+              onPress={saveTransfer}
+            >
+              <Ionicons name="swap-horizontal" size={18} color="#FFFFFF" />
+              <Text style={styles.saveBtnText}>Confirm Stock Transfer & Generate Challan</Text>
             </Pressable>
           </View>
         )}
@@ -709,6 +1087,98 @@ export default function AdminStock() {
             );
           })}
         </View>
+
+        {/* Recent Stock Transfers & Physical Copy Proofs */}
+        {transferRecords.length > 0 && (
+          <View style={[styles.transferHistorySection, { borderTopColor: colors.border }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}>
+              <Ionicons name="swap-horizontal-outline" size={18} color="#0EA5E9" />
+              <Text style={[styles.transferHistoryTitle, { color: colors.ink }]}>
+                Recent Stock Transfers ({transferRecords.length})
+              </Text>
+            </View>
+
+            <View style={{ gap: 12 }}>
+              {transferRecords.slice(0, 12).map(trf => {
+                const meta = parseTransferNotes(trf.notes);
+                const matchedAcc = accessoryList.find(a => String(a.id) === String(trf.accessoryId));
+                const qtyMoved = Math.abs(trf.quantity);
+                const dest = meta?.destination || trf.supplier;
+                const modeLabel = meta?.transferMode === "dealer" ? "Dealer Transfer" : "Branch Transfer";
+
+                return (
+                  <View
+                    key={trf.id}
+                    style={[styles.stockCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  >
+                    {meta?.proofImageUrl ? (
+                      <Image source={{ uri: meta.proofImageUrl }} style={styles.proofThumb} />
+                    ) : null}
+                    <View style={styles.stockCardLeft}>
+                      <View style={styles.tagHeader}>
+                        <View
+                          style={[
+                            styles.catBadge,
+                            { backgroundColor: meta?.transferMode === "dealer" ? "rgba(139,92,246,0.14)" : "rgba(14,165,233,0.14)" }
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.catBadgeText,
+                              { color: meta?.transferMode === "dealer" ? "#8B5CF6" : "#0EA5E9" }
+                            ]}
+                          >
+                            {modeLabel}
+                          </Text>
+                        </View>
+                        <Text style={[styles.codeBadge, { color: colors.muted }]}>
+                          {trf.reference} • {String(trf.receivedAt).slice(0, 10)}
+                        </Text>
+                      </View>
+                      <Text style={[styles.accName, { color: colors.ink }]}>
+                        {matchedAcc?.name || trf.accessoryName} → {dest}
+                      </Text>
+                      {meta?.remarks ? (
+                        <Text style={[styles.accMeta, { color: colors.muted }]}>
+                          Remarks: {meta.remarks}
+                        </Text>
+                      ) : null}
+                    </View>
+
+                    <View style={{ alignItems: "flex-end", gap: 6 }}>
+                      <Text style={{ color: "#EF4444", fontWeight: "800", fontSize: 13 }}>
+                        -{qtyMoved} Units
+                      </Text>
+                      <Pressable
+                        style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                        onPress={() => {
+                          printStockTransferVoucher({
+                            voucherId: trf.id,
+                            reference: trf.reference || trf.id,
+                            dateString: String(trf.receivedAt).slice(0, 10),
+                            accessoryName: matchedAcc?.name || trf.accessoryName || "Accessory",
+                            accessoryCode: matchedAcc?.code,
+                            quantity: qtyMoved,
+                            transferMode: meta?.transferMode || "branch",
+                            destination: dest,
+                            remarks: meta?.remarks || "",
+                            authorizedBy: meta?.authorizedBy || user?.name || "Warehouse Admin",
+                            proofImageUrl: meta?.proofImageUrl
+                          }).catch(() => {
+                            customAlert("Print Notice", "Allow browser popups to print the transfer challan.", undefined, "warning");
+                          });
+                        }}
+                      >
+                        <Ionicons name="print-outline" size={14} color={colors.ink} />
+                        <Text style={[styles.actionBtnText, { color: colors.ink }]}>Physical Copy</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        )}
       </Animated.ScrollView>
 
       {/* Excel Import Preview & Confirmation Modal */}
@@ -1318,6 +1788,36 @@ const styles = StyleSheet.create({
   modalConfirmBtnText: {
     color: "#FFFFFF",
     fontSize: 13,
+    fontWeight: "800"
+  },
+  transferModePill: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1
+  },
+  transferModeText: {
+    fontSize: 12.5,
+    fontWeight: "700"
+  },
+  proofThumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 10,
+    backgroundColor: "#0F172A"
+  },
+  transferHistorySection: {
+    marginTop: 28,
+    paddingTop: 20,
+    borderTopWidth: 1
+  },
+  transferHistoryTitle: {
+    fontSize: 16,
     fontWeight: "800"
   }
 });
