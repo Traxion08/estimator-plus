@@ -7,9 +7,13 @@ CREATE TABLE IF NOT EXISTS public.user_presence (
   name TEXT,
   role TEXT,
   branch_id TEXT,
+  branch_name TEXT,
   current_route TEXT,
   last_seen TIMESTAMPTZ DEFAULT now()
 );
+
+ALTER TABLE public.user_presence
+  ADD COLUMN IF NOT EXISTS branch_name TEXT;
 
 -- 2. Ensure accessories has optional image_url and segment columns
 ALTER TABLE public.accessories

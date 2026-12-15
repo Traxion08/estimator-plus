@@ -86,6 +86,7 @@ export default function AdminStock() {
   const [transferRef, setTransferRef] = useState("");
   const [transferRemarks, setTransferRemarks] = useState("");
   const [transferProofUrl, setTransferProofUrl] = useState("");
+  const [previewBillProof, setPreviewBillProof] = useState<{ title: string; url: string } | null>(null);
 
   // Excel Import states & modal
   const fileInputRef = useRef<any>(null);
@@ -298,6 +299,14 @@ export default function AdminStock() {
     () =>
       records.filter(
         r => String(r.id).startsWith("TRF-") || Boolean(parseTransferNotes(r.notes))
+      ),
+    [records]
+  );
+
+  const billedDeductionRecords = useMemo(
+    () =>
+      records.filter(
+        r => String(r.id).startsWith("OUT-") && (r.notes || "").includes("| Proof:")
       ),
     [records]
   );
@@ -1172,6 +1181,84 @@ export default function AdminStock() {
             </View>
           </View>
         )}
+
+        {/* Recent Billed Deductions with Uploaded Bill Copy */}
+        {billedDeductionRecords.length > 0 && (
+          <View style={[styles.transferHistorySection, { borderTopColor: colors.border }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}>
+              <Ionicons name="receipt-outline" size={18} color="#059669" />
+              <Text style={[styles.transferHistoryTitle, { color: colors.ink }]}>
+                Billed Stock Deductions &amp; Uploaded Bills ({billedDeductionRecords.length})
+              </Text>
+            </View>
+
+            <View style={{ gap: 12 }}>
+              {billedDeductionRecords.slice(0, 12).map(rec => {
+                const proofSplit = (rec.notes || "").split("| Proof:");
+                const cleanNote = proofSplit[0]?.trim() || "";
+                const proofUrl = proofSplit[1]?.trim() || "";
+                const matchedAcc = accessoryList.find(a => String(a.id) === String(rec.accessoryId));
+
+                return (
+                  <View
+                    key={rec.id}
+                    style={[styles.stockCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  >
+                    {proofUrl ? (
+                      <Pressable
+                        onPress={() =>
+                          setPreviewBillProof({
+                            title: `${rec.reference || rec.id} • ${matchedAcc?.name || rec.accessoryName}`,
+                            url: proofUrl
+                          })
+                        }
+                      >
+                        <Image source={{ uri: proofUrl }} style={styles.proofThumb} />
+                      </Pressable>
+                    ) : null}
+
+                    <View style={styles.stockCardLeft}>
+                      <View style={styles.tagHeader}>
+                        <View style={[styles.catBadge, { backgroundColor: "rgba(5,150,105,0.14)" }]}>
+                          <Text style={[styles.catBadgeText, { color: "#059669" }]}>Billed OUT</Text>
+                        </View>
+                        <Text style={[styles.codeBadge, { color: colors.muted }]}>
+                          {rec.reference} • {String(rec.receivedAt).slice(0, 10)}
+                        </Text>
+                      </View>
+                      <Text style={[styles.accName, { color: colors.ink }]}>
+                        {matchedAcc?.name || rec.accessoryName}
+                      </Text>
+                      <Text style={[styles.accMeta, { color: colors.muted }]}>
+                        {rec.supplier} {cleanNote ? `• ${cleanNote}` : ""}
+                      </Text>
+                    </View>
+
+                    <View style={{ alignItems: "flex-end", gap: 6 }}>
+                      <Text style={{ color: "#EF4444", fontWeight: "800", fontSize: 13 }}>
+                        -{Math.abs(rec.quantity)} Units
+                      </Text>
+                      {proofUrl ? (
+                        <Pressable
+                          style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                          onPress={() =>
+                            setPreviewBillProof({
+                              title: `${rec.reference || rec.id} • ${matchedAcc?.name || rec.accessoryName}`,
+                              url: proofUrl
+                            })
+                          }
+                        >
+                          <Ionicons name="eye-outline" size={14} color={colors.ink} />
+                          <Text style={[styles.actionBtnText, { color: colors.ink }]}>View Bill</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        )}
       </Animated.ScrollView>
 
       {/* Excel Import Preview & Confirmation Modal */}
@@ -1369,6 +1456,35 @@ export default function AdminStock() {
       </Modal>
 
       <BottomBar user={user} />
+
+      {/* Bill Copy Proof Preview Modal */}
+      <Modal
+        visible={Boolean(previewBillProof)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewBillProof(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPreviewBillProof(null)} />
+          {previewBillProof ? (
+            <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
+                  {previewBillProof.title}
+                </Text>
+                <Pressable onPress={() => setPreviewBillProof(null)}>
+                  <Ionicons name="close" size={22} color={colors.ink} />
+                </Pressable>
+              </View>
+              <Image
+                source={{ uri: previewBillProof.url }}
+                style={{ width: "100%", height: 320, borderRadius: 12, backgroundColor: "#0F172A", marginTop: 8 }}
+                resizeMode="contain"
+              />
+            </View>
+          ) : null}
+        </View>
+      </Modal>
     </View>
   );
 }
