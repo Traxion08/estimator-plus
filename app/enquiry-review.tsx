@@ -44,6 +44,7 @@ export default function EnquiryReview() {
   const [followUpAt, setFollowUpAt] = useState("");
   const [followUpNotes, setFollowUpNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [reviewTaxMode, setReviewTaxMode] = useState<"intrastate" | "interstate">("intrastate");
 
   useEffect(() => {
     Promise.all([loadEnquiries(), loadSession(), loadVehicles(), loadAccessories()]).then(
@@ -183,6 +184,10 @@ export default function EnquiryReview() {
       const partsSub = selectedAccessories.reduce((s, a) => s + a.price * getQty(a.id), 0);
       const labourSub = selectedAccessories.reduce((s, a) => s + a.install * getQty(a.id), 0);
 
+      const cgstVal = reviewTaxMode === "intrastate" ? Math.round((item.gst / 2) * 100) / 100 : 0;
+      const sgstVal = reviewTaxMode === "intrastate" ? Math.round((item.gst - cgstVal) * 100) / 100 : 0;
+      const igstVal = reviewTaxMode === "interstate" ? item.gst : 0;
+
       await printQuotation({
         customerName: item.customerName,
         phone: item.phone,
@@ -197,7 +202,11 @@ export default function EnquiryReview() {
         dateString: new Date(item.createdAt).toLocaleDateString("en-IN"),
         salesRepName: item.createdByName,
         branchName: item.branchName || "Autobahn Q1",
-        notes: item.notes
+        notes: item.notes,
+        taxMode: reviewTaxMode,
+        cgstTotal: cgstVal,
+        sgstTotal: sgstVal,
+        igstTotal: igstVal
       });
     } catch (e) {
       customAlert("Print Notice", "Unable to open print preview on this device.", undefined, "warning");
@@ -211,6 +220,10 @@ export default function EnquiryReview() {
         item.items?.find(entry => String(entry.accessoryId) === String(accId))?.quantity ?? 1;
       const partsSub = selectedAccessories.reduce((s, a) => s + a.price * getQty(a.id), 0);
       const labourSub = selectedAccessories.reduce((s, a) => s + a.install * getQty(a.id), 0);
+
+      const cgstVal = reviewTaxMode === "intrastate" ? Math.round((item.gst / 2) * 100) / 100 : 0;
+      const sgstVal = reviewTaxMode === "intrastate" ? Math.round((item.gst - cgstVal) * 100) / 100 : 0;
+      const igstVal = reviewTaxMode === "interstate" ? item.gst : 0;
 
       const outcome = await shareQuotationWithPictures({
         customerName: item.customerName,
@@ -226,7 +239,11 @@ export default function EnquiryReview() {
         dateString: new Date(item.createdAt).toLocaleDateString("en-IN"),
         salesRepName: item.createdByName,
         branchName: item.branchName || "Autobahn Q1",
-        notes: item.notes
+        notes: item.notes,
+        taxMode: reviewTaxMode,
+        cgstTotal: cgstVal,
+        sgstTotal: sgstVal,
+        igstTotal: igstVal
       });
       if (outcome === "downloaded") {
         customAlert(
@@ -436,14 +453,66 @@ export default function EnquiryReview() {
 
               {/* Totals Summary */}
               <View style={[styles.totalsArea, { borderTopColor: colors.border }]}>
+                <View style={{ flexDirection: "row", gap: 6, marginBottom: 10 }}>
+                  <Pressable
+                    onPress={() => setReviewTaxMode("intrastate")}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 6,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      alignItems: "center",
+                      borderColor: reviewTaxMode === "intrastate" ? colors.primary : colors.border,
+                      backgroundColor: reviewTaxMode === "intrastate" ? colors.softPrimary : colors.surfaceSubtle
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: "700", color: reviewTaxMode === "intrastate" ? colors.primary : colors.muted }}>
+                      CGST + SGST
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setReviewTaxMode("interstate")}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 6,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      alignItems: "center",
+                      borderColor: reviewTaxMode === "interstate" ? colors.primary : colors.border,
+                      backgroundColor: reviewTaxMode === "interstate" ? colors.softPrimary : colors.surfaceSubtle
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: "700", color: reviewTaxMode === "interstate" ? colors.primary : colors.muted }}>
+                      IGST (Interstate)
+                    </Text>
+                  </Pressable>
+                </View>
+
                 <View style={styles.totLine}>
                   <Text style={[styles.totLabel, { color: colors.muted }]}>Subtotal (Parts & Labour):</Text>
                   <Text style={[styles.totVal, { color: colors.ink }]}>{formatINR(item.subtotal)}</Text>
                 </View>
-                <View style={styles.totLine}>
-                  <Text style={[styles.totLabel, { color: colors.muted }]}>GST (18% Total):</Text>
-                  <Text style={[styles.totVal, { color: colors.ink }]}>{formatINR(item.gst)}</Text>
-                </View>
+                {reviewTaxMode === "interstate" ? (
+                  <View style={styles.totLine}>
+                    <Text style={[styles.totLabel, { color: colors.muted }]}>IGST (Interstate):</Text>
+                    <Text style={[styles.totVal, { color: colors.ink }]}>{formatINR(item.gst)}</Text>
+                  </View>
+                ) : (
+                  <>
+                    <View style={styles.totLine}>
+                      <Text style={[styles.totLabel, { color: colors.muted }]}>CGST (Intrastate):</Text>
+                      <Text style={[styles.totVal, { color: colors.ink }]}>
+                        {formatINR(Math.round((item.gst / 2) * 100) / 100)}
+                      </Text>
+                    </View>
+                    <View style={styles.totLine}>
+                      <Text style={[styles.totLabel, { color: colors.muted }]}>SGST (Intrastate):</Text>
+                      <Text style={[styles.totVal, { color: colors.ink }]}>
+                        {formatINR(Math.round((item.gst - Math.round((item.gst / 2) * 100) / 100) * 100) / 100)}
+                      </Text>
+                    </View>
+                  </>
+                )}
                 <View style={[styles.grandLine, { borderTopColor: colors.border }]}>
                   <Text style={[styles.grandLabel, { color: colors.ink }]}>Grand Total:</Text>
                   <Text style={[styles.grandVal, { color: colors.primary }]}>{formatINR(item.total)}</Text>
