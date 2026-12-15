@@ -37,6 +37,7 @@ import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation, shareQuotationWithPictures } from "../lib/QuotationPdf";
+import { calculateEstimate } from "../services/pricing/estimateCalculator";
 import * as Linking from "expo-linking";
 
 export default function Estimate() {
@@ -228,25 +229,19 @@ export default function Estimate() {
       .filter(Boolean) as { accessory: Accessory; quantity: number; selectedVariant?: any }[];
   }, [selectedItems, accessoryList, selectedVariants]);
 
-  const partsSubtotal = selectedList.reduce(
-    (sum, item) => sum + item.accessory.price * item.quantity,
-    0
+  const estimateTotals = useMemo(
+    () => calculateEstimate(selectedList, Number(discountAmount) || 0),
+    [selectedList, discountAmount]
   );
 
-  const labourSubtotal = selectedList.reduce(
-    (sum, item) => sum + item.accessory.install * item.quantity,
-    0
-  );
-
-  const discount = Math.max(0, Number(discountAmount) || 0);
-
-  const taxableAmount = Math.max(0, partsSubtotal + labourSubtotal - discount);
-  const gstTotal = selectedList.reduce((sum, item) => {
-    const base = (item.accessory.price + item.accessory.install) * item.quantity;
-    return sum + (base * (item.accessory.gst || 18)) / 100;
-  }, 0);
-
-  const grandTotal = Math.round(taxableAmount + gstTotal);
+  const {
+    partsSubtotal,
+    labourSubtotal,
+    approvedDiscount: discount,
+    netTaxableAmount: taxableAmount,
+    gstTotal,
+    grandTotal
+  } = estimateTotals;
 
   // Built-in + Custom Toggleable Packs
   const builtInPacks: AccessoryPack[] = useMemo(() => {
