@@ -38,6 +38,10 @@ import {
   printStockTransferVoucher
 } from "../lib/StockTransferVoucher";
 import {
+  computeStockTotals,
+  validateStockTransfer
+} from "../services/inventory/inventoryService";
+import {
   DealershipSegment,
   ExcelParseSummary,
   downloadInventoryExcelTemplate,
@@ -131,14 +135,7 @@ export default function AdminStock() {
   }, []);
 
   // Compute stock totals per accessory
-  const stockTotals = useMemo(() => {
-    const totals: Record<string, number> = {};
-    records.forEach(r => {
-      const key = String(r.accessoryId);
-      totals[key] = (totals[key] || 0) + r.quantity;
-    });
-    return totals;
-  }, [records]);
+  const stockTotals = useMemo(() => computeStockTotals(records), [records]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -218,8 +215,14 @@ export default function AdminStock() {
 
   const saveTransfer = async () => {
     const qty = Number(transferQty);
-    if (!transferAccId || !Number.isFinite(qty) || qty <= 0) {
-      customAlert("Invalid Transfer", "Select an accessory and enter a transfer quantity greater than 0.", undefined, "warning");
+    if (!transferAccId) {
+      customAlert("Invalid Transfer", "Please select an accessory.", undefined, "warning");
+      return;
+    }
+    const available = Math.max(0, stockTotals[String(transferAccId)] || 0);
+    const check = validateStockTransfer(available, qty);
+    if (!check.ok) {
+      customAlert("Invalid Transfer", check.reason, undefined, "warning");
       return;
     }
     const cleanDest = transferDest.trim();
@@ -227,16 +230,6 @@ export default function AdminStock() {
       customAlert(
         "Destination Required",
         `Please specify the target ${transferMode === "dealer" ? "dealer name" : "branch name"}.`,
-        undefined,
-        "warning"
-      );
-      return;
-    }
-    const available = Math.max(0, stockTotals[String(transferAccId)] || 0);
-    if (qty > available) {
-      customAlert(
-        "Insufficient Stock",
-        `Only ${available} units are currently in stock for this item.`,
         undefined,
         "warning"
       );

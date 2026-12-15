@@ -799,6 +799,7 @@ export async function finalizeAndBillOrder(params: {
   total: number;
   discount: number;
   user: AppUser | null;
+  billProofUrl?: string;
 }): Promise<CustomerEnquiry> {
   const billId = params.billId?.trim() || `BILL-${Date.now().toString().slice(-6)}`;
   const performedBy = params.user?.name || params.user?.email || "Staff";
@@ -822,7 +823,9 @@ export async function finalizeAndBillOrder(params: {
       supplier: `Billed to ${params.customerName.trim()}`,
       receivedAt: dateOnly,
       reference: billId,
-      notes: `Finalized & Billed (${billId}) by ${performedBy}`
+      notes: params.billProofUrl
+        ? `Finalized & Billed (${billId}) by ${performedBy} | Proof: ${params.billProofUrl}`
+        : `Finalized & Billed (${billId}) by ${performedBy}`
     };
     await saveStock(stockDeduction);
   }
@@ -859,7 +862,10 @@ export async function finalizeAndBillOrder(params: {
     customerName: params.customerName.trim(),
     phone: params.phone.trim(),
     email: params.email?.trim() || "",
-    notes: params.notes?.trim() || `Finalized & Billed (${billId}) • Stock deducted for ${params.items.length} line item(s).`,
+    notes:
+      (params.notes?.trim() ||
+        `Finalized & Billed (${billId}) • Stock deducted for ${params.items.length} line item(s).`) +
+      (params.billProofUrl ? ` • Bill Proof Attached` : ""),
     vehicleId: params.vehicleId,
     vehicleName: params.vehicleName,
     accessoryIds: params.items.map(i => i.accessoryId),

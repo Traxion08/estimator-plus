@@ -21,7 +21,11 @@ export function generateQuotationHtml({
   dateString,
   salesRepName,
   branchName,
-  notes
+  notes,
+  taxMode = "intrastate",
+  cgstTotal,
+  sgstTotal,
+  igstTotal
 }: {
   customerName: string;
   phone: string;
@@ -37,6 +41,10 @@ export function generateQuotationHtml({
   salesRepName: string;
   branchName: string;
   notes?: string;
+  taxMode?: "intrastate" | "interstate";
+  cgstTotal?: number;
+  sgstTotal?: number;
+  igstTotal?: number;
 }): string {
   const rows = selectedAccessories
     .map(
@@ -325,10 +333,21 @@ export function generateQuotationHtml({
         <span>Labour / Fitment:</span>
         <strong style="color:#0F172A;">${formatINR(labourTotal)}</strong>
       </div>
-      <div class="total-line">
-        <span>GST (18% Total):</span>
-        <strong style="color:#0F172A;">${formatINR(gstTotal)}</strong>
+      ${
+        taxMode === "interstate"
+          ? `<div class="total-line">
+        <span>IGST (Interstate):</span>
+        <strong style="color:#0F172A;">${formatINR(igstTotal ?? gstTotal)}</strong>
+      </div>`
+          : `<div class="total-line">
+        <span>CGST (Intrastate):</span>
+        <strong style="color:#0F172A;">${formatINR(cgstTotal ?? Math.round((gstTotal / 2) * 100) / 100)}</strong>
       </div>
+      <div class="total-line">
+        <span>SGST (Intrastate):</span>
+        <strong style="color:#0F172A;">${formatINR(sgstTotal ?? Math.round((gstTotal - (cgstTotal ?? gstTotal / 2)) * 100) / 100)}</strong>
+      </div>`
+      }
       <div class="total-line grand">
         <span>Grand Total:</span>
         <span>${formatINR(grandTotal)}</span>
