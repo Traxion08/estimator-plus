@@ -85,4 +85,29 @@ describe("estimateCalculator", () => {
     expect(result.gstTotal).toBe(0);
     expect(result.grandTotal).toBe(0);
   });
+
+  it("splits GST into CGST + SGST for intrastate and IGST for interstate", () => {
+    const item = [{ accessory: makeAccessory({ price: 1000, install: 0, gst: 18 }), quantity: 1 }];
+    const intra = calculateEstimate(item, 0, { taxMode: "intrastate" });
+    expect(intra.cgstTotal).toBe(90);
+    expect(intra.sgstTotal).toBe(90);
+    expect(intra.igstTotal).toBe(0);
+
+    const inter = calculateEstimate(item, 0, { taxMode: "interstate" });
+    expect(inter.cgstTotal).toBe(0);
+    expect(inter.sgstTotal).toBe(0);
+    expect(inter.igstTotal).toBe(180);
+  });
+
+  it("applies gstRateOverride across the bill when specified", () => {
+    const result = calculateEstimate(
+      [{ accessory: makeAccessory({ price: 1000, install: 0, gst: 18 }), quantity: 1 }],
+      0,
+      { taxMode: "intrastate", gstRateOverride: 28 }
+    );
+    expect(result.gstTotal).toBe(280);
+    expect(result.cgstTotal).toBe(140);
+    expect(result.sgstTotal).toBe(140);
+    expect(result.grandTotal).toBe(1280);
+  });
 });

@@ -287,7 +287,7 @@ export default function Accessories() {
                     onChangeText={v => setInstall(numeric(v))}
                   />
                 </View>
-                <View style={[styles.formField, { width: 90 }]}>
+                <View style={[styles.formField, { width: 110 }]}>
                   <Text style={[styles.fieldLabel, { color: colors.ink }]}>GST %</Text>
                   <TextInput
                     style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
@@ -298,6 +298,34 @@ export default function Accessories() {
                     onChangeText={v => setGst(numeric(v))}
                   />
                 </View>
+              </View>
+
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <Text style={{ fontSize: 11.5, color: colors.muted, fontWeight: "700" }}>
+                  GST Slabs:
+                </Text>
+                {["5", "12", "18", "28"].map(rate => (
+                  <Pressable
+                    key={rate}
+                    onPress={() => setGst(rate)}
+                    style={[
+                      styles.catTab,
+                      {
+                        paddingVertical: 4,
+                        paddingHorizontal: 10,
+                        backgroundColor: gst === rate ? colors.primary : colors.surfaceSubtle,
+                        borderColor: gst === rate ? colors.primary : colors.border
+                      }
+                    ]}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: "700", color: gst === rate ? "#FFFFFF" : colors.ink }}>
+                      {rate}%
+                    </Text>
+                  </Pressable>
+                ))}
+                <Text style={{ fontSize: 11, color: colors.muted }}>
+                  (CGST {(Number(gst) || 0) / 2}% + SGST {(Number(gst) || 0) / 2}% | IGST {Number(gst) || 0}%)
+                </Text>
               </View>
 
               <View style={styles.formField}>

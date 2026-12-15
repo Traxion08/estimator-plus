@@ -37,7 +37,8 @@ import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation, shareQuotationWithPictures } from "../lib/QuotationPdf";
-import { calculateEstimate } from "../services/pricing/estimateCalculator";
+import { pickAccessoryImage } from "../lib/accessoryImage";
+import { calculateEstimate, TaxMode } from "../services/pricing/estimateCalculator";
 import * as Linking from "expo-linking";
 
 export default function Estimate() {
@@ -62,6 +63,8 @@ export default function Estimate() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [vehicleSearch, setVehicleSearch] = useState("");
   const [discountAmount, setDiscountAmount] = useState<string>("0");
+  const [taxMode, setTaxMode] = useState<TaxMode>("intrastate");
+  const [gstOverride, setGstOverride] = useState<string>("");
 
   // Add Custom Pack modal state
   const [showAddPackModal, setShowAddPackModal] = useState(false);
@@ -74,6 +77,7 @@ export default function Estimate() {
   const [billPhone, setBillPhone] = useState("");
   const [billRef, setBillRef] = useState("");
   const [billNotes, setBillNotes] = useState("");
+  const [billProofUrl, setBillProofUrl] = useState("");
   const [isBilling, setIsBilling] = useState(false);
 
   // Manager Billed Orders & Revert modal state
@@ -229,10 +233,16 @@ export default function Estimate() {
       .filter(Boolean) as { accessory: Accessory; quantity: number; selectedVariant?: any }[];
   }, [selectedItems, accessoryList, selectedVariants]);
 
-  const estimateTotals = useMemo(
-    () => calculateEstimate(selectedList, Number(discountAmount) || 0),
-    [selectedList, discountAmount]
-  );
+  const estimateTotals = useMemo(() => {
+    const parsedOverride =
+      gstOverride.trim() !== "" && Number.isFinite(Number(gstOverride))
+        ? Number(gstOverride)
+        : null;
+    return calculateEstimate(selectedList, Number(discountAmount) || 0, {
+      taxMode,
+      gstRateOverride: parsedOverride
+    });
+  }, [selectedList, discountAmount, taxMode, gstOverride]);
 
   const {
     partsSubtotal,
@@ -240,6 +250,9 @@ export default function Estimate() {
     approvedDiscount: discount,
     netTaxableAmount: taxableAmount,
     gstTotal,
+    cgstTotal,
+    sgstTotal,
+    igstTotal,
     grandTotal
   } = estimateTotals;
 
@@ -386,12 +399,22 @@ export default function Estimate() {
     setBillCustomerName("");
     setBillPhone("");
     setBillNotes("");
+    setBillProofUrl("");
     setShowBillModal(true);
   };
 
   const handleConfirmFinalizeBill = async () => {
     if (!billCustomerName.trim() || !billPhone.trim()) {
       customAlert("Customer Details Required", "Please enter both Customer Name and Phone Number to finalize billing.", undefined, "warning");
+      return;
+    }
+    if (!billProofUrl.trim()) {
+      customAlert(
+        "Bill Upload Required",
+        "Please upload or attach the finalized bill copy before deducting stock.",
+        undefined,
+        "warning"
+      );
       return;
     }
     if (!selectedVehicle || selectedList.length === 0) return;
@@ -427,11 +450,13 @@ export default function Estimate() {
         gst: snapshotGst,
         total: snapshotGrand,
         discount,
-        user
+        user,
+        billProofUrl: billProofUrl.trim()
       });
 
       await refreshStockAndBills();
       setShowBillModal(false);
+      setBillProofUrl("");
       setSelectedItems({});
       setDiscountAmount("0");
 
@@ -459,7 +484,11 @@ export default function Estimate() {
                 }),
                 salesRepName: user?.name || "Dealership Consultant",
                 branchName: "Autobahn Q1",
-                notes: billNotes.trim() || "FINALIZED & BILLED — STOCK DEDUCTED"
+                notes: billNotes.trim() || "FINALIZED & BILLED — STOCK DEDUCTED",
+                taxMode,
+                cgstTotal,
+                sgstTotal,
+                igstTotal
               }).catch(() => {});
             }
           },
@@ -520,7 +549,11 @@ export default function Estimate() {
           year: "numeric"
         }),
         salesRepName: user?.name || "Dealership Consultant",
-        branchName: "Autobahn Q1"
+        branchName: "Autobahn Q1",
+        taxMode,
+        cgstTotal,
+        sgstTotal,
+        igstTotal
       });
     } catch (e) {
       customAlert("Print Service Notice", "Unable to launch print service directly on this device. Please check browser permissions.", undefined, "warning");
@@ -546,7 +579,9 @@ export default function Estimate() {
         `---------------------------------`,
         `Parts Subtotal: ${formatINR(partsSubtotal)}`,
         `Fitment Charges: ${formatINR(labourSubtotal)}`,
-        `GST (18%): ${formatINR(gstTotal)}`,
+        ...(taxMode === "interstate"
+          ? [`IGST (Interstate): ${formatINR(igstTotal)}`]
+          : [`CGST: ${formatINR(cgstTotal)}`, `SGST: ${formatINR(sgstTotal)}`]),
         `*GRAND TOTAL: ${formatINR(grandTotal)}*`,
         `\nOfficial Genuine Accessories with 1-Year Warranty.`
       ];
@@ -582,7 +617,11 @@ export default function Estimate() {
           year: "numeric"
         }),
         salesRepName: user?.name || "Dealership Consultant",
-        branchName: "Autobahn Q1"
+        branchName: "Autobahn Q1",
+        taxMode,
+        cgstTotal,
+        sgstTotal,
+        igstTotal
       });
       if (outcome === "downloaded") {
         customAlert(
@@ -1192,12 +1231,74 @@ export default function Estimate() {
                     {formatINR(labourSubtotal)}
                   </Text>
                 </View>
-                <View style={styles.calcRow}>
-                  <Text style={[styles.calcLabel, { color: colors.muted }]}>GST (18% Total)</Text>
-                  <Text style={[styles.calcValue, { color: colors.ink }]}>
-                    {formatINR(gstTotal)}
-                  </Text>
+                {/* GST Mode (CGST+SGST vs IGST) & Optional Override */}
+                <View style={{ marginVertical: 6, gap: 6 }}>
+                  <View style={{ flexDirection: "row", gap: 6 }}>
+                    <Pressable
+                      onPress={() => setTaxMode("intrastate")}
+                      style={[
+                        styles.taxModePill,
+                        { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+                        taxMode === "intrastate" && { borderColor: colors.primary, backgroundColor: colors.softPrimary }
+                      ]}
+                    >
+                      <Text style={[styles.taxModePillText, { color: taxMode === "intrastate" ? colors.primary : colors.muted }]}>
+                        CGST + SGST
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setTaxMode("interstate")}
+                      style={[
+                        styles.taxModePill,
+                        { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+                        taxMode === "interstate" && { borderColor: colors.primary, backgroundColor: colors.softPrimary }
+                      ]}
+                    >
+                      <Text style={[styles.taxModePillText, { color: taxMode === "interstate" ? colors.primary : colors.muted }]}>
+                        IGST (Interstate)
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.discountRow}>
+                    <Text style={[styles.calcLabel, { color: colors.muted }]}>Bill GST % (blank = item %)</Text>
+                    <TextInput
+                      style={[
+                        styles.discountInput,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }
+                      ]}
+                      keyboardType="numeric"
+                      value={gstOverride}
+                      onChangeText={v => setGstOverride(v.replace(/[^0-9.]/g, ""))}
+                      placeholder="Auto"
+                      placeholderTextColor={colors.muted}
+                    />
+                  </View>
                 </View>
+
+                {taxMode === "interstate" ? (
+                  <View style={styles.calcRow}>
+                    <Text style={[styles.calcLabel, { color: colors.muted }]}>IGST (Interstate)</Text>
+                    <Text style={[styles.calcValue, { color: colors.ink }]}>
+                      {formatINR(igstTotal)}
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    <View style={styles.calcRow}>
+                      <Text style={[styles.calcLabel, { color: colors.muted }]}>CGST (Intrastate)</Text>
+                      <Text style={[styles.calcValue, { color: colors.ink }]}>
+                        {formatINR(cgstTotal)}
+                      </Text>
+                    </View>
+                    <View style={styles.calcRow}>
+                      <Text style={[styles.calcLabel, { color: colors.muted }]}>SGST (Intrastate)</Text>
+                      <Text style={[styles.calcValue, { color: colors.ink }]}>
+                        {formatINR(sgstTotal)}
+                      </Text>
+                    </View>
+                  </>
+                )}
 
                 {/* Special Dealer Discount Input */}
                 <View style={styles.discountRow}>
@@ -1219,7 +1320,9 @@ export default function Estimate() {
                 <View style={[styles.grandTotalRow, { borderTopColor: colors.border }]}>
                   <View>
                     <Text style={[styles.grandTotalLabel, { color: colors.ink }]}>Grand Total</Text>
-                    <Text style={[styles.grandTotalSub, { color: colors.muted }]}>Inclusive of 18% GST</Text>
+                    <Text style={[styles.grandTotalSub, { color: colors.muted }]}>
+                      {taxMode === "interstate" ? "Inclusive of IGST" : "Inclusive of CGST + SGST"}
+                    </Text>
                   </View>
                   <Text style={[styles.grandTotalValue, { color: colors.primary }]}>
                     {formatINR(grandTotal)}
@@ -1459,6 +1562,36 @@ export default function Estimate() {
                 value={billNotes}
                 onChangeText={setBillNotes}
               />
+
+              <Text style={[styles.modalLabel, { color: colors.muted, marginTop: 12 }]}>
+                UPLOAD FINAL BILL COPY * (REQUIRED TO DEDUCT STOCK)
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
+                {billProofUrl ? (
+                  <Image source={{ uri: billProofUrl }} style={styles.billProofThumb} />
+                ) : null}
+                <Pressable
+                  style={[styles.billUploadBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                  onPress={async () => {
+                    const picked = await pickAccessoryImage();
+                    if (picked) setBillProofUrl(picked);
+                  }}
+                >
+                  <Ionicons name="cloud-upload-outline" size={16} color="#059669" />
+                  <Text style={[styles.billUploadBtnText, { color: "#059669" }]}>
+                    {billProofUrl ? "Change Bill Copy" : "Upload Bill Photo / Scan"}
+                  </Text>
+                </Pressable>
+                {billProofUrl ? (
+                  <Pressable
+                    style={[styles.billUploadBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                    onPress={() => setBillProofUrl("")}
+                  >
+                    <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                    <Text style={[styles.billUploadBtnText, { color: "#DC2626" }]}>Remove</Text>
+                  </Pressable>
+                ) : null}
+              </View>
 
               <Text style={[styles.modalLabel, { color: colors.muted, marginTop: 14 }]}>
                 STOCK DEDUCTION SUMMARY ({selectedList.length} ITEMS)
@@ -2480,5 +2613,36 @@ const styles = StyleSheet.create({
   photoModalDesc: {
     fontSize: 13,
     lineHeight: 18
+  },
+  taxModePill: {
+    flex: 1,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: "center"
+  },
+  taxModePillText: {
+    fontSize: 11.5,
+    fontWeight: "700"
+  },
+  billProofThumb: {
+    width: 52,
+    height: 52,
+    borderRadius: 8,
+    backgroundColor: "#0F172A"
+  },
+  billUploadBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  billUploadBtnText: {
+    fontSize: 12,
+    fontWeight: "700"
   }
 });

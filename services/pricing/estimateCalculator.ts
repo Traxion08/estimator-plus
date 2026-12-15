@@ -1,9 +1,16 @@
 import { Accessory, AccessoryVariant } from "../../data/store";
 
+export type TaxMode = "intrastate" | "interstate";
+
 export interface EstimateLineInput {
   accessory: Accessory;
   quantity: number;
   selectedVariant?: AccessoryVariant;
+}
+
+export interface EstimateCalculationOptions {
+  taxMode?: TaxMode;
+  gstRateOverride?: number | null;
 }
 
 export interface EstimateLineBreakdown {
@@ -29,7 +36,11 @@ export interface EstimateCalculationResult {
   taxableAmount: number;
   approvedDiscount: number;
   netTaxableAmount: number;
+  taxMode: TaxMode;
   gstTotal: number;
+  cgstTotal: number;
+  sgstTotal: number;
+  igstTotal: number;
   grandTotal: number;
 }
 
@@ -51,12 +62,23 @@ function roundPaise(value: number): number {
  *   Taxable Amount = Item Total + Installation Total
  *   Discount = Approved Discount (clamped to [0, total Taxable Amount])
  *   GST Amount = (Taxable Amount - Discount) * GST Percentage / 100
+ *   - Intrastate: CGST = GST / 2, SGST = GST - CGST, IGST = 0
+ *   - Interstate: IGST = GST, CGST = 0, SGST = 0
  *   Grand Total = Taxable Amount - Discount + GST Amount
  */
 export function calculateEstimate(
   items: EstimateLineInput[],
-  rawDiscount = 0
+  rawDiscount = 0,
+  options: EstimateCalculationOptions = {}
 ): EstimateCalculationResult {
+  const taxMode: TaxMode = options.taxMode === "interstate" ? "interstate" : "intrastate";
+  const hasOverride =
+    options.gstRateOverride !== null &&
+    options.gstRateOverride !== undefined &&
+    Number.isFinite(Number(options.gstRateOverride)) &&
+    Number(options.gstRateOverride) >= 0;
+  const overrideRate = hasOverride ? Number(options.gstRateOverride) : null;
+
   const preDiscountLines = items
     .map((entry) => {
       const qty = Math.floor(clampNonNegative(entry.quantity));
@@ -68,10 +90,11 @@ export function calculateEstimate(
           : Number(entry.accessory.price);
       const unitPrice = clampNonNegative(rawUnit);
       const installCharge = clampNonNegative(Number(entry.accessory.install));
-      const gstRate =
+      const defaultRate =
         Number.isFinite(Number(entry.accessory.gst)) && Number(entry.accessory.gst) >= 0
           ? Number(entry.accessory.gst)
           : 18;
+      const gstRate = overrideRate !== null ? overrideRate : defaultRate;
 
       const itemTotal = roundPaise(unitPrice * qty);
       const installationTotal = roundPaise(installCharge * qty);
@@ -103,7 +126,6 @@ export function calculateEstimate(
   );
   const netTaxableAmount = roundPaise(Math.max(0, taxableAmount - approvedDiscount));
 
-  // Allocate approved discount proportionally across line items so each item's own GST rate applies accurately
   const lines: EstimateLineBreakdown[] = preDiscountLines.map((l) => {
     const share = taxableAmount > 0 ? l.taxableAmount / taxableAmount : 0;
     const allocatedDiscount = roundPaise(approvedDiscount * share);
@@ -121,6 +143,9 @@ export function calculateEstimate(
   });
 
   const gstTotal = roundPaise(lines.reduce((sum, l) => sum + l.gstAmount, 0));
+  const cgstTotal = taxMode === "intrastate" ? roundPaise(gstTotal / 2) : 0;
+  const sgstTotal = taxMode === "intrastate" ? roundPaise(gstTotal - cgstTotal) : 0;
+  const igstTotal = taxMode === "interstate" ? gstTotal : 0;
   const grandTotal = Math.round(netTaxableAmount + gstTotal);
 
   return {
@@ -130,7 +155,11 @@ export function calculateEstimate(
     taxableAmount,
     approvedDiscount,
     netTaxableAmount,
+    taxMode,
     gstTotal,
+    cgstTotal,
+    sgstTotal,
+    igstTotal,
     grandTotal
   };
 }
