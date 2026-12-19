@@ -718,17 +718,19 @@ const styles = StyleSheet.create({
     gap: 24
   },
   leftCol: {
-    flex: 1,
+    width: "100%",
     gap: 20
   },
   desktopLeftCol: {
-    flex: 1.1
+    flex: 1.1,
+    width: undefined
   },
   rightCol: {
-    flex: 1
+    width: "100%"
   },
   desktopRightCol: {
-    flex: 1
+    flex: 1,
+    width: undefined
   },
   card: {
     borderRadius: 20,
