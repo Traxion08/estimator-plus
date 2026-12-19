@@ -36,6 +36,10 @@ export default function Enquiry() {
     accessories?: string;
     quantities?: string;
     discount?: string;
+    customerName?: string;
+    phone?: string;
+    email?: string;
+    notes?: string;
   }>();
 
   const [user, setUser] = useState<AppUser | null>(null);
@@ -47,15 +51,22 @@ export default function Enquiry() {
     return typeof params.accessories === "string" ? params.accessories : "";
   }, [params.accessories]);
 
+  const hasPreselectedAccessories = rawAccessories.split(",").filter(Boolean).length > 0;
+
   const rawVehicle = useMemo(() => {
     const v = Array.isArray(params.vehicle) ? params.vehicle[0] : params.vehicle;
     return v || "";
   }, [params.vehicle]);
 
-  const [customerName, setCustomerName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [notes, setNotes] = useState("");
+  const paramStr = (val?: string | string[]) =>
+    Array.isArray(val) ? val[0] || "" : val || "";
+
+  const [customerName, setCustomerName] = useState(() => paramStr(params.customerName));
+  const [phone, setPhone] = useState(() => paramStr(params.phone));
+  const [email, setEmail] = useState(() => paramStr(params.email));
+  const [notes, setNotes] = useState(() => paramStr(params.notes));
+  const [needsAccessory, setNeedsAccessory] = useState<"yes" | "no" | null>(null);
+  const [noAccessoryRemark, setNoAccessoryRemark] = useState("");
   const [vehicleId, setVehicleId] = useState<string | number>(rawVehicle);
   const [selectedIds, setSelectedIds] = useState<string[]>(
     rawAccessories.split(",").filter(Boolean).map(String)
@@ -122,6 +133,109 @@ export default function Enquiry() {
       return;
     }
 
+    // Punch Enquiry flow (no pre-selected accessories yet)
+    if (!hasPreselectedAccessories) {
+      if (!needsAccessory) {
+        customAlert(
+          "Select Accessory Option",
+          "Please choose whether the customer needs accessories (Yes) or does not need accessories (No).",
+          undefined,
+          "warning"
+        );
+        return;
+      }
+
+      if (needsAccessory === "yes") {
+        router.push({
+          pathname: "/estimate",
+          params: {
+            vehicle: String(vehicleId || ""),
+            customerName: customerName.trim(),
+            phone: phone.trim(),
+            email: email.trim(),
+            notes: notes.trim()
+          }
+        });
+        return;
+      }
+
+      // needsAccessory === "no"
+      if (!noAccessoryRemark.trim()) {
+        customAlert(
+          "Remark Required",
+          "Please enter the reason why the customer does not need accessories.",
+          undefined,
+          "warning"
+        );
+        return;
+      }
+
+      try {
+        const session = await loadSession();
+        const combinedNotes = [
+          notes.trim(),
+          `No accessory required — Reason: ${noAccessoryRemark.trim()}`
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+        const enquiry: CustomerEnquiry = {
+          id: `ENQ-${Date.now().toString().slice(-6)}`,
+          customerName: customerName.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+          notes: combinedNotes,
+          vehicleId,
+          vehicleName: vehicle ? `${vehicle.model} ${vehicle.variant}` : "Mahindra",
+          accessoryIds: [],
+          items: [],
+          subtotal: 0,
+          gst: 0,
+          total: 0,
+          discount: 0,
+          createdAt: new Date().toISOString(),
+          status: "new",
+          followUpAt: null,
+          followUpNotes: `No accessory needed: ${noAccessoryRemark.trim()}`,
+          createdByUserId: session?.id || "unknown",
+          createdByName: session?.name || "Dealership Executive",
+          branchName:
+            session?.branchId === "b2"
+              ? "Autobahn Mahindra Kottayam"
+              : session?.branchId === "b3"
+              ? "Autobahn Mahindra CV Ambattkavu"
+              : "Autobahn Q1"
+        };
+
+        await saveEnquiry(enquiry);
+        customAlert(
+          "Enquiry Saved",
+          `Enquiry for ${customerName.trim()} has been saved (no accessory required).`,
+          [
+            {
+              text: "View Enquiries",
+              onPress: () => router.replace("/enquiries")
+            },
+            {
+              text: "Punch Another",
+              onPress: () => {
+                setCustomerName("");
+                setPhone("");
+                setEmail("");
+                setNotes("");
+                setNeedsAccessory(null);
+                setNoAccessoryRemark("");
+              }
+            }
+          ],
+          "success"
+        );
+      } catch {
+        customAlert("Save Error", "Unable to save enquiry right now. Please try again.", undefined, "error");
+      }
+      return;
+    }
+
     try {
       const session = await loadSession();
       const enquiry: CustomerEnquiry = {
@@ -175,7 +289,12 @@ export default function Enquiry() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Navbar user={user} title="New Customer Enquiry" showBack scrollY={scrollY} />
+      <Navbar
+        user={user}
+        title={hasPreselectedAccessories ? "Save Customer Enquiry" : "Punch Enquiry"}
+        showBack
+        scrollY={scrollY}
+      />
 
       <Animated.ScrollView
         onScroll={onScroll}
@@ -303,8 +422,122 @@ export default function Enquiry() {
             </View>
           </View>
 
-          {/* Right: Quotation & Accessories Review */}
+          {/* Right: Accessory Choice (Punch Enquiry) OR Quotation Summary (from Estimator) */}
           <View style={[styles.rightCol, isDesktop && styles.desktopRightCol]}>
+            {!hasPreselectedAccessories ? (
+              <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View style={styles.cardHeader}>
+                  <Ionicons name="help-circle-outline" size={24} color={colors.primary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.cardTitle, { color: colors.ink }]}>Need Accessories?</Text>
+                    <Text style={[styles.cardSub, { color: colors.muted }]}>
+                      Choose whether {customerName.trim() || "this customer"} wants an accessory quote
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ gap: 10, marginTop: 4 }}>
+                  <Pressable
+                    onPress={() => setNeedsAccessory("yes")}
+                    style={[
+                      styles.choiceCard,
+                      {
+                        backgroundColor: needsAccessory === "yes" ? "rgba(5,150,105,0.12)" : colors.surfaceSubtle,
+                        borderColor: needsAccessory === "yes" ? "#059669" : colors.border
+                      }
+                    ]}
+                  >
+                    <Ionicons
+                      name={needsAccessory === "yes" ? "checkmark-circle" : "checkmark-circle-outline"}
+                      size={22}
+                      color={needsAccessory === "yes" ? "#059669" : colors.muted}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.choiceTitle, { color: needsAccessory === "yes" ? "#059669" : colors.ink }]}>
+                        Yes, Needs Accessory
+                      </Text>
+                      <Text style={[styles.choiceSub, { color: colors.muted }]}>
+                        Opens the Estimate page with this customer &amp; vehicle pre-filled
+                      </Text>
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => setNeedsAccessory("no")}
+                    style={[
+                      styles.choiceCard,
+                      {
+                        backgroundColor: needsAccessory === "no" ? "rgba(220,38,38,0.10)" : colors.surfaceSubtle,
+                        borderColor: needsAccessory === "no" ? "#DC2626" : colors.border
+                      }
+                    ]}
+                  >
+                    <Ionicons
+                      name={needsAccessory === "no" ? "close-circle" : "close-circle-outline"}
+                      size={22}
+                      color={needsAccessory === "no" ? "#DC2626" : colors.muted}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.choiceTitle, { color: needsAccessory === "no" ? "#DC2626" : colors.ink }]}>
+                        No, Doesn&apos;t Need Accessory
+                      </Text>
+                      <Text style={[styles.choiceSub, { color: colors.muted }]}>
+                        Record the reason in remarks and save this customer enquiry
+                      </Text>
+                    </View>
+                  </Pressable>
+                </View>
+
+                {needsAccessory === "no" && (
+                  <View style={[styles.inputGroup, { marginTop: 14 }]}>
+                    <Text style={[styles.label, { color: colors.ink }]}>
+                      Remark — Why doesn&apos;t the customer need accessories? *
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.textArea,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }
+                      ]}
+                      placeholder="e.g. Budget constraints, already purchasing outside, prefers standard vehicle, will decide after delivery..."
+                      placeholderTextColor={colors.muted}
+                      multiline
+                      numberOfLines={4}
+                      value={noAccessoryRemark}
+                      onChangeText={setNoAccessoryRemark}
+                    />
+                  </View>
+                )}
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.saveBtn,
+                    {
+                      backgroundColor:
+                        needsAccessory === "yes"
+                          ? "#059669"
+                          : needsAccessory === "no"
+                          ? colors.primary
+                          : colors.primary
+                    },
+                    pressed && { opacity: 0.9 }
+                  ]}
+                  onPress={submit}
+                >
+                  <Ionicons
+                    name={needsAccessory === "yes" ? "calculator-outline" : "checkmark-done"}
+                    size={20}
+                    color="#FFFFFF"
+                  />
+                  <Text style={styles.saveBtnText}>
+                    {needsAccessory === "yes"
+                      ? "Submit & Open Estimate"
+                      : needsAccessory === "no"
+                      ? "Submit & Save Enquiry"
+                      : "Submit Enquiry"}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <View style={styles.cardHeader}>
                 <Ionicons name="receipt-outline" size={24} color={colors.primary} />
@@ -390,6 +623,7 @@ export default function Enquiry() {
                 <Text style={styles.saveBtnText}>Save Customer Record</Text>
               </Pressable>
             </View>
+            )}
           </View>
         </View>
       </Animated.ScrollView>
@@ -597,5 +831,21 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 15,
     fontWeight: "800"
+  },
+  choiceCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1.5
+  },
+  choiceTitle: {
+    fontSize: 14.5,
+    fontWeight: "800"
+  },
+  choiceSub: {
+    fontSize: 12,
+    marginTop: 2
   }
 });

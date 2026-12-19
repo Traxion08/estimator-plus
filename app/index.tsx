@@ -156,10 +156,10 @@ export default function Home() {
                 { backgroundColor: colors.primary },
                 pressed && { opacity: 0.9 }
               ]}
-              onPress={() => router.push("/estimate")}
+              onPress={() => router.push("/enquiry")}
             >
-              <Ionicons name="calculator" size={20} color="#FFFFFF" />
-              <Text style={styles.primaryEstimateBtnText}>New Estimate</Text>
+              <Ionicons name="person-add-outline" size={20} color="#FFFFFF" />
+              <Text style={styles.primaryEstimateBtnText}>Punch Enquiry</Text>
             </Pressable>
           </View>
         </View>

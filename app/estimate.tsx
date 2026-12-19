@@ -12,7 +12,7 @@ import {
   Platform,
   Image
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   Accessory,
@@ -47,6 +47,23 @@ export default function Estimate() {
   const { scrollY, onScroll, headerSpacer, isDesktop: isHeaderDesktop } = useFloatingHeader();
   const isDesktop = width >= 1024;
   const isTablet = width >= 768;
+
+  const params = useLocalSearchParams<{
+    vehicle?: string;
+    customerName?: string;
+    phone?: string;
+    email?: string;
+    notes?: string;
+  }>();
+
+  const paramStr = (val?: string | string[]) =>
+    Array.isArray(val) ? val[0] || "" : val || "";
+
+  const punchedCustomerName = paramStr(params.customerName);
+  const punchedPhone = paramStr(params.phone);
+  const punchedEmail = paramStr(params.email);
+  const punchedNotes = paramStr(params.notes);
+  const punchedVehicle = paramStr(params.vehicle);
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
@@ -101,7 +118,9 @@ export default function Estimate() {
     loadSession().then(setUser);
     loadVehicles().then(items => {
       setVehiclesList(items);
-      if (items.length > 0 && !items.some(v => String(v.id) === String(selectedVehicleId))) {
+      if (punchedVehicle && items.some(v => String(v.id) === String(punchedVehicle))) {
+        setSelectedVehicleId(punchedVehicle);
+      } else if (items.length > 0 && !items.some(v => String(v.id) === String(selectedVehicleId))) {
         setSelectedVehicleId(items[0].id);
       }
     });
@@ -396,9 +415,9 @@ export default function Estimate() {
       return;
     }
     setBillRef(`BILL-${Date.now().toString().slice(-6)}`);
-    setBillCustomerName("");
-    setBillPhone("");
-    setBillNotes("");
+    setBillCustomerName(punchedCustomerName);
+    setBillPhone(punchedPhone);
+    setBillNotes(punchedNotes);
     setBillProofUrl("");
     setShowBillModal(true);
   };
@@ -651,7 +670,11 @@ export default function Estimate() {
         vehicle: String(selectedVehicleId),
         accessories: accessoryIds,
         quantities: quantitiesParam,
-        discount: String(discount)
+        discount: String(discount),
+        ...(punchedCustomerName ? { customerName: punchedCustomerName } : {}),
+        ...(punchedPhone ? { phone: punchedPhone } : {}),
+        ...(punchedEmail ? { email: punchedEmail } : {}),
+        ...(punchedNotes ? { notes: punchedNotes } : {})
       }
     });
   };
