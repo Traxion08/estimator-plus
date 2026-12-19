@@ -426,7 +426,7 @@ export default function Enquiry() {
               {/* Mandatory 16-digit VIN Number */}
               <View style={styles.inputGroup}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={[styles.label, { color: colors.ink }]}>VIN Number (16 digits) *</Text>
+                  <Text style={[styles.label, { color: colors.ink }]}>VIN Number *</Text>
                   <Text
                     style={{
                       fontSize: 11.5,
