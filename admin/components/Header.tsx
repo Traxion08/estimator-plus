@@ -42,7 +42,19 @@ export default function Header({ onToggleSidebar }: HeaderProps) {
         {/* Role badge */}
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600/15 border border-red-500/30 text-red-400 text-xs font-bold tracking-wider uppercase">
           <Shield className="w-3.5 h-3.5 text-red-500" />
-          <span>{session?.role === 'super_admin' ? 'SUPER ADMIN' : session?.role === 'admin' ? 'MANAGER' : 'STOCK ADMIN'}</span>
+          <span>
+            {session?.role === 'super_admin'
+              ? 'SUPER ADMIN'
+              : session?.role === 'hod'
+              ? 'HOD'
+              : session?.role === 'manager'
+              ? 'MANAGER'
+              : session?.role === 'admin'
+              ? 'BRANCH ADMIN'
+              : session?.role === 'sales_executive'
+              ? 'SALES EXECUTIVE'
+              : 'STOCK ADMIN'}
+          </span>
         </div>
 
         {/* User avatar & name */}

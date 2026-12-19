@@ -35,23 +35,24 @@ export default function OnlineUsersMonitor() {
       const { data, error } = await supabase
         .from('user_presence')
         .select('*')
-        .order('last_seen_at', { ascending: false })
+        .order('last_seen', { ascending: false })
 
       if (!error && data && data.length > 0) {
         const parsed: ActiveSession[] = data.map((d: any) => {
-          const diffMs = Date.now() - new Date(d.last_seen_at).getTime()
+          const seenAt = d.last_seen || d.last_seen_at || new Date().toISOString()
+          const diffMs = Date.now() - new Date(seenAt).getTime()
           return {
             id: d.id || d.user_id,
             user_id: d.user_id,
-            name: d.user_name || 'Staff Consultant',
+            name: d.name || d.user_name || 'Staff Consultant',
             email: d.email || '',
             role: d.role || 'user',
             branch_name: d.branch_name || 'Autobahn Q1',
             platform: d.platform || 'Android App (APK)',
-            current_screen: d.current_screen || '/estimate',
-            last_seen_at: d.last_seen_at,
+            current_screen: d.current_route || d.current_screen || '/estimate',
+            last_seen_at: seenAt,
             is_online: diffMs < 300000, // 5 mins
-            request_count: d.request_count || Math.floor(Math.random() * 30) + 10,
+            request_count: d.request_count || 0,
           }
         })
         setSessions(parsed)

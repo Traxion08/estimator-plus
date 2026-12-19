@@ -524,7 +524,10 @@ export default function UsersPage() {
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                     className="w-full px-3 py-2 bg-gray-950 border border-gray-800 rounded-xl text-xs text-white focus:outline-none focus:ring-2 focus:ring-red-600"
                   >
+                    <option value="sales_executive">Sales Executive</option>
                     <option value="user">User / Sales Consultant</option>
+                    <option value="manager">Manager</option>
+                    <option value="hod">HOD (Head of Department)</option>
                     <option value="admin">Branch Admin</option>
                     <option value="super_admin">Super Admin</option>
                   </select>
