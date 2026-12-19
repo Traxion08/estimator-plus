@@ -1,10 +1,22 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import Sidebar from '@/components/Sidebar'
 import Header from '@/components/Header'
 import { getSession } from '@/lib/auth'
+
+const HOD_ALLOWED_PREFIXES = [
+  '/',
+  '/enquiries',
+  '/users',
+  '/branches',
+  '/inventory',
+  '/assets',
+  '/locations',
+  '/transactions',
+  '/vehicles',
+]
 
 export default function DashboardLayout({
   children,
@@ -14,15 +26,25 @@ export default function DashboardLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [authorized, setAuthorized] = useState(false)
   const router = useRouter()
+  const pathname = usePathname()
 
   useEffect(() => {
     const session = getSession()
     if (!session) {
       router.replace('/login')
-    } else {
-      setAuthorized(true)
+      return
     }
-  }, [router])
+    if (session.role === 'hod') {
+      const allowed = HOD_ALLOWED_PREFIXES.some((prefix) =>
+        prefix === '/' ? pathname === '/' : pathname.startsWith(prefix)
+      )
+      if (!allowed) {
+        router.replace('/')
+        return
+      }
+    }
+    setAuthorized(true)
+  }, [router, pathname])
 
   if (!authorized) {
     return (

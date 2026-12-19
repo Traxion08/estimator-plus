@@ -53,10 +53,16 @@ export default function Admin() {
   }, []);
 
   const isSuperAdmin = user?.role === "super_admin";
+  const isHoD = user?.role === "hod";
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Navbar user={user} title={isSuperAdmin ? "Super Admin Console" : "Manager Workspace"} showBack scrollY={scrollY} />
+      <Navbar
+        user={user}
+        title={isSuperAdmin ? "Super Admin Console" : isHoD ? "HoD Console" : "Manager Workspace"}
+        showBack
+        scrollY={scrollY}
+      />
 
       <Animated.ScrollView
         onScroll={onScroll}
@@ -75,7 +81,7 @@ export default function Admin() {
               <View style={[styles.roleBadge, { backgroundColor: colors.primaryLight }]}>
                 <Ionicons name="shield-checkmark" size={13} color={colors.primary} />
                 <Text style={[styles.roleBadgeText, { color: colors.primary }]}>
-                  {isSuperAdmin ? "SUPER ADMIN ACCESS" : "BRANCH MANAGEMENT"}
+                  {isSuperAdmin ? "SUPER ADMIN ACCESS" : isHoD ? "HOD ACCESS" : "BRANCH MANAGEMENT"}
                 </Text>
               </View>
               <Text style={[styles.staffEmail, { color: colors.muted }]}>{user?.email}</Text>

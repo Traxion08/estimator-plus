@@ -80,11 +80,19 @@ export default function Home() {
     e => e.status === "follow_up" && e.followUpAt && new Date(e.followUpAt).getTime() <= Date.now() + 86400000
   );
 
-  const canAccessAdmin =
-    Boolean(user && (user.role === "super_admin" || user.role === "admin"));
+  const canAccessAdmin = Boolean(
+    user && (user.role === "super_admin" || user.role === "admin" || user.role === "hod" || user.role === "manager")
+  );
 
-  const canAccessEnquiries =
-    Boolean(user && (user.role === "super_admin" || user.canViewEnquiries));
+  const canAccessEnquiries = Boolean(
+    user &&
+      (user.role === "super_admin" ||
+        user.role === "admin" ||
+        user.role === "hod" ||
+        user.role === "manager" ||
+        user.role === "sales_executive" ||
+        user.canViewEnquiries)
+  );
 
   const totalPipelineValue = enquiries.reduce((sum, e) => sum + e.total, 0);
 
