@@ -20,7 +20,7 @@ import {
   Warehouse,
   ArrowLeftRight,
 } from 'lucide-react'
-import { clearSession } from '@/lib/auth'
+import { clearSession, getSession } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
 interface SidebarProps {
@@ -46,6 +46,19 @@ const navItems = [
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
+  const [role, setRole] = React.useState<string>('super_admin')
+
+  React.useEffect(() => {
+    const session = getSession()
+    if (session?.role) setRole(session.role)
+  }, [])
+
+  const isHoD = role === 'hod'
+  const visibleNavItems = isHoD
+    ? navItems.filter((item) =>
+        ['/', '/enquiries', '/branches', '/inventory', '/accessories', '/users'].includes(item.href)
+      )
+    : navItems
 
   const handleLogout = () => {
     clearSession()
@@ -86,7 +99,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                 AUTOBAHN
               </span>
               <span className="text-[10px] font-semibold text-red-500 tracking-widest uppercase -mt-1">
-                Mahindra Admin
+                {isHoD ? 'HoD Console' : 'Mahindra Admin'}
               </span>
             </div>
           </Link>
@@ -104,7 +117,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           <div className="px-3 pb-2 text-[10px] font-bold tracking-wider text-gray-400 uppercase">
             Main Menu
           </div>
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const active = isItemActive(item.href)
             const Icon = item.icon
             return (

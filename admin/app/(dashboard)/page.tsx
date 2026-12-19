@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { Enquiry } from '@/lib/types'
 import { formatRupee, formatDate, getStatusBadge } from '@/lib/utils'
+import { getSession } from '@/lib/auth'
 import OnlineUsersMonitor from '@/components/OnlineUsersMonitor'
 import {
   MessageSquare,
@@ -51,6 +52,21 @@ interface DayTrendData {
   count: number
 }
 
+interface BranchStatRow {
+  branchName: string
+  enquiries: number
+  billedCount: number
+  totalValue: number
+  conversionRate: number
+}
+
+interface ExecutiveStatRow {
+  executiveName: string
+  enquiries: number
+  billedCount: number
+  totalValue: number
+}
+
 const STATUS_COLORS: Record<string, string> = {
   new: '#3b82f6', // blue
   follow_up: '#f59e0b', // amber
@@ -72,6 +88,9 @@ export default function DashboardPage() {
   const [statusChart, setStatusChart] = useState<StatusChartData[]>([])
   const [trendChart, setTrendChart] = useState<DayTrendData[]>([])
   const [recentEnquiries, setRecentEnquiries] = useState<Enquiry[]>([])
+  const [branchStats, setBranchStats] = useState<BranchStatRow[]>([])
+  const [executiveStats, setExecutiveStats] = useState<ExecutiveStatRow[]>([])
+  const [userRole, setUserRole] = useState<string>('super_admin')
 
   const fetchDashboardData = async () => {
     try {
@@ -128,8 +147,68 @@ export default function DashboardPage() {
       // 2. Fetch Active Staff
       const { data: staffData } = await supabase
         .from('app_users')
-        .select('id, active')
+        .select('id, name, email, role, active')
         .eq('active', true)
+
+      const userNameById = new Map<string, string>()
+      ;(staffData || []).forEach((u: any) => {
+        if (u.id) userNameById.set(String(u.id), u.name || u.email || 'Sales Executive')
+      })
+
+      // Branch-wise sales & enquiry statistics
+      const branchMap = new Map<string, { enquiries: number; billedCount: number; totalValue: number }>()
+      // Executive-wise sales & enquiry statistics
+      const execMap = new Map<string, { enquiries: number; billedCount: number; totalValue: number }>()
+
+      enquiries.forEach((enq: any) => {
+        const bName = enq.branch_name || 'Autobahn Q1'
+        const bPrev = branchMap.get(bName) || { enquiries: 0, billedCount: 0, totalValue: 0 }
+        const st = String(enq.status || '').toLowerCase()
+        const isClosedSale = st === 'billed' || st === 'closed'
+        const val = Number(enq.total) || 0
+        branchMap.set(bName, {
+          enquiries: bPrev.enquiries + 1,
+          billedCount: bPrev.billedCount + (isClosedSale ? 1 : 0),
+          totalValue: bPrev.totalValue + val,
+        })
+
+        const rawNotes = String(enq.notes || '')
+        const assignMatch = rawNotes.match(/\[ASSIGNED:([^|\]]+)\|([^\]]+)\]/)
+        const execName =
+          (assignMatch && assignMatch[2]) ||
+          userNameById.get(String(enq.created_by || '')) ||
+          enq.created_by_name ||
+          'Unassigned'
+        const ePrev = execMap.get(execName) || { enquiries: 0, billedCount: 0, totalValue: 0 }
+        execMap.set(execName, {
+          enquiries: ePrev.enquiries + 1,
+          billedCount: ePrev.billedCount + (isClosedSale ? 1 : 0),
+          totalValue: ePrev.totalValue + val,
+        })
+      })
+
+      setBranchStats(
+        Array.from(branchMap.entries())
+          .map(([branchName, v]) => ({
+            branchName,
+            enquiries: v.enquiries,
+            billedCount: v.billedCount,
+            totalValue: v.totalValue,
+            conversionRate: v.enquiries > 0 ? Math.round((v.billedCount / v.enquiries) * 100) : 0,
+          }))
+          .sort((a, b) => b.totalValue - a.totalValue)
+      )
+
+      setExecutiveStats(
+        Array.from(execMap.entries())
+          .map(([executiveName, v]) => ({
+            executiveName,
+            enquiries: v.enquiries,
+            billedCount: v.billedCount,
+            totalValue: v.totalValue,
+          }))
+          .sort((a, b) => b.totalValue - a.totalValue)
+      )
 
       // 3. Fetch Branches count
       const { count: branchCount } = await supabase
@@ -163,6 +242,8 @@ export default function DashboardPage() {
 
   useEffect(() => {
     setMounted(true)
+    const session = getSession()
+    if (session?.role) setUserRole(session.role)
     fetchDashboardData()
 
     // Real-time Supabase listener for live dashboard metrics
@@ -190,15 +271,17 @@ export default function DashboardPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-white">
-              Super Admin Executive Dashboard
+              {userRole === 'hod' ? 'HoD Sales & Performance Dashboard' : 'Super Admin Executive Dashboard'}
             </h1>
             <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-600/20 text-red-400 border border-red-500/30">
               <Sparkles className="w-3 h-3 text-red-500" />
-              Live Mahindra Telemetry
+              {userRole === 'hod' ? 'HoD Analytics View' : 'Live Mahindra Telemetry'}
             </span>
           </div>
           <p className="text-xs text-gray-400 mt-1">
-            Real-time overview of customer enquiries, multi-branch operations, and inventory.
+            {userRole === 'hod'
+              ? 'Branch-wise and executive-wise sales statistics, enquiries, and conversion overview.'
+              : 'Real-time overview of customer enquiries, multi-branch operations, and inventory.'}
           </p>
         </div>
 
@@ -420,7 +503,92 @@ export default function DashboardPage() {
       </div>
 
       {/* Real-Time Staff Presence & Traffic Telemetry Monitor */}
-      <OnlineUsersMonitor />
+      {/* Branch-wise & Executive-wise Sales Statistics */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-bold text-white">Sales by Branch</h2>
+              <p className="text-[11px] text-gray-400">Enquiries, billed sales &amp; revenue per branch</p>
+            </div>
+            <MapPin className="w-4 h-4 text-red-500" />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-gray-950/60 text-gray-400 uppercase text-[10px]">
+                <tr>
+                  <th className="px-4 py-2.5">Branch</th>
+                  <th className="px-4 py-2.5 text-right">Enquiries</th>
+                  <th className="px-4 py-2.5 text-right">Sales</th>
+                  <th className="px-4 py-2.5 text-right">Conv.</th>
+                  <th className="px-4 py-2.5 text-right">Value</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-800">
+                {branchStats.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-6 text-center text-gray-500">
+                      No branch sales data yet.
+                    </td>
+                  </tr>
+                ) : (
+                  branchStats.map((b) => (
+                    <tr key={b.branchName} className="hover:bg-gray-800/40">
+                      <td className="px-4 py-3 font-semibold text-white">{b.branchName}</td>
+                      <td className="px-4 py-3 text-right text-gray-300">{b.enquiries}</td>
+                      <td className="px-4 py-3 text-right text-emerald-400 font-semibold">{b.billedCount}</td>
+                      <td className="px-4 py-3 text-right text-amber-400">{b.conversionRate}%</td>
+                      <td className="px-4 py-3 text-right text-white font-bold">{formatRupee(b.totalValue)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-bold text-white">Sales by Executive</h2>
+              <p className="text-[11px] text-gray-400">Assigned / handled enquiries &amp; sales per executive</p>
+            </div>
+            <Users className="w-4 h-4 text-emerald-500" />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-gray-950/60 text-gray-400 uppercase text-[10px]">
+                <tr>
+                  <th className="px-4 py-2.5">Executive</th>
+                  <th className="px-4 py-2.5 text-right">Enquiries</th>
+                  <th className="px-4 py-2.5 text-right">Closed/Billed</th>
+                  <th className="px-4 py-2.5 text-right">Value</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-800">
+                {executiveStats.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-6 text-center text-gray-500">
+                      No executive sales data yet.
+                    </td>
+                  </tr>
+                ) : (
+                  executiveStats.map((ex) => (
+                    <tr key={ex.executiveName} className="hover:bg-gray-800/40">
+                      <td className="px-4 py-3 font-semibold text-white">{ex.executiveName}</td>
+                      <td className="px-4 py-3 text-right text-gray-300">{ex.enquiries}</td>
+                      <td className="px-4 py-3 text-right text-emerald-400 font-semibold">{ex.billedCount}</td>
+                      <td className="px-4 py-3 text-right text-white font-bold">{formatRupee(ex.totalValue)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {userRole !== 'hod' && <OnlineUsersMonitor />}
 
       {/* Recent Enquiries Table */}
       <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-sm">

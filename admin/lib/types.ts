@@ -50,7 +50,7 @@ export interface AppUser {
   id: string
   email: string
   name: string
-  role: 'super_admin' | 'admin' | 'user' | string
+  role: 'super_admin' | 'admin' | 'hod' | 'manager' | 'sales_executive' | 'user' | string
   password?: string
   branch_id?: string | null
   active: boolean

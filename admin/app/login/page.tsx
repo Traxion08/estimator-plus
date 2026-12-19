@@ -68,10 +68,15 @@ export default function LoginPage() {
         return
       }
 
-      // Check permissions: super_admin, admin (manager), or can_manage_stock
-      const hasAccess = data.role === 'super_admin' || data.role === 'admin' || data.can_manage_stock === true
+      // Check permissions: super_admin, hod, manager, admin, or can_manage_stock
+      const hasAccess =
+        data.role === 'super_admin' ||
+        data.role === 'hod' ||
+        data.role === 'manager' ||
+        data.role === 'admin' ||
+        data.can_manage_stock === true
       if (!hasAccess) {
-        setError('Insufficient permissions (Manager or Stock Admin privileges required).')
+        setError('Insufficient permissions (HOD, Manager, or Stock Admin privileges required).')
         setLoading(false)
         return
       }
