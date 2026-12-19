@@ -19,6 +19,8 @@ export default function DashboardLayout({
     const session = getSession()
     if (!session) {
       router.replace('/login')
+    } else if (session.role === 'hod') {
+      router.replace('/hod')
     } else {
       setAuthorized(true)
     }
