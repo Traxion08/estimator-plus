@@ -101,10 +101,10 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
         iconActive: "home" as const
       },
       {
-        label: "Estimator",
-        route: "/estimate",
-        iconOutline: "calculator-outline" as const,
-        iconActive: "calculator" as const
+        label: "New Enquiry",
+        route: "/enquiry",
+        iconOutline: "person-add-outline" as const,
+        iconActive: "person-add" as const
       },
       ...(canAccessEnquiries
         ? [
