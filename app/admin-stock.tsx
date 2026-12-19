@@ -381,14 +381,25 @@ export default function AdminStock() {
       await refresh();
       setShowImportModal(false);
       setImportSummary(null);
+      const dupLine =
+        res.skippedDuplicates > 0
+          ? `\n• ${res.skippedDuplicates} duplicate row(s) skipped (can't upload the same data)`
+          : "";
       customAlert(
         "Import Completed Successfully!",
-        `Processed ${importSummary.validRows} spreadsheet items:\n• ${res.accessoriesUpdated} accessories created/updated in catalog\n• ${res.stockRecordsCreated} stock batches logged (${importSummary.totalStockUnits} units added)`,
+        `Processed ${importSummary.validRows} spreadsheet items:\n• ${res.accessoriesUpdated} accessories created/updated in catalog\n• ${res.stockRecordsCreated} stock batches logged${dupLine}`,
         undefined,
         "success"
       );
     } catch (err: any) {
-      customAlert("Import Failed", err.message || "Could not complete import.", undefined, "error");
+      const msg = err?.message || "Could not complete import.";
+      const isDuplicateErr = msg.toLowerCase().includes("same data");
+      customAlert(
+        isDuplicateErr ? "Duplicate Data Blocked" : "Import Failed",
+        msg,
+        undefined,
+        isDuplicateErr ? "warning" : "error"
+      );
     } finally {
       setIsImporting(false);
     }

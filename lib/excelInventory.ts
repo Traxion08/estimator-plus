@@ -372,6 +372,7 @@ export async function parseInventoryExcelData(
   const segmentCounts = { passenger: 0, commercial: 0, ev: 0, xmart: 0 };
   let totalStockUnits = 0;
   let totalInventoryValue = 0;
+  const seenSkus = new Set<string>();
 
   for (let r = headerIndex + 1; r < rawRows.length; r++) {
     const row = rawRows[r];
@@ -415,6 +416,14 @@ export async function parseInventoryExcelData(
     } else if (!name) {
       isValid = false;
       validationError = "Missing Accessory Name";
+    } else {
+      const normalizedSku = code.toUpperCase();
+      if (seenSkus.has(normalizedSku)) {
+        isValid = false;
+        validationError = "Duplicate SKU in Excel (can't upload the same data)";
+      } else {
+        seenSkus.add(normalizedSku);
+      }
     }
 
     if (isValid) {
@@ -471,31 +480,44 @@ export async function executeInventoryExcelImport(
     recordStockInward: boolean;
     defaultSupplier?: string;
   }
-): Promise<{ accessoriesUpdated: number; stockRecordsCreated: number }> {
+): Promise<{ accessoriesUpdated: number; stockRecordsCreated: number; skippedDuplicates: number }> {
   const validRows = rows.filter(r => r.isValid);
   if (validRows.length === 0) {
-    throw new Error("No valid rows to import.");
+    throw new Error("No valid rows to import (or all rows are duplicates).");
   }
 
-  const existingAccessories = await loadAccessories();
+  const [existingAccessories, existingStock] = await Promise.all([
+    loadAccessories(),
+    loadStock()
+  ]);
   const accMap = new Map<string, Accessory>();
   existingAccessories.forEach(a => {
     accMap.set(a.code.toUpperCase().trim(), a);
   });
 
+  const nowStr = new Date().toISOString().slice(0, 10);
+  const existingBatchKeys = new Set<string>();
+  existingStock.forEach(s => {
+    const dateKey = String(s.receivedAt || "").slice(0, 10);
+    const refKey = String(s.reference || "").toUpperCase().trim();
+    const supKey = String(s.supplier || "").toUpperCase().trim();
+    existingBatchKeys.add(`${String(s.accessoryId)}|${s.quantity}|${refKey}|${dateKey}`);
+    existingBatchKeys.add(`${String(s.accessoryId)}|${s.quantity}|${supKey}|${dateKey}`);
+  });
+
   let accessoriesUpdated = 0;
   let stockRecordsCreated = 0;
-  const nowStr = new Date().toISOString().slice(0, 10);
+  let skippedDuplicates = 0;
   const batchId = `PO-IMP-${Date.now().toString().slice(-6)}`;
 
   for (const item of validRows) {
     const key = item.code.toUpperCase().trim();
-    let currentAcc = accMap.get(key);
+    const currentAcc = accMap.get(key);
     let targetAccId = currentAcc?.id;
+    let rowChangedCatalog = false;
 
     if (options.upsertAccessories) {
       if (!currentAcc) {
-        // Create new accessory
         targetAccId = `ACC-${item.code.replace(/[^A-Za-z0-9_-]/g, "")}-${Date.now().toString().slice(-4)}`;
         const newAcc: Accessory = {
           id: targetAccId,
@@ -513,42 +535,81 @@ export async function executeInventoryExcelImport(
         await saveAccessory(newAcc);
         accMap.set(key, newAcc);
         accessoriesUpdated++;
+        rowChangedCatalog = true;
       } else {
-        // Update existing accessory specifications and price
-        const updatedAcc: Accessory = {
-          ...currentAcc,
-          name: item.name || currentAcc.name,
-          category: item.category || currentAcc.category,
-          segment: item.segment || (currentAcc as any).segment,
-          price: item.price > 0 ? item.price : currentAcc.price,
-          install: item.install >= 0 ? item.install : currentAcc.install,
-          gst: item.gst > 0 ? item.gst : currentAcc.gst,
-          description: item.notes || currentAcc.description,
-          inStock: true
-        };
-        await saveAccessory(updatedAcc);
-        accMap.set(key, updatedAcc);
-        accessoriesUpdated++;
+        const nextName = item.name || currentAcc.name;
+        const nextCategory = item.category || currentAcc.category;
+        const nextSegment = item.segment || (currentAcc as any).segment;
+        const nextPrice = item.price > 0 ? item.price : currentAcc.price;
+        const nextInstall = item.install >= 0 ? item.install : currentAcc.install;
+        const nextGst = item.gst > 0 ? item.gst : currentAcc.gst;
+        const nextDesc = item.notes || currentAcc.description;
+
+        const isIdentical =
+          nextName === currentAcc.name &&
+          nextCategory === currentAcc.category &&
+          nextSegment === (currentAcc as any).segment &&
+          Number(nextPrice) === Number(currentAcc.price) &&
+          Number(nextInstall) === Number(currentAcc.install) &&
+          Number(nextGst) === Number(currentAcc.gst) &&
+          (nextDesc || "") === (currentAcc.description || "");
+
+        if (!isIdentical) {
+          const updatedAcc: Accessory = {
+            ...currentAcc,
+            name: nextName,
+            category: nextCategory,
+            segment: nextSegment,
+            price: nextPrice,
+            install: nextInstall,
+            gst: nextGst,
+            description: nextDesc,
+            inStock: true
+          };
+          await saveAccessory(updatedAcc);
+          accMap.set(key, updatedAcc);
+          accessoriesUpdated++;
+          rowChangedCatalog = true;
+        }
       }
     }
 
     if (options.recordStockInward && item.stockQuantity > 0 && targetAccId) {
-      const stockEntry: StockRecord = {
-        id: `STK-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 900 + 100)}`,
-        accessoryId: targetAccId,
-        accessoryName: item.name,
-        quantity: item.stockQuantity,
-        supplier: item.supplier || options.defaultSupplier || "Mahindra Central Spares Hub",
-        receivedAt: nowStr,
-        reference: item.reference || batchId,
-        notes: `Excel Bulk Import: ${item.notes || item.segment}`
-      };
-      await saveStock(stockEntry);
-      stockRecordsCreated++;
+      const refVal = item.reference || batchId;
+      const supVal = item.supplier || options.defaultSupplier || "Mahindra Central Spares Hub";
+      const sigRef = `${String(targetAccId)}|${item.stockQuantity}|${refVal.toUpperCase().trim()}|${nowStr}`;
+      const sigSup = `${String(targetAccId)}|${item.stockQuantity}|${supVal.toUpperCase().trim()}|${nowStr}`;
+
+      if (existingBatchKeys.has(sigRef) || existingBatchKeys.has(sigSup)) {
+        skippedDuplicates++;
+      } else {
+        existingBatchKeys.add(sigRef);
+        existingBatchKeys.add(sigSup);
+        const stockEntry: StockRecord = {
+          id: `STK-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 900 + 100)}`,
+          accessoryId: targetAccId,
+          accessoryName: item.name,
+          quantity: item.stockQuantity,
+          supplier: supVal,
+          receivedAt: nowStr,
+          reference: refVal,
+          notes: `Excel Bulk Import: ${item.notes || item.segment}`
+        };
+        await saveStock(stockEntry);
+        stockRecordsCreated++;
+      }
+    } else if (!rowChangedCatalog && currentAcc) {
+      skippedDuplicates++;
     }
   }
 
-  return { accessoriesUpdated, stockRecordsCreated };
+  if (accessoriesUpdated === 0 && stockRecordsCreated === 0 && skippedDuplicates > 0) {
+    throw new Error(
+      `Can't upload the same data — all ${skippedDuplicates} item(s) already exist with identical data.`
+    );
+  }
+
+  return { accessoriesUpdated, stockRecordsCreated, skippedDuplicates };
 }
 
 /**

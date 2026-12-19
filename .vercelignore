@@ -3,3 +3,8 @@ node_modules
 dist
 .expo
 .next
+*.apk
+*.zip
+*.tar.gz
+admin/node_modules
+admin/.next
