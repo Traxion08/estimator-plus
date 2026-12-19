@@ -552,6 +552,38 @@ export default function UsersPage() {
                 </div>
               </div>
 
+              {formData.role === 'hod' && (
+                <div className="p-3.5 bg-red-600/10 border border-red-500/30 rounded-xl space-y-2">
+                  <div className="text-xs font-bold text-red-300">
+                    HoD Profile &mdash; Included Modules
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      'Dashboard',
+                      'Enquiries',
+                      'Users',
+                      'Branches',
+                      'Inventory',
+                      'Assets',
+                      'Locations',
+                      'Transactions',
+                      'Vehicles',
+                    ].map((mod) => (
+                      <span
+                        key={mod}
+                        className="px-2 py-0.5 rounded-md bg-gray-950/80 border border-red-500/20 text-[11px] font-medium text-gray-200"
+                      >
+                        {mod}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-gray-400">
+                    Excluded: Accessories, System Health, Database. Dedicated login:{' '}
+                    <span className="font-mono text-gray-200">/admin/hod/login</span>
+                  </p>
+                </div>
+              )}
+
               {/* Permissions Checkboxes */}
               <div className="pt-2 border-t border-gray-800 space-y-2">
                 <span className="block text-xs font-semibold text-gray-300 mb-2">

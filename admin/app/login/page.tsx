@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { setSession, getSession } from '@/lib/auth'
@@ -68,10 +69,15 @@ export default function LoginPage() {
         return
       }
 
-      // Check permissions: super_admin, hod, manager, admin, or can_manage_stock
+      if (data.role === 'hod') {
+        setError('Head of Department accounts must sign in using the dedicated HoD Portal login below.')
+        setLoading(false)
+        return
+      }
+
+      // Check permissions: super_admin, manager, admin, or can_manage_stock
       const hasAccess =
         data.role === 'super_admin' ||
-        data.role === 'hod' ||
         data.role === 'manager' ||
         data.role === 'admin' ||
         data.can_manage_stock === true
@@ -193,6 +199,15 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          <div className="mt-5 pt-4 border-t border-gray-800 text-center">
+            <Link
+              href="/hod/login"
+              className="text-xs font-medium text-red-400 hover:text-red-300 transition-colors"
+            >
+              Head of Department (HoD)? Sign in at the HoD Portal &rarr;
+            </Link>
+          </div>
         </div>
 
         {/* Footer info */}

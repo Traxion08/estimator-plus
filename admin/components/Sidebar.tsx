@@ -71,8 +71,9 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     : navItems
 
   const handleLogout = () => {
+    const returnTo = isHoD ? '/hod/login' : '/login'
     clearSession()
-    router.push('/login')
+    router.push(returnTo)
     router.refresh()
   }
 
