@@ -29,6 +29,7 @@ interface HoDEnquiry {
   status?: string
   total?: number
   notes?: string
+  created_by?: string
   created_by_user_id?: string
   created_by_name?: string
   created_at?: string
@@ -122,8 +123,9 @@ export default function HoDPortalPage() {
   const getExecutiveLabel = (enq: HoDEnquiry) => {
     const assigned = parseAssignedExecutive(enq.notes)
     if (assigned.name) return assigned.name
-    if (enq.created_by_user_id && userNameMap[String(enq.created_by_user_id)]) {
-      return userNameMap[String(enq.created_by_user_id)]
+    const creatorId = enq.created_by || enq.created_by_user_id
+    if (creatorId && userNameMap[String(creatorId)]) {
+      return userNameMap[String(creatorId)]
     }
     return enq.created_by_name || 'Unassigned'
   }
