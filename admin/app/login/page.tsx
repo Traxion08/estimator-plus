@@ -16,7 +16,7 @@ export default function LoginPage() {
   useEffect(() => {
     const session = getSession()
     if (session) {
-      router.replace(session.role === 'hod' ? '/hod' : '/')
+      router.replace('/')
     }
   }, [router])
 
@@ -90,7 +90,7 @@ export default function LoginPage() {
         can_manage_stock: data.can_manage_stock,
       }
       setSession(session)
-      router.push(data.role === 'hod' ? '/hod' : '/')
+      router.push('/')
       router.refresh()
     } catch (err: any) {
       setError(err?.message || 'An unexpected error occurred during login.')

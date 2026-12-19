@@ -53,7 +53,12 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     if (session?.role) setRole(session.role)
   }, [])
 
-  const visibleNavItems = navItems
+  const isHoD = role === 'hod'
+  const visibleNavItems = isHoD
+    ? navItems.filter((item) =>
+        ['/', '/enquiries', '/branches', '/inventory', '/accessories', '/users'].includes(item.href)
+      )
+    : navItems
 
   const handleLogout = () => {
     clearSession()
@@ -94,7 +99,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                 AUTOBAHN
               </span>
               <span className="text-[10px] font-semibold text-red-500 tracking-widest uppercase -mt-1">
-                Mahindra Admin
+                {isHoD ? 'HoD Console' : 'Mahindra Admin'}
               </span>
             </div>
           </Link>

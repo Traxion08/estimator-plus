@@ -451,7 +451,7 @@ export default function AdminUsers() {
               <View style={styles.formField}>
                 <Text style={[styles.fieldLabel, { color: colors.ink }]}>Role Assignment</Text>
                 <View style={styles.roleChoiceRow}>
-                  {((currentUser?.role === "super_admin" ? ["hod", "manager", "sales_executive", "admin"] : ["manager", "sales_executive", "admin"]) as UserRole[]).map(r => (
+                  {(["hod", "manager", "sales_executive", "admin"] as UserRole[]).map(r => (
                     <Pressable
                       key={r}
                       style={[
@@ -586,7 +586,7 @@ export default function AdminUsers() {
                         <View style={styles.formField}>
                           <Text style={[styles.fieldLabel, { color: colors.ink }]}>Role</Text>
                           <View style={styles.roleChoiceRow}>
-                            {((currentUser?.role === "super_admin" ? ["hod", "manager", "sales_executive", "admin"] : ["manager", "sales_executive", "admin"]) as UserRole[]).map(r => (
+                            {(["hod", "manager", "sales_executive", "admin"] as UserRole[]).map(r => (
                               <Pressable
                                 key={r}
                                 style={[

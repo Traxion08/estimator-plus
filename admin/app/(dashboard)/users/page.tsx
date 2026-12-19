@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { AppUser, Branch } from '@/lib/types'
 import { getRoleBadge, formatDate, exportCSV } from '@/lib/utils'
-import { getSession } from '@/lib/auth'
 import {
   Users,
   UserPlus,
@@ -34,7 +33,6 @@ export default function UsersPage() {
   const [editingUser, setEditingUser] = useState<AppUser | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
   const [feedback, setFeedback] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
-  const [isSuperAdmin, setIsSuperAdmin] = useState(false)
 
   // Form State
   const [formData, setFormData] = useState({
@@ -73,8 +71,6 @@ export default function UsersPage() {
   }
 
   useEffect(() => {
-    const session = getSession()
-    setIsSuperAdmin(session?.role === 'super_admin')
     fetchData()
 
     const channel = supabase
@@ -168,14 +164,6 @@ export default function UsersPage() {
     setFeedback(null)
 
     try {
-      if ((formData.role === 'hod' || formData.role === 'super_admin') && !isSuperAdmin) {
-        setFeedback({
-          text: 'Only a Super Admin can create or assign HOD / Super Admin accounts.',
-          type: 'error',
-        })
-        setActionLoading(false)
-        return
-      }
       if (editingUser) {
         // Update user
         const updatePayload: any = {
@@ -539,13 +527,9 @@ export default function UsersPage() {
                     <option value="sales_executive">Sales Executive</option>
                     <option value="user">User / Sales Consultant</option>
                     <option value="manager">Manager</option>
+                    <option value="hod">HOD (Head of Department)</option>
                     <option value="admin">Branch Admin</option>
-                    {isSuperAdmin && (
-                      <>
-                        <option value="hod">HOD (Head of Department)</option>
-                        <option value="super_admin">Super Admin</option>
-                      </>
-                    )}
+                    <option value="super_admin">Super Admin</option>
                   </select>
                 </div>
 
