@@ -247,15 +247,6 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
       label: "New Enquiry",
       route: "/enquiry",
       icon: "person-add-outline",
-      pillBg: "#1E3A5F",
-      iconColor: "#A5B4FC"
-    });
-
-    items.push({
-      id: "estimate",
-      label: "New Estimate",
-      route: "/estimate",
-      icon: "calculator-outline",
       pillBg: "#DC2626",
       iconColor: "#FFFFFF"
     });
