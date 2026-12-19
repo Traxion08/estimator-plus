@@ -73,7 +73,14 @@ export default function Enquiries() {
         new Promise<void>(resolve => setTimeout(resolve, 1500))
       ]).then(([session, loadedEnquiries, loadedVehicles, loadedAccessories]) => {
         if (!active) return;
-        if (session?.role !== "super_admin" && !session?.canViewEnquiries) {
+        const canAccessEnquiries =
+          session?.role === "super_admin" ||
+          session?.role === "admin" ||
+          session?.role === "hod" ||
+          session?.role === "manager" ||
+          session?.role === "sales_executive" ||
+          session?.canViewEnquiries;
+        if (!canAccessEnquiries) {
           router.replace("/");
           return;
         }
@@ -113,13 +120,19 @@ export default function Enquiries() {
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter(item => {
+      if (user?.role === "sales_executive") {
+        const isAssignedToMe =
+          (item.assignedToUserId && String(item.assignedToUserId) === String(user.id)) ||
+          String(item.createdByUserId) === String(user.id);
+        if (!isAssignedToMe) return false;
+      }
       const vehicle = vehiclesList.find(v => String(v.id) === String(item.vehicleId));
-      const text = `${item.customerName} ${item.phone} ${item.email || ""} ${vehicle?.model || ""} ${vehicle?.variant || ""} ${item.notes || ""}`.toLowerCase();
+      const text = `${item.customerName} ${item.phone} ${item.email || ""} ${item.vinNumber || ""} ${item.assignedToName || ""} ${vehicle?.model || ""} ${vehicle?.variant || ""} ${item.notes || ""}`.toLowerCase();
       const matchesSearch = !q || text.includes(q);
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
-  }, [items, searchQuery, statusFilter, vehiclesList]);
+  }, [items, searchQuery, statusFilter, vehiclesList, user?.id, user?.role]);
 
   if (!allowed || syncing) return <LoadingScreen message="Syncing live enquiries..." />;
 

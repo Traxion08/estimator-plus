@@ -16,20 +16,20 @@ export class EnquiryController {
   }
 
   @Get()
-  @Roles('super_admin', 'admin', 'user')
+  @Roles('super_admin', 'admin', 'hod', 'manager', 'sales_executive', 'user')
   findAll(@Query('status') status?: string) {
     if (status) return this.enquiryService.findByStatus(status);
     return this.enquiryService.findAll();
   }
 
   @Get(':id')
-  @Roles('super_admin', 'admin', 'user')
+  @Roles('super_admin', 'admin', 'hod', 'manager', 'sales_executive', 'user')
   findOne(@Param('id') id: string) {
     return this.enquiryService.findById(id);
   }
 
   @Put(':id')
-  @Roles('super_admin', 'admin', 'user')
+  @Roles('super_admin', 'admin', 'hod', 'manager', 'sales_executive', 'user')
   update(@Param('id') id: string, @Body() updateEnquiryDto: UpdateEnquiryDto) {
     return this.enquiryService.update(id, updateEnquiryDto);
   }
