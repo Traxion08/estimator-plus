@@ -108,7 +108,7 @@ export default function AdminUsers() {
       return;
     }
 
-    const isManager = role === "admin";
+    const isLeadRole = role === "admin" || role === "hod" || role === "manager";
     const newUser: AppUser = {
       id: `usr-${Date.now().toString().slice(-6)}`,
       name: name.trim(),
@@ -118,10 +118,10 @@ export default function AdminUsers() {
       branchId: branchId || null,
       active: true,
       canViewEnquiries: true,
-      canViewReports: isManager,
-      canViewUsers: false,
-      canManageAccessoryPrices: isManager,
-      canManageStock: isManager
+      canViewReports: isLeadRole,
+      canViewUsers: role === "hod",
+      canManageAccessoryPrices: role === "admin" || role === "hod",
+      canManageStock: isLeadRole
     };
 
     await saveUser(newUser);
@@ -451,7 +451,7 @@ export default function AdminUsers() {
               <View style={styles.formField}>
                 <Text style={[styles.fieldLabel, { color: colors.ink }]}>Role Assignment</Text>
                 <View style={styles.roleChoiceRow}>
-                  {(["admin", "user"] as UserRole[]).map(r => (
+                  {(["hod", "manager", "sales_executive", "admin"] as UserRole[]).map(r => (
                     <Pressable
                       key={r}
                       style={[
@@ -462,7 +462,13 @@ export default function AdminUsers() {
                       onPress={() => setRole(r)}
                     >
                       <Text style={[styles.roleChipText, { color: role === r ? "#FFFFFF" : colors.ink }]}>
-                        {r === "admin" ? "Branch Manager" : "Sales Executive"}
+                        {r === "hod"
+                          ? "HOD"
+                          : r === "manager"
+                          ? "Manager"
+                          : r === "admin"
+                          ? "Branch Admin"
+                          : "Sales Executive"}
                       </Text>
                     </Pressable>
                   ))}
@@ -580,7 +586,7 @@ export default function AdminUsers() {
                         <View style={styles.formField}>
                           <Text style={[styles.fieldLabel, { color: colors.ink }]}>Role</Text>
                           <View style={styles.roleChoiceRow}>
-                            {(["admin", "user"] as UserRole[]).map(r => (
+                            {(["hod", "manager", "sales_executive", "admin"] as UserRole[]).map(r => (
                               <Pressable
                                 key={r}
                                 style={[
@@ -591,7 +597,13 @@ export default function AdminUsers() {
                                 onPress={() => setEditRole(r)}
                               >
                                 <Text style={[styles.roleChipText, { color: editRole === r ? "#FFFFFF" : colors.ink }]}>
-                                  {r === "admin" ? "Branch Manager" : "Sales Executive"}
+                                  {r === "hod"
+                                    ? "HOD"
+                                    : r === "manager"
+                                    ? "Manager"
+                                    : r === "admin"
+                                    ? "Branch Admin"
+                                    : "Sales Executive"}
                                 </Text>
                               </Pressable>
                             ))}
@@ -683,8 +695,12 @@ export default function AdminUsers() {
                             >
                               {u.role === "super_admin"
                                 ? "SUPER ADMIN"
+                                : u.role === "hod"
+                                ? "HOD"
+                                : u.role === "manager"
+                                ? "MANAGER"
                                 : u.role === "admin"
-                                ? "BRANCH MANAGER"
+                                ? "BRANCH ADMIN"
                                 : "SALES EXECUTIVE"}
                             </Text>
                           </View>

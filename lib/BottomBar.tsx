@@ -80,14 +80,16 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   const bottomInset = Platform.OS === "web" ? 0 : Math.max(insets.bottom, 6);
   const barHeight = 60 + bottomInset;
 
-  const canAccessAdmin =
-    Boolean(user && (user.role === "super_admin" || user.role === "admin"));
+  const canAccessAdmin = Boolean(
+    user && (user.role === "super_admin" || user.role === "admin" || user.role === "hod" || user.role === "manager")
+  );
 
-  const canAccessEnquiries =
-    Boolean(user && (user.role === "super_admin" || user.canViewEnquiries));
+  const canAccessEnquiries = Boolean(
+    user && (user.role === "super_admin" || user.role === "hod" || user.role === "manager" || user.canViewEnquiries)
+  );
 
   const canAccessStock = Boolean(
-    user && (user.role === "super_admin" || user.role === "admin" || user.canManageStock)
+    user && (user.role === "super_admin" || user.role === "admin" || user.role === "hod" || user.role === "manager" || user.canManageStock)
   );
 
   const isSuperAdmin = user?.role === "super_admin";

@@ -114,6 +114,8 @@ export default function AdminStock() {
         const canManage =
           session?.role === "super_admin" ||
           session?.role === "admin" ||
+          session?.role === "hod" ||
+          session?.role === "manager" ||
           session?.canManageStock;
         if (!canManage) {
           router.replace("/");

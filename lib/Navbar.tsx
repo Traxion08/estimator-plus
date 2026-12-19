@@ -116,14 +116,17 @@ export function Navbar({
     { label: "Admin Console", route: "/admin", icon: "shield-checkmark-outline" as const, requireAdmin: true }
   ];
 
-  const canAccessAdmin =
-    Boolean(user && (user.role === "super_admin" || user.role === "admin"));
+  const canAccessAdmin = Boolean(
+    user && (user.role === "super_admin" || user.role === "admin" || user.role === "hod" || user.role === "manager")
+  );
 
-  const canAccessEnquiries =
-    Boolean(user && (user.role === "super_admin" || user.canViewEnquiries));
+  const canAccessEnquiries = Boolean(
+    user && (user.role === "super_admin" || user.role === "hod" || user.role === "manager" || user.canViewEnquiries)
+  );
 
-  const canAccessStock =
-    Boolean(user && (user.role === "super_admin" || user.role === "admin" || user.canManageStock));
+  const canAccessStock = Boolean(
+    user && (user.role === "super_admin" || user.role === "admin" || user.role === "hod" || user.role === "manager" || user.canManageStock)
+  );
 
   const cameraTopOffset = Math.max(
     insets.top,

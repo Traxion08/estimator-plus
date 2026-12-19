@@ -17,6 +17,7 @@ import {
   loadAccessories,
   loadEnquiries,
   loadSession,
+  loadUsers,
   loadVehicles,
   revertBilledOrderStock,
   saveEnquiry,
@@ -45,11 +46,25 @@ export default function EnquiryReview() {
   const [followUpNotes, setFollowUpNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [reviewTaxMode, setReviewTaxMode] = useState<"intrastate" | "interstate">("intrastate");
+  const [executives, setExecutives] = useState<AppUser[]>([]);
+
+  const canAssignExecutive = Boolean(
+    user &&
+      (user.role === "super_admin" ||
+        user.role === "admin" ||
+        user.role === "hod" ||
+        user.role === "manager")
+  );
 
   useEffect(() => {
-    Promise.all([loadEnquiries(), loadSession(), loadVehicles(), loadAccessories()]).then(
-      ([items, session, loadedVehicles, loadedAccessories]) => {
-        if (session?.role !== "super_admin" && !session?.canViewEnquiries) {
+    Promise.all([loadEnquiries(), loadSession(), loadVehicles(), loadAccessories(), loadUsers()]).then(
+      ([items, session, loadedVehicles, loadedAccessories, loadedUsers]) => {
+        const hasAccess =
+          session?.role === "super_admin" ||
+          session?.role === "hod" ||
+          session?.role === "manager" ||
+          session?.canViewEnquiries;
+        if (!hasAccess) {
           router.replace("/");
           return;
         }
@@ -57,6 +72,11 @@ export default function EnquiryReview() {
         setAllowed(true);
         setVehiclesList(loadedVehicles);
         setAccessoriesList(loadedAccessories);
+        setExecutives(
+          loadedUsers.filter(
+            u => u.active !== false && (u.role === "sales_executive" || u.role === "user")
+          )
+        );
 
         const found = items.find(entry => entry.id === id);
         if (found) {
@@ -558,6 +578,78 @@ export default function EnquiryReview() {
 
           {/* Right Column: CRM Follow-Up Scheduler & Status Workflow */}
           <View style={[styles.rightCol, isDesktop && styles.desktopRightCol]}>
+            {canAssignExecutive && (
+              <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, marginBottom: 16 }]}>
+                <View style={styles.cardHeader}>
+                  <Ionicons name="people-outline" size={22} color={colors.primary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.cardTitle, { color: colors.ink }]}>Assign to Sales Executive</Text>
+                    <Text style={[styles.cardSub, { color: colors.muted }]}>
+                      {item.assignedToName
+                        ? `Currently assigned to ${item.assignedToName}`
+                        : "Unassigned — pick a Sales Executive"}
+                    </Text>
+                  </View>
+                </View>
+
+                {executives.length === 0 ? (
+                  <Text style={{ fontSize: 12.5, color: colors.muted }}>
+                    No Sales Executive accounts found. Create one in Admin → Staff &amp; Users.
+                  </Text>
+                ) : (
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
+                    {executives.map(exec => {
+                      const isAssigned = String(item.assignedToUserId) === String(exec.id);
+                      return (
+                        <Pressable
+                          key={exec.id}
+                          disabled={saving}
+                          onPress={async () => {
+                            setSaving(true);
+                            try {
+                              const updated: CustomerEnquiry = {
+                                ...item,
+                                assignedToUserId: exec.id,
+                                assignedToName: exec.name
+                              };
+                              await saveEnquiry(updated);
+                              setItem(updated);
+                              customAlert(
+                                "Enquiry Assigned",
+                                `Assigned ${item.customerName}'s enquiry to ${exec.name}.`,
+                                undefined,
+                                "success"
+                              );
+                            } finally {
+                              setSaving(false);
+                            }
+                          }}
+                          style={{
+                            paddingVertical: 7,
+                            paddingHorizontal: 12,
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            borderColor: isAssigned ? "#059669" : colors.border,
+                            backgroundColor: isAssigned ? "rgba(5,150,105,0.14)" : colors.surfaceSubtle
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: "700",
+                              color: isAssigned ? "#059669" : colors.ink
+                            }}
+                          >
+                            {isAssigned ? `✓ ${exec.name}` : exec.name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            )}
+
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <View style={styles.cardHeader}>
                 <Ionicons name="calendar" size={24} color={colors.primary} />

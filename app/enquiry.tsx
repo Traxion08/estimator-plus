@@ -40,6 +40,7 @@ export default function Enquiry() {
     phone?: string;
     email?: string;
     notes?: string;
+    vinNumber?: string;
   }>();
 
   const [user, setUser] = useState<AppUser | null>(null);
@@ -65,6 +66,7 @@ export default function Enquiry() {
   const [phone, setPhone] = useState(() => paramStr(params.phone));
   const [email, setEmail] = useState(() => paramStr(params.email));
   const [notes, setNotes] = useState(() => paramStr(params.notes));
+  const [vinNumber, setVinNumber] = useState(() => paramStr(params.vinNumber));
   const [needsAccessory, setNeedsAccessory] = useState<"yes" | "no" | null>(null);
   const [noAccessoryRemark, setNoAccessoryRemark] = useState("");
   const [vehicleId, setVehicleId] = useState<string | number>(rawVehicle);
@@ -133,6 +135,17 @@ export default function Enquiry() {
       return;
     }
 
+    const cleanVin = vinNumber.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (cleanVin.length !== 16) {
+      customAlert(
+        "16-Digit VIN Required",
+        `Please enter a valid 16-digit VIN Number (currently ${cleanVin.length}/16 characters).`,
+        undefined,
+        "warning"
+      );
+      return;
+    }
+
     // Punch Enquiry flow (no pre-selected accessories yet)
     if (!hasPreselectedAccessories) {
       if (!needsAccessory) {
@@ -153,6 +166,7 @@ export default function Enquiry() {
             customerName: customerName.trim(),
             phone: phone.trim(),
             email: email.trim(),
+            vinNumber: cleanVin,
             notes: notes.trim()
           }
         });
@@ -173,6 +187,7 @@ export default function Enquiry() {
       try {
         const session = await loadSession();
         const combinedNotes = [
+          `VIN: ${cleanVin}`,
           notes.trim(),
           `No accessory required — Reason: ${noAccessoryRemark.trim()}`
         ]
@@ -185,6 +200,7 @@ export default function Enquiry() {
           phone: phone.trim(),
           email: email.trim(),
           notes: combinedNotes,
+          vinNumber: cleanVin,
           vehicleId,
           vehicleName: vehicle ? `${vehicle.model} ${vehicle.variant}` : "Mahindra",
           accessoryIds: [],
@@ -210,7 +226,7 @@ export default function Enquiry() {
         await saveEnquiry(enquiry);
         customAlert(
           "Enquiry Saved",
-          `Enquiry for ${customerName.trim()} has been saved (no accessory required).`,
+          `Enquiry for ${customerName.trim()} (VIN: ${cleanVin}) has been saved.`,
           [
             {
               text: "View Enquiries",
@@ -222,6 +238,7 @@ export default function Enquiry() {
                 setCustomerName("");
                 setPhone("");
                 setEmail("");
+                setVinNumber("");
                 setNotes("");
                 setNeedsAccessory(null);
                 setNoAccessoryRemark("");
@@ -238,12 +255,14 @@ export default function Enquiry() {
 
     try {
       const session = await loadSession();
+      const notesWithVin = [`VIN: ${cleanVin}`, notes.trim()].filter(Boolean).join("\n");
       const enquiry: CustomerEnquiry = {
         id: `ENQ-${Date.now().toString().slice(-6)}`,
         customerName: customerName.trim(),
         phone: phone.trim(),
         email: email.trim(),
-        notes: notes.trim(),
+        notes: notesWithVin,
+        vinNumber: cleanVin,
         vehicleId,
         vehicleName: vehicle ? `${vehicle.model} ${vehicle.variant}` : "Mahindra",
         accessoryIds: selectedIds,
@@ -365,60 +384,102 @@ export default function Enquiry() {
                 </View>
               </View>
 
+              {/* Car Model Selection (moved inside Customer Information — single place only) */}
               <View style={styles.inputGroup}>
-                <Text style={[styles.label, { color: colors.ink }]}>Customer Requirements & Notes</Text>
+                <Text style={[styles.label, { color: colors.ink }]}>Car Model Selection *</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vScroll}>
+                  {vehiclesList.length === 0 ? (
+                    <Text style={{ color: colors.muted, fontSize: 13, padding: 8 }}>
+                      No vehicles available in master catalog.
+                    </Text>
+                  ) : (
+                    vehiclesList.map(v => {
+                      const isSelected = String(v.id) === String(vehicleId);
+                      return (
+                        <Pressable
+                          key={String(v.id)}
+                          style={[
+                            styles.vOption,
+                            { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                            isSelected && {
+                              borderColor: colors.primary,
+                              backgroundColor: colors.softPrimary,
+                              borderWidth: 2
+                            }
+                          ]}
+                          onPress={() => {
+                            setVehicleId(v.id);
+                            setSelectedIds([]);
+                          }}
+                        >
+                          <Text style={[styles.vModel, { color: isSelected ? colors.primary : colors.ink }]}>
+                            {v.model}
+                          </Text>
+                          <Text style={[styles.vVariant, { color: colors.muted }]}>{v.variant}</Text>
+                        </Pressable>
+                      );
+                    })
+                  )}
+                </ScrollView>
+              </View>
+
+              {/* Mandatory 16-digit VIN Number */}
+              <View style={styles.inputGroup}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={[styles.label, { color: colors.ink }]}>VIN Number (16 digits) *</Text>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: "700",
+                      color: vinNumber.length === 16 ? "#059669" : colors.muted
+                    }}
+                  >
+                    {vinNumber.length} / 16
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.inputBox,
+                    {
+                      backgroundColor: colors.surfaceSubtle,
+                      borderColor:
+                        vinNumber.length === 16
+                          ? "#059669"
+                          : vinNumber.length > 0
+                          ? "#F59E0B"
+                          : colors.border
+                    }
+                  ]}
+                >
+                  <Ionicons name="barcode-outline" size={18} color={colors.muted} />
+                  <TextInput
+                    style={[styles.input, { color: colors.ink }]}
+                    placeholder="Enter 16-character VIN number"
+                    placeholderTextColor={colors.muted}
+                    autoCapitalize="characters"
+                    maxLength={16}
+                    value={vinNumber}
+                    onChangeText={v => setVinNumber(v.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 16))}
+                  />
+                </View>
+              </View>
+
+              {/* Remarks at the end */}
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: colors.ink }]}>Remarks</Text>
                 <TextInput
                   style={[
                     styles.textArea,
                     { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }
                   ]}
-                  placeholder="Expected delivery date, color preferences, custom fitment requests..."
+                  placeholder="Any customer remarks, delivery notes, or preferences..."
                   placeholderTextColor={colors.muted}
                   multiline
-                  numberOfLines={4}
+                  numberOfLines={3}
                   value={notes}
                   onChangeText={setNotes}
                 />
               </View>
-            </View>
-
-            {/* Vehicle Selector Section */}
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Text style={[styles.sectionTitle, { color: colors.ink }]}>Selected Vehicle</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vScroll}>
-                {vehiclesList.length === 0 ? (
-                  <Text style={{ color: colors.muted, fontSize: 13, padding: 8 }}>
-                    No vehicles available in master catalog.
-                  </Text>
-                ) : (
-                  vehiclesList.map(v => {
-                    const isSelected = String(v.id) === String(vehicleId);
-                    return (
-                      <Pressable
-                        key={String(v.id)}
-                        style={[
-                          styles.vOption,
-                          { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                          isSelected && {
-                            borderColor: colors.primary,
-                            backgroundColor: colors.softPrimary,
-                            borderWidth: 2
-                          }
-                        ]}
-                        onPress={() => {
-                          setVehicleId(v.id);
-                          setSelectedIds([]);
-                        }}
-                      >
-                        <Text style={[styles.vModel, { color: isSelected ? colors.primary : colors.ink }]}>
-                          {v.model}
-                        </Text>
-                        <Text style={[styles.vVariant, { color: colors.muted }]}>{v.variant}</Text>
-                      </Pressable>
-                    );
-                  })
-                )}
-              </ScrollView>
             </View>
           </View>
 

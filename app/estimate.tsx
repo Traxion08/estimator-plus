@@ -54,6 +54,7 @@ export default function Estimate() {
     phone?: string;
     email?: string;
     notes?: string;
+    vinNumber?: string;
   }>();
 
   const paramStr = (val?: string | string[]) =>
@@ -64,6 +65,7 @@ export default function Estimate() {
   const punchedEmail = paramStr(params.email);
   const punchedNotes = paramStr(params.notes);
   const punchedVehicle = paramStr(params.vehicle);
+  const punchedVin = paramStr(params.vinNumber);
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [vehiclesList, setVehiclesList] = useState<Vehicle[]>([]);
@@ -674,7 +676,8 @@ export default function Estimate() {
         ...(punchedCustomerName ? { customerName: punchedCustomerName } : {}),
         ...(punchedPhone ? { phone: punchedPhone } : {}),
         ...(punchedEmail ? { email: punchedEmail } : {}),
-        ...(punchedNotes ? { notes: punchedNotes } : {})
+        ...(punchedNotes ? { notes: punchedNotes } : {}),
+        ...(punchedVin ? { vinNumber: punchedVin } : {})
       }
     });
   };

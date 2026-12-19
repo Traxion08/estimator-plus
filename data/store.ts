@@ -78,6 +78,9 @@ export type CustomerEnquiry = {
   createdByUserId: string;
   createdByName: string;
   branchName?: string;
+  vinNumber?: string;
+  assignedToUserId?: string;
+  assignedToName?: string;
 };
 
 export type AccessoryPack = {
@@ -89,7 +92,7 @@ export type AccessoryPack = {
   isCustom?: boolean;
 };
 
-export type UserRole = "super_admin" | "admin" | "user";
+export type UserRole = "super_admin" | "admin" | "hod" | "manager" | "sales_executive" | "user";
 
 export type AppUser = {
   id: string;
@@ -679,28 +682,36 @@ export async function loadEnquiries(): Promise<CustomerEnquiry[]> {
   try {
     const { data, error } = await supabase.from("enquiries").select("*").order("created_at", { ascending: false });
     if (!error && Array.isArray(data)) {
-      const mapped: CustomerEnquiry[] = data.map((row: any) => ({
-        id: row.id,
-        customerName: row.customer_name,
-        phone: row.phone,
-        email: row.email || "",
-        notes: row.notes || "",
-        vehicleId: row.vehicle_id,
-        vehicleName: row.vehicle_name || "Mahindra Vehicle",
-        accessoryIds: Array.isArray(row.items) ? row.items.map((i: any) => i.accessory_id || i.accessoryId || i.id) : [],
-        items: row.items || [],
-        subtotal: Number(row.subtotal) || 0,
-        discount: Number(row.discount) || 0,
-        gst: Number(row.gst) || 0,
-        total: Number(row.total) || 0,
-        status: row.status || "new",
-        createdAt: row.created_at || new Date().toISOString(),
-        followUpAt: row.follow_up_at || null,
-        followUpNotes: row.follow_up_notes || "",
-        createdByUserId: row.created_by || "staff",
-        createdByName: row.created_by_name || "Sales Executive",
-        branchName: row.branch_name || "Autobahn Q1"
-      }));
+      const mapped: CustomerEnquiry[] = data.map((row: any) => {
+        const rawNotes = String(row.notes || "");
+        const assignMatch = rawNotes.match(/\[ASSIGNED:([^|\]]+)\|([^\]]+)\]/);
+        const vinMatch = rawNotes.match(/VIN:\s*([A-Z0-9]{16})/i);
+        return {
+          id: row.id,
+          customerName: row.customer_name,
+          phone: row.phone,
+          email: row.email || "",
+          notes: rawNotes,
+          vehicleId: row.vehicle_id,
+          vehicleName: row.vehicle_name || "Mahindra Vehicle",
+          accessoryIds: Array.isArray(row.items) ? row.items.map((i: any) => i.accessory_id || i.accessoryId || i.id) : [],
+          items: row.items || [],
+          subtotal: Number(row.subtotal) || 0,
+          discount: Number(row.discount) || 0,
+          gst: Number(row.gst) || 0,
+          total: Number(row.total) || 0,
+          status: row.status || "new",
+          createdAt: row.created_at || new Date().toISOString(),
+          followUpAt: row.follow_up_at || null,
+          followUpNotes: row.follow_up_notes || "",
+          createdByUserId: row.created_by || "staff",
+          createdByName: row.created_by_name || "Sales Executive",
+          branchName: row.branch_name || "Autobahn Q1",
+          vinNumber: vinMatch ? vinMatch[1].toUpperCase() : undefined,
+          assignedToUserId: assignMatch ? assignMatch[1] : undefined,
+          assignedToName: assignMatch ? assignMatch[2] : undefined
+        };
+      });
       await writeStored(ENQUIRIES_KEY, JSON.stringify(mapped));
       return mapped;
     }
@@ -727,6 +738,10 @@ export async function saveEnquiry(enquiry: CustomerEnquiry): Promise<void> {
   await writeStored(ENQUIRIES_KEY, JSON.stringify(updated));
 
   try {
+    let notesToSave = (enquiry.notes || "").replace(/\s*\[ASSIGNED:[^\]]+\]/g, "").trim();
+    if (enquiry.assignedToUserId && enquiry.assignedToName) {
+      notesToSave = `${notesToSave}${notesToSave ? "\n" : ""}[ASSIGNED:${enquiry.assignedToUserId}|${enquiry.assignedToName}]`;
+    }
     await supabase.from("enquiries").upsert({
       id: enquiry.id,
       customer_name: enquiry.customerName,
@@ -740,7 +755,7 @@ export async function saveEnquiry(enquiry: CustomerEnquiry): Promise<void> {
       gst: enquiry.gst,
       total: enquiry.total,
       status: enquiry.status || "new",
-      notes: enquiry.notes || "",
+      notes: notesToSave,
       follow_up_at: enquiry.followUpAt,
       follow_up_notes: enquiry.followUpNotes || "",
       branch_id: enquiry.branchName === "Autobahn Mahindra Kottayam" ? "b2"
