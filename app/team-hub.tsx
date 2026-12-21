@@ -23,6 +23,8 @@ import {
   TaskStatus,
   TeamMessage,
   TeamTask,
+  deleteTeamMessage,
+  deleteTeamTask,
   loadReadNotificationIds,
   loadTeamMessages,
   loadTeamTasks,
@@ -277,6 +279,16 @@ export default function TeamHub() {
     setReadIds(await markNotificationRead(user.id, notifId));
   };
 
+  const handleDeleteMessage = async (id: string) => {
+    await deleteTeamMessage(id);
+    setMessages((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  const handleDeleteTask = async (id: string) => {
+    await deleteTeamTask(id);
+    setTasks((prev) => prev.filter((t) => t.id !== id));
+  };
+
   const handleMarkAllRead = async () => {
     if (!user) return;
     setReadIds(
@@ -438,6 +450,15 @@ export default function TeamHub() {
                         {m.priority === "urgent" && (
                           <Text style={styles.urgentBadge}>URGENT</Text>
                         )}
+                        {(canBroadcast || m.senderId === user?.id) && (
+                          <Pressable
+                            onPress={() => handleDeleteMessage(m.id)}
+                            accessibilityLabel="Delete broadcast"
+                            style={{ padding: 4 }}
+                          >
+                            <Ionicons name="trash-outline" size={16} color={colors.muted} />
+                          </Pressable>
+                        )}
                       </View>
                       <Text style={{ fontSize: 13, color: colors.inkSecondary }}>{m.body}</Text>
                       <Text style={{ fontSize: 11, color: colors.muted }}>
@@ -568,6 +589,15 @@ export default function TeamHub() {
                           <Text style={[styles.priorityPill, { color: PRIORITY_COLORS[t.priority], borderColor: PRIORITY_COLORS[t.priority] }]}>
                             {t.priority.toUpperCase()}
                           </Text>
+                          {(canAssignTasks || t.assignedById === user?.id) && (
+                            <Pressable
+                              onPress={() => handleDeleteTask(t.id)}
+                              accessibilityLabel="Delete task"
+                              style={{ padding: 4 }}
+                            >
+                              <Ionicons name="trash-outline" size={16} color={colors.muted} />
+                            </Pressable>
+                          )}
                         </View>
                         {!!t.description && (
                           <Text style={{ fontSize: 12.5, color: colors.inkSecondary }}>{t.description}</Text>
@@ -728,6 +758,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexWrap: "wrap",
     gap: 10,
+    paddingRight: 64,
   },
   primaryBtn: {
     flexDirection: "row",

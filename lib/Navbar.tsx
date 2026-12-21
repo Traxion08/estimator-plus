@@ -14,6 +14,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "./Theme";
 import { AppUser } from "../data/store";
+import { loadReadNotificationIds, loadTeamMessages, loadTeamTasks } from "../data/teamHub";
 import { BrandLogo } from "./BrandLogo";
 import { ProfileDrawer } from "./ProfileDrawer";
 
@@ -83,6 +84,40 @@ export function Navbar({
   const isNarrowPhone = width < 440;
   const pathname = usePathname();
   const [fadedOut, setFadedOut] = useState(false);
+  const [unreadAlerts, setUnreadAlerts] = useState(0);
+
+  useEffect(() => {
+    if (!user) {
+      setUnreadAlerts(0);
+      return;
+    }
+    let active = true;
+    Promise.all([
+      loadTeamMessages(),
+      loadTeamTasks(),
+      loadReadNotificationIds(user.id)
+    ])
+      .then(([msgs, tasks, readIds]) => {
+        if (!active) return;
+        const msgIds = msgs.map(m => `msg:${m.id}`);
+        const taskIds = tasks
+          .filter(
+            t =>
+              user.role === "super_admin" ||
+              user.role === "hod" ||
+              user.role === "manager" ||
+              t.assignedToId === user.id ||
+              t.assignedById === user.id
+          )
+          .map(t => `task:${t.id}`);
+        const unread = [...msgIds, ...taskIds].filter(id => !readIds.includes(id)).length;
+        setUnreadAlerts(unread);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user, pathname]);
 
   useEffect(() => {
     if (!scrollY || isDesktop) {
@@ -229,6 +264,44 @@ export function Navbar({
 
           <View style={styles.rightSection}>
             {rightAction}
+
+            {user && (
+              <Pressable
+                onPress={() => router.push("/team-hub")}
+                style={({ pressed }) => [
+                  styles.iconBtn,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, position: "relative" },
+                  pressed && { opacity: 0.7 }
+                ]}
+                accessibilityLabel="Open Tasks, Broadcasts & Notifications"
+              >
+                <Ionicons
+                  name="notifications-outline"
+                  size={18}
+                  color={unreadAlerts > 0 ? colors.primary : colors.ink}
+                />
+                {unreadAlerts > 0 && (
+                  <View
+                    style={{
+                      position: "absolute",
+                      top: -4,
+                      right: -4,
+                      minWidth: 16,
+                      height: 16,
+                      borderRadius: 8,
+                      backgroundColor: "#DC2626",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      paddingHorizontal: 4
+                    }}
+                  >
+                    <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>
+                      {unreadAlerts > 9 ? "9+" : unreadAlerts}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            )}
 
             <Pressable
               onPress={toggle}

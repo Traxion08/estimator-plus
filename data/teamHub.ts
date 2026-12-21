@@ -200,3 +200,25 @@ export async function markAllNotificationsRead(
   await writeLocal(`${READ_STORAGE_PREFIX}${userId}`, next);
   return next;
 }
+
+export async function deleteTeamMessage(id: string): Promise<void> {
+  const existing = await readLocal<TeamMessage>(MSG_STORAGE_KEY);
+  await writeLocal(
+    MSG_STORAGE_KEY,
+    existing.filter((m) => m.id !== id)
+  );
+  try {
+    await supabase.from("team_messages").delete().eq("id", id);
+  } catch {}
+}
+
+export async function deleteTeamTask(id: string): Promise<void> {
+  const existing = await readLocal<TeamTask>(TASK_STORAGE_KEY);
+  await writeLocal(
+    TASK_STORAGE_KEY,
+    existing.filter((t) => t.id !== id)
+  );
+  try {
+    await supabase.from("team_tasks").delete().eq("id", id);
+  } catch {}
+}
