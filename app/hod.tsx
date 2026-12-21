@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
 import {
   Animated,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,6 +27,9 @@ import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { LoadingScreen } from "../lib/LoadingScreen";
 import { formatINR } from "../lib/QuotationPdf";
+import { customAlert } from "../lib/CustomAlert";
+
+type DateRangeKey = "all" | "today" | "7d" | "30d";
 
 interface BranchStatRow {
   branchName: string;
@@ -154,6 +158,7 @@ export default function HoDDashboard() {
   const [users, setUsers] = useState<AppUser[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [stockTotal, setStockTotal] = useState(0);
+  const [dateRange, setDateRange] = useState<DateRangeKey>("all");
 
   const loadAll = async () => {
     try {
@@ -207,6 +212,23 @@ export default function HoDDashboard() {
     return map;
   }, [users]);
 
+  const filteredEnquiries = useMemo(() => {
+    if (dateRange === "all") return enquiries;
+    const now = Date.now();
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const cutoff =
+      dateRange === "today"
+        ? startOfToday.getTime()
+        : dateRange === "7d"
+        ? now - 7 * 86400000
+        : now - 30 * 86400000;
+    return enquiries.filter((e) => {
+      const ts = new Date(e.createdAt || 0).getTime();
+      return !isNaN(ts) && ts >= cutoff;
+    });
+  }, [enquiries, dateRange]);
+
   const {
     billedCount,
     conversionRate,
@@ -225,7 +247,7 @@ export default function HoDDashboard() {
       let billed = 0;
       let salesTotal = 0;
 
-      enquiries.forEach((enq) => {
+      filteredEnquiries.forEach((enq) => {
         const st = String(enq.status || "new").toLowerCase();
         sMap.set(st, (sMap.get(st) || 0) + 1);
 
@@ -284,14 +306,14 @@ export default function HoDDashboard() {
           status: st,
           label: meta.label,
           count,
-          pct: enquiries.length > 0 ? Math.round((count / enquiries.length) * 100) : 0,
+          pct: filteredEnquiries.length > 0 ? Math.round((count / filteredEnquiries.length) * 100) : 0,
           color: meta.color,
         };
       });
 
-      const conv = enquiries.length > 0 ? Math.round((billed / enquiries.length) * 100) : 0;
+      const conv = filteredEnquiries.length > 0 ? Math.round((billed / filteredEnquiries.length) * 100) : 0;
 
-      const sortedRecent = [...enquiries]
+      const sortedRecent = [...filteredEnquiries]
         .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
         .slice(0, 6);
 
@@ -306,7 +328,44 @@ export default function HoDDashboard() {
         maxExecValue: Math.max(1, ...eRows.map((r) => r.totalValue)),
         recentEnquiries: sortedRecent,
       };
-    }, [enquiries, userNameMap]);
+    }, [filteredEnquiries, userNameMap]);
+
+  const handleExportCsv = () => {
+    if (Platform.OS !== "web" || typeof document === "undefined") {
+      customAlert("Export Report", "CSV export is available on the web dashboard.", undefined, "info");
+      return;
+    }
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [
+      ["ID", "Customer", "Phone", "Vehicle", "VIN", "Branch", "Executive", "Status", "Total", "Date"].join(","),
+      ...filteredEnquiries.map((e) => {
+        const execLabel =
+          e.assignedToName ||
+          userNameMap.get(String(e.createdByUserId || "")) ||
+          e.createdByName ||
+          "Unassigned";
+        return [
+          esc(e.id),
+          esc(e.customerName),
+          esc(e.phone),
+          esc(e.vehicleName || "Mahindra"),
+          esc(e.vinNumber || ""),
+          esc(e.branchName || "Autobahn Q1"),
+          esc(execLabel),
+          esc(e.status || "new"),
+          esc(Number(e.total || 0)),
+          esc(e.createdAt ? e.createdAt.slice(0, 10) : ""),
+        ].join(",");
+      }),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `autobahn-hod-report-${dateRange}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   if (!authorized || loading) {
     return <LoadingScreen message="Loading HoD Dashboard..." />;
@@ -365,13 +424,61 @@ export default function HoDDashboard() {
             Welcome, {user?.name || "Head of Department"} &bull; {branches.length} Branches &bull;{" "}
             {users.length} Staff &bull; {stockTotal} Stock Units
           </Text>
+          <View style={styles.filterRow}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {(
+                [
+                  { key: "all", label: "All Time" },
+                  { key: "today", label: "Today" },
+                  { key: "7d", label: "7 Days" },
+                  { key: "30d", label: "30 Days" },
+                ] as { key: DateRangeKey; label: string }[]
+              ).map((opt) => {
+                const active = dateRange === opt.key;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    onPress={() => setDateRange(opt.key)}
+                    style={[
+                      styles.filterChip,
+                      {
+                        backgroundColor: active ? colors.primary : colors.surfaceSubtle,
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: "700",
+                        color: active ? "#FFFFFF" : colors.ink,
+                      }}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Pressable
+              onPress={handleExportCsv}
+              style={({ pressed }) => [
+                styles.refreshBtn,
+                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <Ionicons name="download-outline" size={14} color={colors.ink} />
+              <Text style={[styles.refreshText, { color: colors.ink }]}>Export CSV</Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* KPI Cards */}
         <View style={styles.kpiGrid}>
           <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.kpiLabel, { color: colors.muted }]}>TOTAL ENQUIRIES</Text>
-            <Text style={[styles.kpiValue, { color: colors.ink }]}>{enquiries.length}</Text>
+            <Text style={[styles.kpiValue, { color: colors.ink }]}>{filteredEnquiries.length}</Text>
           </View>
           <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.kpiLabel, { color: colors.muted }]}>CLOSED / BILLED</Text>
@@ -729,6 +836,20 @@ const styles = StyleSheet.create({
   },
   bannerSub: {
     fontSize: 13,
+  },
+  filterRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 6,
+  },
+  filterChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   kpiGrid: {
     flexDirection: "row",
