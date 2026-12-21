@@ -42,6 +42,23 @@ interface ExecutiveStatRow {
   totalValue: number;
 }
 
+interface StatusStatRow {
+  status: string;
+  label: string;
+  count: number;
+  pct: number;
+  color: string;
+}
+
+const STATUS_META: Record<string, { label: string; color: string }> = {
+  new: { label: "New", color: "#3B82F6" },
+  follow_up: { label: "Follow Up", color: "#F59E0B" },
+  contacted: { label: "Contacted", color: "#8B5CF6" },
+  billed: { label: "Billed", color: "#10B981" },
+  closed: { label: "Closed", color: "#059669" },
+  reverted: { label: "Reverted", color: "#EF4444" },
+};
+
 const HOD_MODULES: {
   key: string;
   label: string;
@@ -190,15 +207,29 @@ export default function HoDDashboard() {
     return map;
   }, [users]);
 
-  const { billedCount, conversionRate, closedSalesValue, branchStats, executiveStats } =
+  const {
+    billedCount,
+    conversionRate,
+    closedSalesValue,
+    branchStats,
+    executiveStats,
+    statusStats,
+    maxBranchValue,
+    maxExecValue,
+    recentEnquiries,
+  } =
     useMemo(() => {
       const bMap = new Map<string, { enquiries: number; billedCount: number; totalValue: number }>();
       const eMap = new Map<string, { enquiries: number; billedCount: number; totalValue: number }>();
+      const sMap = new Map<string, number>();
       let billed = 0;
       let salesTotal = 0;
 
       enquiries.forEach((enq) => {
-        const isClosed = enq.status === "closed" || enq.status === "billed";
+        const st = String(enq.status || "new").toLowerCase();
+        sMap.set(st, (sMap.get(st) || 0) + 1);
+
+        const isClosed = st === "closed" || st === "billed";
         const val = Number(enq.total || 0);
         if (isClosed) {
           billed += 1;
@@ -245,7 +276,24 @@ export default function HoDDashboard() {
         }))
         .sort((a, b) => b.totalValue - a.totalValue || b.enquiries - a.enquiries);
 
+      const statusOrder = ["new", "follow_up", "contacted", "billed", "closed", "reverted"];
+      const sRows: StatusStatRow[] = statusOrder.map((st) => {
+        const count = sMap.get(st) || 0;
+        const meta = STATUS_META[st] || { label: st, color: "#64748B" };
+        return {
+          status: st,
+          label: meta.label,
+          count,
+          pct: enquiries.length > 0 ? Math.round((count / enquiries.length) * 100) : 0,
+          color: meta.color,
+        };
+      });
+
       const conv = enquiries.length > 0 ? Math.round((billed / enquiries.length) * 100) : 0;
+
+      const sortedRecent = [...enquiries]
+        .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+        .slice(0, 6);
 
       return {
         billedCount: billed,
@@ -253,6 +301,10 @@ export default function HoDDashboard() {
         closedSalesValue: salesTotal,
         branchStats: bRows,
         executiveStats: eRows,
+        statusStats: sRows,
+        maxBranchValue: Math.max(1, ...bRows.map((r) => r.totalValue)),
+        maxExecValue: Math.max(1, ...eRows.map((r) => r.totalValue)),
+        recentEnquiries: sortedRecent,
       };
     }, [enquiries, userNameMap]);
 
@@ -361,6 +413,44 @@ export default function HoDDashboard() {
           </View>
         </View>
 
+        {/* Enquiries by Status (Graphical Bar Chart) */}
+        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.tableHeaderRow}>
+            <Ionicons name="bar-chart-outline" size={18} color={colors.primary} />
+            <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 0 }]}>
+              Enquiries by Status
+            </Text>
+          </View>
+          <View style={{ gap: 10 }}>
+            {statusStats.map((row) => (
+              <View key={row.status} style={{ gap: 4 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                    <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: row.color }} />
+                    <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>
+                      {row.label}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: colors.muted }}>
+                    {row.count} ({row.pct}%)
+                  </Text>
+                </View>
+                <View style={[styles.barTrack, { backgroundColor: colors.surfaceSubtle }]}>
+                  <View
+                    style={[
+                      styles.barFill,
+                      {
+                        width: `${row.count > 0 ? Math.max(6, row.pct) : 0}%`,
+                        backgroundColor: row.color,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+
         {/* Analytics Tables */}
         <View style={[styles.tablesWrap, isDesktop && styles.desktopTablesWrap]}>
           {/* Sales by Branch */}
@@ -394,26 +484,39 @@ export default function HoDDashboard() {
                   branchStats.map((row) => (
                     <View
                       key={row.branchName}
-                      style={[styles.tRow, { borderBottomColor: colors.border }]}
+                      style={[styles.tRowBlock, { borderBottomColor: colors.border }]}
                     >
-                      <Text
-                        style={[styles.td, { flex: 2, fontWeight: "700", color: colors.ink }]}
-                        numberOfLines={1}
-                      >
-                        {row.branchName}
-                      </Text>
-                      <Text style={[styles.td, styles.num, { color: colors.muted }]}>
-                        {row.enquiries}
-                      </Text>
-                      <Text style={[styles.td, styles.num, { color: "#10B981", fontWeight: "700" }]}>
-                        {row.billedCount}
-                      </Text>
-                      <Text style={[styles.td, styles.num, { color: colors.muted }]}>
-                        {row.conversionRate}%
-                      </Text>
-                      <Text style={[styles.td, styles.numVal, { color: colors.ink, fontWeight: "800" }]}>
-                        {formatINR(row.totalValue)}
-                      </Text>
+                      <View style={styles.tRowInner}>
+                        <Text
+                          style={[styles.td, { flex: 2, fontWeight: "700", color: colors.ink }]}
+                          numberOfLines={1}
+                        >
+                          {row.branchName}
+                        </Text>
+                        <Text style={[styles.td, styles.num, { color: colors.muted }]}>
+                          {row.enquiries}
+                        </Text>
+                        <Text style={[styles.td, styles.num, { color: "#10B981", fontWeight: "700" }]}>
+                          {row.billedCount}
+                        </Text>
+                        <Text style={[styles.td, styles.num, { color: colors.muted }]}>
+                          {row.conversionRate}%
+                        </Text>
+                        <Text style={[styles.td, styles.numVal, { color: colors.ink, fontWeight: "800" }]}>
+                          {formatINR(row.totalValue)}
+                        </Text>
+                      </View>
+                      <View style={[styles.barTrackThin, { backgroundColor: colors.surfaceSubtle }]}>
+                        <View
+                          style={[
+                            styles.barFill,
+                            {
+                              width: `${Math.max(4, Math.round((row.totalValue / maxBranchValue) * 100))}%`,
+                              backgroundColor: "#DC2626",
+                            },
+                          ]}
+                        />
+                      </View>
                     </View>
                   ))
                 )}
@@ -451,29 +554,104 @@ export default function HoDDashboard() {
                   executiveStats.map((row) => (
                     <View
                       key={row.executiveName}
-                      style={[styles.tRow, { borderBottomColor: colors.border }]}
+                      style={[styles.tRowBlock, { borderBottomColor: colors.border }]}
                     >
-                      <Text
-                        style={[styles.td, { flex: 2, fontWeight: "700", color: colors.ink }]}
-                        numberOfLines={1}
-                      >
-                        {row.executiveName}
-                      </Text>
-                      <Text style={[styles.td, styles.num, { color: colors.muted }]}>
-                        {row.enquiries}
-                      </Text>
-                      <Text style={[styles.td, styles.num, { color: "#10B981", fontWeight: "700" }]}>
-                        {row.billedCount}
-                      </Text>
-                      <Text style={[styles.td, styles.numVal, { color: colors.ink, fontWeight: "800" }]}>
-                        {formatINR(row.totalValue)}
-                      </Text>
+                      <View style={styles.tRowInner}>
+                        <Text
+                          style={[styles.td, { flex: 2, fontWeight: "700", color: colors.ink }]}
+                          numberOfLines={1}
+                        >
+                          {row.executiveName}
+                        </Text>
+                        <Text style={[styles.td, styles.num, { color: colors.muted }]}>
+                          {row.enquiries}
+                        </Text>
+                        <Text style={[styles.td, styles.num, { color: "#10B981", fontWeight: "700" }]}>
+                          {row.billedCount}
+                        </Text>
+                        <Text style={[styles.td, styles.numVal, { color: colors.ink, fontWeight: "800" }]}>
+                          {formatINR(row.totalValue)}
+                        </Text>
+                      </View>
+                      <View style={[styles.barTrackThin, { backgroundColor: colors.surfaceSubtle }]}>
+                        <View
+                          style={[
+                            styles.barFill,
+                            {
+                              width: `${Math.max(4, Math.round((row.totalValue / maxExecValue) * 100))}%`,
+                              backgroundColor: "#10B981",
+                            },
+                          ]}
+                        />
+                      </View>
                     </View>
                   ))
                 )}
               </View>
             </ScrollView>
           </View>
+        </View>
+
+        {/* Recent Enquiries */}
+        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <View style={[styles.tableHeaderRow, { marginBottom: 0 }]}>
+              <Ionicons name="time-outline" size={18} color={colors.primary} />
+              <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 0 }]}>
+                Recent Enquiries
+              </Text>
+            </View>
+            <Pressable onPress={() => router.push("/enquiries")}>
+              <Text style={{ fontSize: 12, fontWeight: "700", color: colors.primary }}>
+                View All →
+              </Text>
+            </Pressable>
+          </View>
+          {recentEnquiries.length === 0 ? (
+            <Text style={[styles.emptyText, { color: colors.muted }]}>No enquiries recorded yet.</Text>
+          ) : (
+            <View style={{ gap: 10 }}>
+              {recentEnquiries.map((enq) => {
+                const st = String(enq.status || "new").toLowerCase();
+                const meta = STATUS_META[st] || { label: st, color: "#64748B" };
+                const execLabel =
+                  enq.assignedToName ||
+                  userNameMap.get(String(enq.createdByUserId || "")) ||
+                  enq.createdByName ||
+                  "Unassigned";
+                return (
+                  <Pressable
+                    key={enq.id}
+                    onPress={() => router.push({ pathname: "/enquiry-review", params: { id: enq.id } })}
+                    style={({ pressed }) => [
+                      styles.recentRow,
+                      { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={{ fontSize: 13.5, fontWeight: "800", color: colors.ink }} numberOfLines={1}>
+                        {enq.customerName || "Customer"}
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: colors.muted }} numberOfLines={1}>
+                        {enq.vehicleName || "Mahindra"} • {enq.branchName || "Autobahn Q1"} • {execLabel}
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: "flex-end", gap: 4 }}>
+                      <Text style={{ fontSize: 13, fontWeight: "800", color: colors.ink }}>
+                        {formatINR(Number(enq.total || 0))}
+                      </Text>
+                      <View style={{ backgroundColor: `${meta.color}22`, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
+                        <Text style={{ fontSize: 10, fontWeight: "800", color: meta.color, textTransform: "uppercase" }}>
+                          {meta.label}
+                        </Text>
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
         </View>
       </Animated.ScrollView>
 
@@ -624,6 +802,37 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 11,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tRowBlock: {
+    paddingVertical: 10,
+    gap: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tRowInner: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  barTrack: {
+    height: 8,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  barTrackThin: {
+    height: 5,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  barFill: {
+    height: "100%",
+    borderRadius: 999,
+  },
+  recentRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   td: {
     fontSize: 12.5,

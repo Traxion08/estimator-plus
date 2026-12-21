@@ -63,6 +63,13 @@ export default function AdminUsers() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<UserRole>("user");
+  const [useCustomRole, setUseCustomRole] = useState(false);
+  const [customRoleName, setCustomRoleName] = useState("");
+  const [newCanViewEnquiries, setNewCanViewEnquiries] = useState(true);
+  const [newCanViewReports, setNewCanViewReports] = useState(false);
+  const [newCanViewUsers, setNewCanViewUsers] = useState(false);
+  const [newCanManagePrices, setNewCanManagePrices] = useState(false);
+  const [newCanManageStock, setNewCanManageStock] = useState(false);
   const [branchId, setBranchId] = useState<string | null>("b1");
 
   // Edit User State
@@ -108,26 +115,38 @@ export default function AdminUsers() {
       return;
     }
 
+    const resolvedRole = (
+      useCustomRole ? customRoleName.trim().toLowerCase().replace(/\s+/g, "_") : role
+    ) as UserRole;
+    if (!resolvedRole) {
+      customAlert("Role Required", "Please enter a name for the custom role.", undefined, "warning");
+      return;
+    }
+
     const isLeadRole = role === "admin" || role === "hod" || role === "manager";
     const newUser: AppUser = {
       id: `usr-${Date.now().toString().slice(-6)}`,
       name: name.trim(),
       email: email.trim().toLowerCase(),
       password,
-      role,
+      role: resolvedRole,
       branchId: branchId || null,
       active: true,
-      canViewEnquiries: true,
-      canViewReports: isLeadRole,
-      canViewUsers: role === "hod",
-      canManageAccessoryPrices: role === "admin" || role === "hod",
-      canManageStock: isLeadRole
+      canViewEnquiries: useCustomRole ? newCanViewEnquiries : true,
+      canViewReports: useCustomRole ? newCanViewReports : isLeadRole,
+      canViewUsers: useCustomRole ? newCanViewUsers : role === "hod",
+      canManageAccessoryPrices: useCustomRole
+        ? newCanManagePrices
+        : role === "admin" || role === "hod",
+      canManageStock: useCustomRole ? newCanManageStock : isLeadRole
     };
 
     await saveUser(newUser);
     setName("");
     setEmail("");
     setPassword("");
+    setUseCustomRole(false);
+    setCustomRoleName("");
     setShowAddForm(false);
     await refresh();
     customAlert("Account Created", `${newUser.name} has been successfully assigned to staff roster.`, undefined, "success");
@@ -457,11 +476,14 @@ export default function AdminUsers() {
                       style={[
                         styles.roleChip,
                         { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
-                        role === r && { backgroundColor: colors.primary, borderColor: colors.primary }
+                        !useCustomRole && role === r && { backgroundColor: colors.primary, borderColor: colors.primary }
                       ]}
-                      onPress={() => setRole(r)}
+                      onPress={() => {
+                        setUseCustomRole(false);
+                        setRole(r);
+                      }}
                     >
-                      <Text style={[styles.roleChipText, { color: role === r ? "#FFFFFF" : colors.ink }]}>
+                      <Text style={[styles.roleChipText, { color: !useCustomRole && role === r ? "#FFFFFF" : colors.ink }]}>
                         {r === "hod"
                           ? "HOD"
                           : r === "manager"
@@ -472,7 +494,69 @@ export default function AdminUsers() {
                       </Text>
                     </Pressable>
                   ))}
+                  <Pressable
+                    style={[
+                      styles.roleChip,
+                      { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+                      useCustomRole && { backgroundColor: colors.primary, borderColor: colors.primary }
+                    ]}
+                    onPress={() => setUseCustomRole(true)}
+                  >
+                    <Text style={[styles.roleChipText, { color: useCustomRole ? "#FFFFFF" : colors.ink }]}>
+                      + Custom Role
+                    </Text>
+                  </Pressable>
                 </View>
+
+                {useCustomRole && (
+                  <View style={{ marginTop: 10, gap: 10 }}>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          borderColor: colors.border,
+                          backgroundColor: colors.surfaceSubtle,
+                          color: colors.ink
+                        }
+                      ]}
+                      placeholder="Custom role name (e.g. regional_head, auditor)"
+                      placeholderTextColor={colors.muted}
+                      value={customRoleName}
+                      onChangeText={setCustomRoleName}
+                    />
+                    <View
+                      style={{
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        borderRadius: 12,
+                        padding: 12,
+                        gap: 8,
+                        backgroundColor: colors.surfaceSubtle
+                      }}
+                    >
+                      <Text style={[styles.permTitle, { color: colors.muted }]}>
+                        CUSTOM ROLE VISIBILITY / AUTHORIZATION
+                      </Text>
+                      {[
+                        { label: "Customer Enquiries", value: newCanViewEnquiries, set: setNewCanViewEnquiries },
+                        { label: "Analytics & Reports", value: newCanViewReports, set: setNewCanViewReports },
+                        { label: "User Directory (Read)", value: newCanViewUsers, set: setNewCanViewUsers },
+                        { label: "Accessory Pricing", value: newCanManagePrices, set: setNewCanManagePrices },
+                        { label: "Warehouse Stock", value: newCanManageStock, set: setNewCanManageStock }
+                      ].map(opt => (
+                        <View key={opt.label} style={styles.permRow}>
+                          <Text style={[styles.permLabel, { color: colors.ink }]}>{opt.label}</Text>
+                          <Switch
+                            value={opt.value}
+                            onValueChange={opt.set}
+                            trackColor={{ false: colors.border, true: colors.primary }}
+                            thumbColor="#FFFFFF"
+                          />
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
               </View>
 
               {/* Branch / Location Assignment */}

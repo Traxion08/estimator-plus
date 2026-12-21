@@ -660,7 +660,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 10
   },
-  searchInput: { flex: 1, fontSize: 13 },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    ...Platform.select({
+      web: { outlineStyle: "none" as any }
+    })
+  },
   segmentScroll: { flexDirection: "row", marginBottom: 14 },
   segmentChip: {
     paddingHorizontal: 14,
