@@ -2,7 +2,7 @@ import http from "node:http";
 import { Readable } from "node:stream";
 
 const APK_URL =
-  "https://expo.dev/artifacts/eas/HWCzg0y3a5_fQ8lIKGqMTfaCX8QEAcl-ozX7f_jITfQ.apk";
+  "https://expo.dev/artifacts/eas/sFJzcB-oLorGiRbzdgxdIVXh6GK2Js3mEe0-scqeRQo.apk";
 
 const server = http.createServer(async (req, res) => {
   try {
