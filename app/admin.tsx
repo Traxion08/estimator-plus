@@ -93,6 +93,29 @@ export default function Admin() {
               Manage genuine vehicle compatibility, pricing structures, warehouse inventory, staff roles, and quotation reporting.
             </Text>
 
+            <Pressable
+              onPress={() => router.push("/team-hub")}
+              style={({ pressed }) => [
+                {
+                  marginTop: 10,
+                  alignSelf: "flex-start",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 10,
+                  backgroundColor: colors.primary
+                },
+                pressed && { opacity: 0.85 }
+              ]}
+            >
+              <Ionicons name="megaphone-outline" size={15} color="#FFFFFF" />
+              <Text style={{ color: "#FFFFFF", fontSize: 12.5, fontWeight: "700" }}>
+                Tasks, Broadcasts &amp; Notifications
+              </Text>
+            </Pressable>
+
             {isSuperAdmin && (
               <Pressable
                 style={({ pressed }) => [

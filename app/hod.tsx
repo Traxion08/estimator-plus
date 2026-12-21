@@ -333,17 +333,30 @@ export default function HoDDashboard() {
               <Ionicons name="shield-checkmark" size={13} color={colors.primary} />
               <Text style={[styles.badgeText, { color: colors.primary }]}>HOD CONSOLE</Text>
             </View>
-            <Pressable
-              onPress={loadAll}
-              style={({ pressed }) => [
-                styles.refreshBtn,
-                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                pressed && { opacity: 0.8 },
-              ]}
-            >
-              <Ionicons name="refresh" size={15} color={colors.ink} />
-              <Text style={[styles.refreshText, { color: colors.ink }]}>Refresh</Text>
-            </Pressable>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Pressable
+                onPress={() => router.push("/team-hub")}
+                style={({ pressed }) => [
+                  styles.refreshBtn,
+                  { backgroundColor: colors.primary, borderColor: colors.primary },
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons name="megaphone-outline" size={14} color="#FFFFFF" />
+                <Text style={[styles.refreshText, { color: "#FFFFFF" }]}>Tasks &amp; Alerts</Text>
+              </Pressable>
+              <Pressable
+                onPress={loadAll}
+                style={({ pressed }) => [
+                  styles.refreshBtn,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <Ionicons name="refresh" size={15} color={colors.ink} />
+                <Text style={[styles.refreshText, { color: colors.ink }]}>Refresh</Text>
+              </Pressable>
+            </View>
           </View>
           <Text style={[styles.bannerTitle, { color: colors.ink }]}>
             HoD Sales &amp; Operations Dashboard
