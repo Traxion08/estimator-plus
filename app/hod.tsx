@@ -1,0 +1,644 @@
+import { useEffect, useMemo, useState } from "react";
+import { router } from "expo-router";
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import {
+  AppUser,
+  Branch,
+  CustomerEnquiry,
+  loadBranches,
+  loadEnquiries,
+  loadSession,
+  loadStock,
+  loadUsers,
+  subscribeToRealtime,
+} from "../data/store";
+import { useTheme } from "../lib/Theme";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
+import { BottomBar } from "../lib/BottomBar";
+import { LoadingScreen } from "../lib/LoadingScreen";
+import { formatINR } from "../lib/QuotationPdf";
+
+interface BranchStatRow {
+  branchName: string;
+  enquiries: number;
+  billedCount: number;
+  conversionRate: number;
+  totalValue: number;
+}
+
+interface ExecutiveStatRow {
+  executiveName: string;
+  enquiries: number;
+  billedCount: number;
+  totalValue: number;
+}
+
+const HOD_MODULES: {
+  key: string;
+  label: string;
+  sub: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  route: string;
+  color: string;
+}[] = [
+  {
+    key: "dashboard",
+    label: "Dashboard",
+    sub: "Sales & branch KPIs",
+    icon: "grid-outline",
+    route: "/hod",
+    color: "#DC2626",
+  },
+  {
+    key: "enquiries",
+    label: "Enquiries",
+    sub: "Customer pipeline",
+    icon: "chatbubbles-outline",
+    route: "/enquiries",
+    color: "#3B82F6",
+  },
+  {
+    key: "users",
+    label: "Users",
+    sub: "Team directory",
+    icon: "people-outline",
+    route: "/admin-users",
+    color: "#10B981",
+  },
+  {
+    key: "branches",
+    label: "Branches",
+    sub: "Showroom hubs",
+    icon: "location-outline",
+    route: "/admin-branches",
+    color: "#8B5CF6",
+  },
+  {
+    key: "inventory",
+    label: "Inventory",
+    sub: "Physical stock",
+    icon: "cube-outline",
+    route: "/admin-stock",
+    color: "#F59E0B",
+  },
+  {
+    key: "assets",
+    label: "Assets",
+    sub: "Dealership assets",
+    icon: "layers-outline",
+    route: "/admin-assets",
+    color: "#06B6D4",
+  },
+  {
+    key: "locations",
+    label: "Locations",
+    sub: "Storage & branches",
+    icon: "business-outline",
+    route: "/admin-branches",
+    color: "#EC4899",
+  },
+  {
+    key: "transactions",
+    label: "Transactions",
+    sub: "Reports & billing",
+    icon: "swap-horizontal-outline",
+    route: "/admin-reports",
+    color: "#14B8A6",
+  },
+  {
+    key: "vehicles",
+    label: "Vehicles",
+    sub: "Model catalog",
+    icon: "car-sport-outline",
+    route: "/admin-vehicles",
+    color: "#6366F1",
+  },
+];
+
+export default function HoDDashboard() {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
+  const isTablet = width >= 640;
+
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [authorized, setAuthorized] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [enquiries, setEnquiries] = useState<CustomerEnquiry[]>([]);
+  const [users, setUsers] = useState<AppUser[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [stockTotal, setStockTotal] = useState(0);
+
+  const loadAll = async () => {
+    try {
+      const [enq, usr, br, stk] = await Promise.all([
+        loadEnquiries(),
+        loadUsers(),
+        loadBranches(),
+        loadStock(),
+      ]);
+      setEnquiries(enq);
+      setUsers(usr);
+      setBranches(br);
+      setStockTotal(stk.reduce((sum, s) => sum + (s.quantity || 0), 0));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadSession().then((session) => {
+      if (!session) {
+        router.replace("/login");
+        return;
+      }
+      if (session.role !== "hod" && session.role !== "super_admin") {
+        router.replace("/");
+        return;
+      }
+      setUser(session);
+      setAuthorized(true);
+      loadAll();
+    });
+
+    const unsubscribe = subscribeToRealtime((table) => {
+      if (table === "enquiries") loadEnquiries().then(setEnquiries);
+      if (table === "stock_records")
+        loadStock().then((stk) =>
+          setStockTotal(stk.reduce((sum, s) => sum + (s.quantity || 0), 0))
+        );
+      if (table === "branches") loadBranches().then(setBranches);
+      if (table === "app_users") loadUsers().then(setUsers);
+    });
+    return unsubscribe;
+  }, []);
+
+  const userNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    users.forEach((u) => {
+      if (u.id && u.name) map.set(String(u.id), u.name);
+    });
+    return map;
+  }, [users]);
+
+  const { billedCount, conversionRate, closedSalesValue, branchStats, executiveStats } =
+    useMemo(() => {
+      const bMap = new Map<string, { enquiries: number; billedCount: number; totalValue: number }>();
+      const eMap = new Map<string, { enquiries: number; billedCount: number; totalValue: number }>();
+      let billed = 0;
+      let salesTotal = 0;
+
+      enquiries.forEach((enq) => {
+        const isClosed = enq.status === "closed" || enq.status === "billed";
+        const val = Number(enq.total || 0);
+        if (isClosed) {
+          billed += 1;
+          salesTotal += val;
+        }
+
+        const bKey = enq.branchName || "Autobahn Q1";
+        const bPrev = bMap.get(bKey) || { enquiries: 0, billedCount: 0, totalValue: 0 };
+        bMap.set(bKey, {
+          enquiries: bPrev.enquiries + 1,
+          billedCount: bPrev.billedCount + (isClosed ? 1 : 0),
+          totalValue: bPrev.totalValue + val,
+        });
+
+        const execKey =
+          enq.assignedToName ||
+          userNameMap.get(String(enq.createdByUserId || "")) ||
+          enq.createdByName ||
+          "Unassigned";
+        const ePrev = eMap.get(execKey) || { enquiries: 0, billedCount: 0, totalValue: 0 };
+        eMap.set(execKey, {
+          enquiries: ePrev.enquiries + 1,
+          billedCount: ePrev.billedCount + (isClosed ? 1 : 0),
+          totalValue: ePrev.totalValue + val,
+        });
+      });
+
+      const bRows: BranchStatRow[] = Array.from(bMap.entries())
+        .map(([branchName, row]) => ({
+          branchName,
+          enquiries: row.enquiries,
+          billedCount: row.billedCount,
+          conversionRate: row.enquiries > 0 ? Math.round((row.billedCount / row.enquiries) * 100) : 0,
+          totalValue: row.totalValue,
+        }))
+        .sort((a, b) => b.totalValue - a.totalValue || b.enquiries - a.enquiries);
+
+      const eRows: ExecutiveStatRow[] = Array.from(eMap.entries())
+        .map(([executiveName, row]) => ({
+          executiveName,
+          enquiries: row.enquiries,
+          billedCount: row.billedCount,
+          totalValue: row.totalValue,
+        }))
+        .sort((a, b) => b.totalValue - a.totalValue || b.enquiries - a.enquiries);
+
+      const conv = enquiries.length > 0 ? Math.round((billed / enquiries.length) * 100) : 0;
+
+      return {
+        billedCount: billed,
+        conversionRate: conv,
+        closedSalesValue: salesTotal,
+        branchStats: bRows,
+        executiveStats: eRows,
+      };
+    }, [enquiries, userNameMap]);
+
+  if (!authorized || loading) {
+    return <LoadingScreen message="Loading HoD Dashboard..." />;
+  }
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Navbar user={user} title="HoD Dashboard" scrollY={scrollY} />
+
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[
+          styles.scrollContent,
+          !isDesktop && { paddingTop: headerSpacer, paddingBottom: 108 },
+          isDesktop && styles.desktopContent,
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header Banner */}
+        <View style={[styles.banner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.bannerTop}>
+            <View style={[styles.badge, { backgroundColor: colors.softPrimary }]}>
+              <Ionicons name="shield-checkmark" size={13} color={colors.primary} />
+              <Text style={[styles.badgeText, { color: colors.primary }]}>HOD CONSOLE</Text>
+            </View>
+            <Pressable
+              onPress={loadAll}
+              style={({ pressed }) => [
+                styles.refreshBtn,
+                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <Ionicons name="refresh" size={15} color={colors.ink} />
+              <Text style={[styles.refreshText, { color: colors.ink }]}>Refresh</Text>
+            </Pressable>
+          </View>
+          <Text style={[styles.bannerTitle, { color: colors.ink }]}>
+            HoD Sales &amp; Operations Dashboard
+          </Text>
+          <Text style={[styles.bannerSub, { color: colors.muted }]}>
+            Welcome, {user?.name || "Head of Department"} &bull; {branches.length} Branches &bull;{" "}
+            {users.length} Staff &bull; {stockTotal} Stock Units
+          </Text>
+        </View>
+
+        {/* KPI Cards */}
+        <View style={styles.kpiGrid}>
+          <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.kpiLabel, { color: colors.muted }]}>TOTAL ENQUIRIES</Text>
+            <Text style={[styles.kpiValue, { color: colors.ink }]}>{enquiries.length}</Text>
+          </View>
+          <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.kpiLabel, { color: colors.muted }]}>CLOSED / BILLED</Text>
+            <Text style={[styles.kpiValue, { color: "#10B981" }]}>{billedCount}</Text>
+          </View>
+          <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.kpiLabel, { color: colors.muted }]}>CONVERSION RATE</Text>
+            <Text style={[styles.kpiValue, { color: "#F59E0B" }]}>{conversionRate}%</Text>
+          </View>
+          <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.kpiLabel, { color: colors.muted }]}>CLOSED SALES</Text>
+            <Text style={[styles.kpiValue, { color: colors.primary }]}>
+              {formatINR(closedSalesValue)}
+            </Text>
+          </View>
+        </View>
+
+        {/* 9 HoD Modules Launcher */}
+        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.sectionTitle, { color: colors.ink }]}>HoD Modules</Text>
+          <View style={styles.moduleGrid}>
+            {HOD_MODULES.map((mod) => {
+              const isActive = mod.key === "dashboard";
+              return (
+                <Pressable
+                  key={mod.key}
+                  onPress={() => {
+                    if (!isActive) router.push(mod.route as any);
+                  }}
+                  style={({ pressed }) => [
+                    styles.moduleTile,
+                    isTablet ? { width: "31.5%" } : { width: "47.5%" },
+                    {
+                      backgroundColor: isActive ? colors.softPrimary : colors.surfaceSubtle,
+                      borderColor: isActive ? colors.primary : colors.border,
+                    },
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <View style={[styles.moduleIcon, { backgroundColor: `${mod.color}20` }]}>
+                    <Ionicons name={mod.icon} size={20} color={mod.color} />
+                  </View>
+                  <Text style={[styles.moduleLabel, { color: colors.ink }]} numberOfLines={1}>
+                    {mod.label}
+                  </Text>
+                  <Text style={[styles.moduleSub, { color: colors.muted }]} numberOfLines={1}>
+                    {mod.sub}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Analytics Tables */}
+        <View style={[styles.tablesWrap, isDesktop && styles.desktopTablesWrap]}>
+          {/* Sales by Branch */}
+          <View
+            style={[
+              styles.sectionCard,
+              isDesktop && { flex: 1 },
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.tableHeaderRow}>
+              <Ionicons name="business-outline" size={18} color={colors.primary} />
+              <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 0 }]}>
+                Sales by Branch
+              </Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={{ minWidth: 380, width: "100%" }}>
+                <View style={[styles.tHead, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.th, { flex: 2, color: colors.muted }]}>BRANCH</Text>
+                  <Text style={[styles.th, styles.num, { color: colors.muted }]}>ENQ</Text>
+                  <Text style={[styles.th, styles.num, { color: colors.muted }]}>SALES</Text>
+                  <Text style={[styles.th, styles.num, { color: colors.muted }]}>CONV.</Text>
+                  <Text style={[styles.th, styles.numVal, { color: colors.muted }]}>VALUE</Text>
+                </View>
+                {branchStats.length === 0 ? (
+                  <Text style={[styles.emptyText, { color: colors.muted }]}>
+                    No branch sales data yet.
+                  </Text>
+                ) : (
+                  branchStats.map((row) => (
+                    <View
+                      key={row.branchName}
+                      style={[styles.tRow, { borderBottomColor: colors.border }]}
+                    >
+                      <Text
+                        style={[styles.td, { flex: 2, fontWeight: "700", color: colors.ink }]}
+                        numberOfLines={1}
+                      >
+                        {row.branchName}
+                      </Text>
+                      <Text style={[styles.td, styles.num, { color: colors.muted }]}>
+                        {row.enquiries}
+                      </Text>
+                      <Text style={[styles.td, styles.num, { color: "#10B981", fontWeight: "700" }]}>
+                        {row.billedCount}
+                      </Text>
+                      <Text style={[styles.td, styles.num, { color: colors.muted }]}>
+                        {row.conversionRate}%
+                      </Text>
+                      <Text style={[styles.td, styles.numVal, { color: colors.ink, fontWeight: "800" }]}>
+                        {formatINR(row.totalValue)}
+                      </Text>
+                    </View>
+                  ))
+                )}
+              </View>
+            </ScrollView>
+          </View>
+
+          {/* Sales by Executive */}
+          <View
+            style={[
+              styles.sectionCard,
+              isDesktop && { flex: 1 },
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.tableHeaderRow}>
+              <Ionicons name="person-outline" size={18} color={colors.primary} />
+              <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 0 }]}>
+                Sales by Executive
+              </Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={{ minWidth: 340, width: "100%" }}>
+                <View style={[styles.tHead, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.th, { flex: 2, color: colors.muted }]}>EXECUTIVE</Text>
+                  <Text style={[styles.th, styles.num, { color: colors.muted }]}>ENQ</Text>
+                  <Text style={[styles.th, styles.num, { color: colors.muted }]}>CLOSED</Text>
+                  <Text style={[styles.th, styles.numVal, { color: colors.muted }]}>VALUE</Text>
+                </View>
+                {executiveStats.length === 0 ? (
+                  <Text style={[styles.emptyText, { color: colors.muted }]}>
+                    No executive sales data yet.
+                  </Text>
+                ) : (
+                  executiveStats.map((row) => (
+                    <View
+                      key={row.executiveName}
+                      style={[styles.tRow, { borderBottomColor: colors.border }]}
+                    >
+                      <Text
+                        style={[styles.td, { flex: 2, fontWeight: "700", color: colors.ink }]}
+                        numberOfLines={1}
+                      >
+                        {row.executiveName}
+                      </Text>
+                      <Text style={[styles.td, styles.num, { color: colors.muted }]}>
+                        {row.enquiries}
+                      </Text>
+                      <Text style={[styles.td, styles.num, { color: "#10B981", fontWeight: "700" }]}>
+                        {row.billedCount}
+                      </Text>
+                      <Text style={[styles.td, styles.numVal, { color: colors.ink, fontWeight: "800" }]}>
+                        {formatINR(row.totalValue)}
+                      </Text>
+                    </View>
+                  ))
+                )}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Animated.ScrollView>
+
+      <BottomBar user={user} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  scrollContent: {
+    padding: 16,
+    gap: 16,
+    paddingBottom: 80,
+  },
+  desktopContent: {
+    maxWidth: 1200,
+    width: "100%",
+    alignSelf: "center",
+    padding: 24,
+  },
+  banner: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+    gap: 8,
+  },
+  bannerTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+  },
+  refreshBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  refreshText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  bannerTitle: {
+    fontSize: 22,
+    fontWeight: "900",
+  },
+  bannerSub: {
+    fontSize: 13,
+  },
+  kpiGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+  },
+  kpiCard: {
+    flexGrow: 1,
+    minWidth: 150,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+  },
+  kpiLabel: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+  },
+  kpiValue: {
+    fontSize: 24,
+    fontWeight: "900",
+    marginTop: 6,
+  },
+  sectionCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
+  },
+  sectionTitle: {
+    fontSize: 15.5,
+    fontWeight: "800",
+    marginBottom: 12,
+  },
+  moduleGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  moduleTile: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    gap: 6,
+  },
+  moduleIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  moduleLabel: {
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  moduleSub: {
+    fontSize: 11.5,
+  },
+  tablesWrap: {
+    flexDirection: "column",
+    gap: 16,
+  },
+  desktopTablesWrap: {
+    flexDirection: "row",
+  },
+  tableHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
+  },
+  tHead: {
+    flexDirection: "row",
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
+  th: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  tRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 11,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  td: {
+    fontSize: 12.5,
+  },
+  num: {
+    width: 58,
+    textAlign: "right",
+  },
+  numVal: {
+    width: 96,
+    textAlign: "right",
+  },
+  emptyText: {
+    paddingVertical: 18,
+    textAlign: "center",
+    fontSize: 13,
+  },
+});

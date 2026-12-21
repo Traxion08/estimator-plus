@@ -30,7 +30,9 @@ export default function Layout() {
     if (session === undefined) return;
     const isPublicRoute = pathname === "/login" || pathname === "/download";
     if (!session && !isPublicRoute) router.replace("/login");
-    if (session && pathname === "/login") router.replace("/");
+    if (session && pathname === "/login") {
+      router.replace(session.role === "hod" ? "/hod" : "/");
+    }
   }, [session, pathname]);
 
   // Real-time staff presence heartbeat

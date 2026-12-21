@@ -134,7 +134,7 @@ export default function Login() {
         );
         return;
       }
-      router.replace("/");
+      router.replace(user.role === "hod" ? "/hod" : "/");
     } catch {
       setBusy(false);
       setAuthenticatingSplash(false);
