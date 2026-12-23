@@ -95,8 +95,130 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
 
   const isSuperAdmin = user?.role === "super_admin";
 
-  const tabs = useMemo(
-    () => [
+  const tabs = useMemo<
+    {
+      label: string;
+      route: string;
+      iconOutline: keyof typeof Ionicons.glyphMap;
+      iconActive: keyof typeof Ionicons.glyphMap;
+      badge?: number;
+    }[]
+  >(() => {
+    const r = user?.role;
+
+    if (r === "qc") {
+      return [
+        {
+          label: "QC Orders",
+          route: "/qc",
+          iconOutline: "checkmark-done-circle-outline" as const,
+          iconActive: "checkmark-done-circle" as const
+        },
+        {
+          label: "Alerts",
+          route: "/team-hub",
+          iconOutline: "notifications-outline" as const,
+          iconActive: "notifications" as const
+        }
+      ];
+    }
+
+    if (r === "store_incharge") {
+      return [
+        {
+          label: "Billing",
+          route: "/store-incharge",
+          iconOutline: "receipt-outline" as const,
+          iconActive: "receipt" as const
+        },
+        {
+          label: "Stock & Assets",
+          route: "/admin-assets",
+          iconOutline: "cube-outline" as const,
+          iconActive: "cube" as const
+        },
+        {
+          label: "Alerts",
+          route: "/team-hub",
+          iconOutline: "notifications-outline" as const,
+          iconActive: "notifications" as const
+        }
+      ];
+    }
+
+    if (r === "hod") {
+      return [
+        {
+          label: "HoD",
+          route: "/hod",
+          iconOutline: "grid-outline" as const,
+          iconActive: "grid" as const
+        },
+        {
+          label: "Enquiries",
+          route: "/enquiries",
+          iconOutline: "document-text-outline" as const,
+          iconActive: "document-text" as const,
+          badge: enquiriesBadge
+        },
+        {
+          label: "Stock & Assets",
+          route: "/admin-assets",
+          iconOutline: "cube-outline" as const,
+          iconActive: "cube" as const
+        },
+        {
+          label: "Approvals",
+          route: "/parts-edit",
+          iconOutline: "create-outline" as const,
+          iconActive: "create" as const
+        },
+        {
+          label: "Alerts",
+          route: "/team-hub",
+          iconOutline: "notifications-outline" as const,
+          iconActive: "notifications" as const
+        }
+      ];
+    }
+
+    if (r === "manager" || r === "admin") {
+      return [
+        {
+          label: "Home",
+          route: "/",
+          iconOutline: "home-outline" as const,
+          iconActive: "home" as const
+        },
+        {
+          label: "Enquiries",
+          route: "/enquiries",
+          iconOutline: "document-text-outline" as const,
+          iconActive: "document-text" as const,
+          badge: enquiriesBadge
+        },
+        {
+          label: "QC",
+          route: "/qc",
+          iconOutline: "checkmark-done-circle-outline" as const,
+          iconActive: "checkmark-done-circle" as const
+        },
+        {
+          label: "Billing",
+          route: "/store-incharge",
+          iconOutline: "receipt-outline" as const,
+          iconActive: "receipt" as const
+        },
+        {
+          label: "Stock & Assets",
+          route: "/admin-assets",
+          iconOutline: "cube-outline" as const,
+          iconActive: "cube" as const
+        }
+      ];
+    }
+
+    return [
       {
         label: "Home",
         route: "/",
@@ -140,9 +262,8 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
             }
           ]
         : [])
-    ],
-    [canAccessAdmin, canAccessEnquiries, canAccessStock, enquiriesBadge]
-  );
+    ];
+  }, [user?.role, canAccessAdmin, canAccessEnquiries, canAccessStock, enquiriesBadge]);
 
   // Google-Drive-style vertical Speed Dial pills (top -> bottom ascending from "+")
   const speedDialActions = useMemo<SpeedDialAction[]>(() => {

@@ -30,6 +30,8 @@ import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { formatINR } from "../lib/QuotationPdf";
+import { submitPartsEditRequest } from "../data/partsEditRequests";
+import { sendTeamMessage } from "../data/teamHub";
 
 const SEGMENTS = ["All", "Passenger", "Commercial", "EV", "X-MART"] as const;
 const CATEGORIES = ["Interior", "Exterior", "Electronics", "Protection", "Styling", "Car Care", "Spare Parts", "Other"];
@@ -155,13 +157,80 @@ export default function AdminAssets() {
 
   const handleSaveAsset = async () => {
     if (!name.trim() || !code.trim()) {
-      customAlert("Validation Error", "Please provide asset name and SKU code.");
+      customAlert("Validation Error", "Please provide part description and part number.");
       return;
     }
 
     const qty = parseInt(quantity, 10) || 0;
     const price = parseFloat(unitPrice) || 0;
     const gst = parseFloat(gstPercent) || 18;
+    const isApprover = user?.role === "hod" || user?.role === "super_admin";
+
+    // Edits by non-HoD / non-Super-Admin must go through Manager & HoD approval
+    if (editingAsset && !isApprover) {
+      const changes: { field: string; oldVal: string; newVal: string }[] = [];
+      if (name.trim() !== editingAsset.name)
+        changes.push({ field: "Part Description", oldVal: editingAsset.name, newVal: name.trim() });
+      if (code.trim() !== editingAsset.code)
+        changes.push({ field: "Part Number", oldVal: editingAsset.code, newVal: code.trim() });
+      if (category !== editingAsset.category)
+        changes.push({ field: "Category", oldVal: editingAsset.category, newVal: category });
+      if (segment !== (editingAsset.segment || "Passenger"))
+        changes.push({ field: "Segment", oldVal: editingAsset.segment || "Passenger", newVal: segment });
+      if (qty !== editingAsset.quantity)
+        changes.push({ field: "Quantity", oldVal: String(editingAsset.quantity), newVal: String(qty) });
+      if (price !== editingAsset.unitPrice)
+        changes.push({ field: "Price", oldVal: String(editingAsset.unitPrice), newVal: String(price) });
+      if (gst !== (editingAsset.gstPercent || 18))
+        changes.push({ field: "GST %", oldVal: String(editingAsset.gstPercent || 18), newVal: String(gst) });
+      if (description.trim() !== (editingAsset.description || ""))
+        changes.push({ field: "Description", oldVal: editingAsset.description || "—", newVal: description.trim() || "—" });
+
+      if (changes.length === 0) {
+        setShowModal(false);
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const summary = changes.map(c => `${c.field}: ${c.oldVal} → ${c.newVal}`).join(" | ");
+      for (const ch of changes) {
+        await submitPartsEditRequest({
+          id: `PER-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5)}`,
+          partId: editingAsset.id,
+          partNumber: editingAsset.code,
+          partDescription: editingAsset.name,
+          fieldChanged: ch.field,
+          oldValue: ch.oldVal,
+          newValue: ch.newVal,
+          requestedById: user?.id || "staff",
+          requestedByName: user?.name || "Staff",
+          requestedByRole: user?.role || "user",
+          status: "pending",
+          createdAt: now
+        });
+      }
+
+      await sendTeamMessage({
+        id: `MSG-${Date.now().toString().slice(-6)}`,
+        title: `Stock Edit Approval: ${editingAsset.name} (${editingAsset.code})`,
+        body: `By ${user?.name || "Staff"} (${user?.role || "user"}): ${summary}. Approve/Reject in Parts Edit Approvals.`,
+        audience: "manager",
+        senderId: user?.id || "staff",
+        senderName: user?.name || "Staff",
+        senderRole: user?.role || "user",
+        priority: "urgent",
+        createdAt: now
+      });
+
+      setShowModal(false);
+      customAlert(
+        "Sent for Approval",
+        `${changes.length} change(s) sent with full details to Manager & HoD. Live stock updates once approved.`,
+        undefined,
+        "success"
+      );
+      return;
+    }
 
     const toSave: Asset = {
       id: editingAsset ? editingAsset.id : generateId("ast"),
@@ -185,6 +254,57 @@ export default function AdminAssets() {
   };
 
   const handleDelete = (id: string, assetName: string) => {
+    const isApprover = user?.role === "hod" || user?.role === "super_admin";
+    const targetAsset = assets.find(a => a.id === id);
+
+    if (!isApprover) {
+      showConfirm(
+        "Request Stock Deletion",
+        `Send a delete request for ${assetName} to Manager & HoD for approval? Live stock will only be removed once approved.`,
+        async () => {
+          const now = new Date().toISOString();
+          const snapshot = targetAsset
+            ? `Code: ${targetAsset.code}, Cat: ${targetAsset.category}, Qty: ${targetAsset.quantity}, Price: ₹${targetAsset.unitPrice}, GST: ${targetAsset.gstPercent}%`
+            : assetName;
+          await submitPartsEditRequest({
+            id: `DEL-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5)}`,
+            partId: id,
+            partNumber: targetAsset?.code || id,
+            partDescription: assetName,
+            fieldChanged: "DELETE ITEM",
+            oldValue: snapshot,
+            newValue: "DELETE",
+            requestedById: user?.id || "staff",
+            requestedByName: user?.name || "Staff",
+            requestedByRole: user?.role || "user",
+            status: "pending",
+            createdAt: now
+          });
+          await sendTeamMessage({
+            id: `MSG-${Date.now().toString().slice(-6)}`,
+            title: `Delete Approval Needed: ${assetName}`,
+            body: `${user?.name || "Staff"} (${user?.role || "user"}) requested to DELETE ${assetName} [${snapshot}]. Review in Parts Edit Approvals.`,
+            audience: "manager",
+            senderId: user?.id || "staff",
+            senderName: user?.name || "Staff",
+            senderRole: user?.role || "user",
+            priority: "urgent",
+            createdAt: now
+          });
+          customAlert(
+            "Delete Request Sent",
+            `Full details for ${assetName} sent to Manager & HoD for approval.`,
+            undefined,
+            "success"
+          );
+        },
+        undefined,
+        "Send Request",
+        true
+      );
+      return;
+    }
+
     showConfirm(
       "Confirm Delete",
       `Are you sure you want to remove ${assetName} from your stock catalogue?`,

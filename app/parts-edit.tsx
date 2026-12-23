@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppUser, loadSession } from "../data/store";
-import { loadAssets, saveAsset } from "../data/stockManagement";
+import { deleteAsset, loadAssets, saveAsset } from "../data/stockManagement";
 import {
   PartsEditRequest,
   loadPartsEditRequests,
@@ -73,22 +73,28 @@ export default function PartsEditModule() {
       user?.name || "HoD"
     );
 
-    // When approved, reflect the edited data onto the live product in Assets
+    // When approved, reflect the edited data (or deletion) onto the live product in Assets
     if (decision === "approved" && req.partId) {
       try {
-        const allAssets = await loadAssets();
-        const target = allAssets.find((a) => String(a.id) === String(req.partId));
-        if (target) {
-          const next = { ...target };
-          const field = req.fieldChanged.toLowerCase();
-          if (field.includes("price")) next.unitPrice = Number(req.newValue) || next.unitPrice;
-          else if (field.includes("qty") || field.includes("quantity")) next.quantity = Number(req.newValue) || next.quantity;
-          else if (field.includes("gst")) next.gstPercent = Number(req.newValue) || next.gstPercent;
-          else if (field.includes("description") || field.includes("name")) next.name = req.newValue;
-          else if (field.includes("number") || field.includes("code")) next.code = req.newValue;
-          else if (field.includes("brand")) next.brand = req.newValue;
-          else if (field.includes("category")) next.category = req.newValue;
-          await saveAsset(next);
+        const field = req.fieldChanged.toLowerCase();
+        if (field.includes("delete")) {
+          await deleteAsset(req.partId);
+        } else {
+          const allAssets = await loadAssets();
+          const target = allAssets.find((a) => String(a.id) === String(req.partId));
+          if (target) {
+            const next = { ...target };
+            if (field.includes("price")) next.unitPrice = Number(req.newValue) || next.unitPrice;
+            else if (field.includes("qty") || field.includes("quantity")) next.quantity = Number(req.newValue) || next.quantity;
+            else if (field.includes("gst")) next.gstPercent = Number(req.newValue) || next.gstPercent;
+            else if (field.includes("part description") || field.includes("name")) next.name = req.newValue;
+            else if (field.includes("description")) next.description = req.newValue;
+            else if (field.includes("number") || field.includes("code")) next.code = req.newValue;
+            else if (field.includes("brand")) next.brand = req.newValue;
+            else if (field.includes("category")) next.category = req.newValue;
+            else if (field.includes("segment")) next.segment = req.newValue;
+            await saveAsset(next);
+          }
         }
       } catch {}
     }
