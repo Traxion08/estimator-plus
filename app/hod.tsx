@@ -120,9 +120,9 @@ const HOD_MODULES: {
   {
     key: "assets",
     label: "Assets",
-    sub: "Dealership assets",
+    sub: "Stock & asset master",
     icon: "layers-outline",
-    route: "/admin-assets",
+    route: "/admin-stock",
     color: "#06B6D4",
   },
   {

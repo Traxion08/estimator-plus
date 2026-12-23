@@ -123,7 +123,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
       ...(canAccessStock
         ? [
             {
-              label: "Stock",
+              label: "Stock & Assets",
               route: "/admin-stock",
               iconOutline: "cube-outline" as const,
               iconActive: "cube" as const

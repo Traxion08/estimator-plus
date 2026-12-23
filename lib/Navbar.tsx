@@ -147,7 +147,7 @@ export function Navbar({
     { label: "Dashboard", route: "/", icon: "speedometer-outline" as const },
     { label: "New Enquiry", route: "/enquiry", icon: "person-add-outline" as const },
     { label: "Enquiries", route: "/enquiries", icon: "document-text-outline" as const, requireEnquiryAccess: true },
-    { label: "Stock", route: "/admin-stock", icon: "cube-outline" as const, requireStockAccess: true },
+    { label: "Stock & Assets", route: "/admin-stock", icon: "cube-outline" as const, requireStockAccess: true },
     { label: "Admin Console", route: "/admin", icon: "shield-checkmark-outline" as const, requireAdmin: true }
   ];
 
