@@ -129,7 +129,7 @@ export default function AdminStock() {
         loadAccessories(),
         loadStock(),
         loadBranches(),
-        new Promise<void>(resolve => setTimeout(resolve, 1500))
+        new Promise<void>(resolve => setTimeout(resolve, 600))
       ]).then(([session, loadedAccessories, loadedRecords, loadedBranches]) => {
         if (!active) return;
         const canManage =
