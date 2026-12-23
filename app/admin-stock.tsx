@@ -31,6 +31,8 @@ import { useTheme } from "../lib/Theme";
 import { SyncRefreshButton } from "../lib/SyncRefreshButton";
 import { LoadingScreen } from "../lib/LoadingScreen";
 import { formatINR } from "../lib/QuotationPdf";
+import { submitPartsEditRequest } from "../data/partsEditRequests";
+import { sendTeamMessage } from "../data/teamHub";
 import {
   Asset,
   PART_BRAND_OPTIONS,
@@ -85,6 +87,14 @@ export default function AdminStock() {
   const [assetQty, setAssetQty] = useState("0");
   const [assetPrice, setAssetPrice] = useState("0");
   const [assetGst, setAssetGst] = useState("18");
+  const [editingAsset, setEditingAsset] = useState<Asset | null>(null);
+  const [editAssetName, setEditAssetName] = useState("");
+  const [editAssetCode, setEditAssetCode] = useState("");
+  const [editAssetCategory, setEditAssetCategory] = useState("");
+  const [editAssetBrand, setEditAssetBrand] = useState("");
+  const [editAssetQty, setEditAssetQty] = useState("");
+  const [editAssetPrice, setEditAssetPrice] = useState("");
+  const [editAssetGst, setEditAssetGst] = useState("");
 
   // Search & Filters
   const [query, setQuery] = useState("");
@@ -842,12 +852,207 @@ export default function AdminStock() {
                             {formatINR(a.unitPrice)} + {a.gstPercent}% GST
                           </Text>
                         </View>
+                        <Pressable
+                          onPress={() => {
+                            setEditingAsset(a);
+                            setEditAssetName(a.name);
+                            setEditAssetCode(a.code);
+                            setEditAssetCategory(a.category);
+                            setEditAssetBrand(b);
+                            setEditAssetQty(String(a.quantity));
+                            setEditAssetPrice(String(a.unitPrice));
+                            setEditAssetGst(String(a.gstPercent));
+                          }}
+                          accessibilityLabel={`Edit ${a.name}`}
+                          style={{
+                            padding: 8,
+                            borderRadius: 9,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                            backgroundColor: colors.surface
+                          }}
+                        >
+                          <Ionicons name="pencil-outline" size={16} color={colors.primary} />
+                        </Pressable>
                       </View>
                     );
                   })}
               </View>
             </View>
           </View>
+
+        {/* Inline Edit Modal — sends changes for Manager & HoD approval */}
+        <Modal
+          visible={Boolean(editingAsset)}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setEditingAsset(null)}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(0,0,0,0.55)",
+              justifyContent: "center",
+              padding: 18
+            }}
+          >
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderWidth: 1,
+                borderRadius: 18,
+                padding: 18,
+                gap: 10,
+                maxWidth: 460,
+                width: "100%",
+                alignSelf: "center"
+              }}
+            >
+              <Text style={{ fontSize: 16, fontWeight: "800", color: colors.ink }}>
+                Edit Part (Send for Approval)
+              </Text>
+              <Text style={{ fontSize: 11.5, color: colors.muted }}>
+                Changes will be sent to Manager &amp; HoD in Parts Edit Approvals before updating the live product.
+              </Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                placeholder="Part Description"
+                placeholderTextColor={colors.muted}
+                value={editAssetName}
+                onChangeText={setEditAssetName}
+              />
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <TextInput
+                  style={[styles.input, { flex: 1, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                  placeholder="Part Number"
+                  placeholderTextColor={colors.muted}
+                  value={editAssetCode}
+                  onChangeText={setEditAssetCode}
+                />
+                <TextInput
+                  style={[styles.input, { flex: 1, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                  placeholder="Brand"
+                  placeholderTextColor={colors.muted}
+                  value={editAssetBrand}
+                  onChangeText={setEditAssetBrand}
+                />
+              </View>
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <TextInput
+                  style={[styles.input, { flex: 1, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                  placeholder="Qty"
+                  placeholderTextColor={colors.muted}
+                  keyboardType="numeric"
+                  value={editAssetQty}
+                  onChangeText={setEditAssetQty}
+                />
+                <TextInput
+                  style={[styles.input, { flex: 1, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                  placeholder="Price (₹)"
+                  placeholderTextColor={colors.muted}
+                  keyboardType="numeric"
+                  value={editAssetPrice}
+                  onChangeText={setEditAssetPrice}
+                />
+                <TextInput
+                  style={[styles.input, { flex: 1, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                  placeholder="GST %"
+                  placeholderTextColor={colors.muted}
+                  keyboardType="numeric"
+                  value={editAssetGst}
+                  onChangeText={setEditAssetGst}
+                />
+              </View>
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+                <Pressable
+                  onPress={() => setEditingAsset(null)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 11,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    alignItems: "center"
+                  }}
+                >
+                  <Text style={{ fontWeight: "700", color: colors.muted }}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  onPress={async () => {
+                    if (!editingAsset) return;
+                    const changes: { field: string; oldVal: string; newVal: string }[] = [];
+                    const origBrand = editingAsset.brand || parseBrandFromText(editingAsset.description) || "";
+                    if (editAssetName.trim() !== editingAsset.name)
+                      changes.push({ field: "Part Description", oldVal: editingAsset.name, newVal: editAssetName.trim() });
+                    if (editAssetCode.trim().toUpperCase() !== editingAsset.code)
+                      changes.push({ field: "Part Number", oldVal: editingAsset.code, newVal: editAssetCode.trim().toUpperCase() });
+                    if (editAssetBrand.trim() !== origBrand)
+                      changes.push({ field: "Brand", oldVal: origBrand || "Unspecified", newVal: editAssetBrand.trim() });
+                    if (String(Number(editAssetQty) || 0) !== String(editingAsset.quantity))
+                      changes.push({ field: "Quantity", oldVal: String(editingAsset.quantity), newVal: String(Number(editAssetQty) || 0) });
+                    if (String(Number(editAssetPrice) || 0) !== String(editingAsset.unitPrice))
+                      changes.push({ field: "Price", oldVal: String(editingAsset.unitPrice), newVal: String(Number(editAssetPrice) || 0) });
+                    if (String(Number(editAssetGst) || 0) !== String(editingAsset.gstPercent))
+                      changes.push({ field: "GST %", oldVal: String(editingAsset.gstPercent), newVal: String(Number(editAssetGst) || 0) });
+
+                    if (changes.length === 0) {
+                      setEditingAsset(null);
+                      return;
+                    }
+
+                    const now = new Date().toISOString();
+                    for (const ch of changes) {
+                      await submitPartsEditRequest({
+                        id: `PER-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5)}`,
+                        partId: editingAsset.id,
+                        partNumber: editingAsset.code,
+                        partDescription: editingAsset.name,
+                        fieldChanged: ch.field,
+                        oldValue: ch.oldVal,
+                        newValue: ch.newVal,
+                        requestedById: user?.id || "staff",
+                        requestedByName: user?.name || "Staff",
+                        requestedByRole: user?.role || "user",
+                        status: "pending",
+                        createdAt: now
+                      });
+                    }
+
+                    await sendTeamMessage({
+                      id: `MSG-${Date.now().toString().slice(-6)}`,
+                      title: `Part Edit Approval Needed: ${editingAsset.name}`,
+                      body: `${user?.name || "Staff"} requested ${changes.map(c => `${c.field}: ${c.oldVal} → ${c.newVal}`).join(", ")} for ${editingAsset.code}. Review in Parts Edit Approvals.`,
+                      audience: "manager",
+                      senderId: user?.id || "staff",
+                      senderName: user?.name || "Staff",
+                      senderRole: user?.role || "user",
+                      priority: "urgent",
+                      createdAt: now
+                    });
+
+                    setEditingAsset(null);
+                    customAlert(
+                      "Sent for Approval",
+                      `${changes.length} change(s) sent to Manager & HoD for approval.`,
+                      undefined,
+                      "success"
+                    );
+                  }}
+                  style={{
+                    flex: 1.4,
+                    paddingVertical: 11,
+                    borderRadius: 10,
+                    backgroundColor: colors.primary,
+                    alignItems: "center"
+                  }}
+                >
+                  <Text style={{ fontWeight: "800", color: "#FFFFFF" }}>Send for Approval</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
         {!isDesktop && (
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
             <Pressable

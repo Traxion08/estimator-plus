@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppUser, loadSession } from "../data/store";
+import { loadAssets, saveAsset } from "../data/stockManagement";
 import {
   PartsEditRequest,
   loadPartsEditRequests,
@@ -36,7 +37,10 @@ export default function PartsEditModule() {
   const [requests, setRequests] = useState<PartsEditRequest[]>([]);
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
 
-  const canApprove = user?.role === "hod" || user?.role === "super_admin";
+  const canApprove =
+    user?.role === "hod" ||
+    user?.role === "super_admin" ||
+    user?.role === "manager";
 
   const refresh = async () => {
     setRequests(await loadPartsEditRequests());
@@ -68,10 +72,33 @@ export default function PartsEditModule() {
       decision,
       user?.name || "HoD"
     );
+
+    // When approved, reflect the edited data onto the live product in Assets
+    if (decision === "approved" && req.partId) {
+      try {
+        const allAssets = await loadAssets();
+        const target = allAssets.find((a) => String(a.id) === String(req.partId));
+        if (target) {
+          const next = { ...target };
+          const field = req.fieldChanged.toLowerCase();
+          if (field.includes("price")) next.unitPrice = Number(req.newValue) || next.unitPrice;
+          else if (field.includes("qty") || field.includes("quantity")) next.quantity = Number(req.newValue) || next.quantity;
+          else if (field.includes("gst")) next.gstPercent = Number(req.newValue) || next.gstPercent;
+          else if (field.includes("description") || field.includes("name")) next.name = req.newValue;
+          else if (field.includes("number") || field.includes("code")) next.code = req.newValue;
+          else if (field.includes("brand")) next.brand = req.newValue;
+          else if (field.includes("category")) next.category = req.newValue;
+          await saveAsset(next);
+        }
+      } catch {}
+    }
+
     setRequests((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
     customAlert(
-      decision === "approved" ? "Edit Approved" : "Edit Rejected",
-      `${req.partDescription} (${req.partNumber}) marked as ${decision}.`,
+      decision === "approved" ? "Edit Approved & Applied" : "Edit Rejected",
+      decision === "approved"
+        ? `${req.partDescription} (${req.partNumber}) updated on the live product.`
+        : `${req.partDescription} (${req.partNumber}) edit request rejected.`,
       undefined,
       decision === "approved" ? "success" : "info"
     );
