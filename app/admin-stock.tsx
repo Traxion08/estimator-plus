@@ -75,7 +75,6 @@ export default function AdminStock() {
   const [accessoryList, setAccessoryList] = useState<Accessory[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
-  const [masterTab, setMasterTab] = useState<"inventory" | "assets">("inventory");
   const [brandFilter, setBrandFilter] = useState<string>("all");
   const [showAddAssetForm, setShowAddAssetForm] = useState(false);
   const [assetName, setAssetName] = useState("");
@@ -591,78 +590,7 @@ export default function AdminStock() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Unified Stock & Asset Master Switcher */}
-        <View
-          style={{
-            flexDirection: "row",
-            padding: 4,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.surface,
-            gap: 6,
-            marginBottom: 14
-          }}
-        >
-          <Pressable
-            onPress={() => setMasterTab("inventory")}
-            style={{
-              flex: 1,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-              paddingVertical: 10,
-              borderRadius: 9,
-              backgroundColor: masterTab === "inventory" ? colors.primary : "transparent"
-            }}
-          >
-            <Ionicons
-              name="cube-outline"
-              size={15}
-              color={masterTab === "inventory" ? "#FFFFFF" : colors.muted}
-            />
-            <Text
-              style={{
-                fontSize: 12.5,
-                fontWeight: "800",
-                color: masterTab === "inventory" ? "#FFFFFF" : colors.muted
-              }}
-            >
-              Current Stock Inventory
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setMasterTab("assets")}
-            style={{
-              flex: 1,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-              paddingVertical: 10,
-              borderRadius: 9,
-              backgroundColor: masterTab === "assets" ? colors.primary : "transparent"
-            }}
-          >
-            <Ionicons
-              name="layers-outline"
-              size={15}
-              color={masterTab === "assets" ? "#FFFFFF" : colors.muted}
-            />
-            <Text
-              style={{
-                fontSize: 12.5,
-                fontWeight: "800",
-                color: masterTab === "assets" ? "#FFFFFF" : colors.muted
-              }}
-            >
-              Asset Master &amp; Brands ({assets.length})
-            </Text>
-          </Pressable>
-        </View>
-
-        {masterTab === "assets" && (
+        {/* Unified Stock & Asset Master (single-page view, no separate tabs) */}
           <View style={{ gap: 14, marginBottom: 16 }}>
             <View
               style={{
@@ -920,7 +848,6 @@ export default function AdminStock() {
               </View>
             </View>
           </View>
-        )}
         {!isDesktop && (
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
             <Pressable
