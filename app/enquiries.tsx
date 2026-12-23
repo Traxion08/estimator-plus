@@ -33,6 +33,7 @@ import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert, showConfirm } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { LoadingScreen } from "../lib/LoadingScreen";
+import { SyncRefreshButton } from "../lib/SyncRefreshButton";
 import { formatINR, printQuotation } from "../lib/QuotationPdf";
 
 export default function Enquiries() {
@@ -49,6 +50,7 @@ export default function Enquiries() {
   const [syncing, setSyncing] = useState(true);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [manualSyncing, setManualSyncing] = useState(false);
   const [statusFilter, setStatusFilter] = useState<
     "all" | "new" | "follow_up" | "contacted" | "closed" | "billed" | "reverted"
   >("all");
@@ -56,8 +58,20 @@ export default function Enquiries() {
     user?.role === "super_admin" || user?.role === "admin" || user?.canManageStock;
 
   const refresh = async () => {
-    const loaded = await loadEnquiries();
-    setItems(loaded);
+    setManualSyncing(true);
+    try {
+      const [loadedEnquiries, loadedVehicles, loadedAccessories] = await Promise.all([
+        loadEnquiries(),
+        loadVehicles(),
+        loadAccessories(),
+        new Promise<void>(resolve => setTimeout(resolve, 450))
+      ]);
+      setItems(loadedEnquiries);
+      setVehiclesList(loadedVehicles);
+      setAccessoryList(loadedAccessories);
+    } finally {
+      setManualSyncing(false);
+    }
   };
 
   useFocusEffect(
@@ -284,17 +298,24 @@ export default function Enquiries() {
         showBack
         scrollY={scrollY}
         rightAction={
-          <Pressable
-            style={({ pressed }) => [
-              styles.newEnquiryBtn,
-              { backgroundColor: colors.primary },
-              pressed && { opacity: 0.85 }
-            ]}
-            onPress={() => router.push("/estimate")}
-          >
-            <Ionicons name="add" size={16} color="#FFFFFF" />
-            <Text style={styles.newEnquiryBtnText}>{isTablet ? "New Estimate" : "New"}</Text>
-          </Pressable>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <SyncRefreshButton
+              syncing={manualSyncing}
+              onPress={refresh}
+              compact={!isDesktop}
+            />
+            <Pressable
+              style={({ pressed }) => [
+                styles.newEnquiryBtn,
+                { backgroundColor: colors.primary },
+                pressed && { opacity: 0.85 }
+              ]}
+              onPress={() => router.push("/estimate")}
+            >
+              <Ionicons name="add" size={16} color="#FFFFFF" />
+              <Text style={styles.newEnquiryBtnText}>{isTablet ? "New Estimate" : "New"}</Text>
+            </Pressable>
+          </View>
         }
       />
 

@@ -27,6 +27,7 @@ import {
   AppUser
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
+import { SyncRefreshButton } from "../lib/SyncRefreshButton";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
@@ -96,16 +97,23 @@ export default function AdminStock() {
   const [isImporting, setIsImporting] = useState(false);
   const [upsertCatalogChecked, setUpsertCatalogChecked] = useState(true);
   const [recordStockChecked, setRecordStockChecked] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   const refresh = async () => {
-    const [loadedAccessories, loadedRecords, loadedBranches] = await Promise.all([
-      loadAccessories(),
-      loadStock(),
-      loadBranches()
-    ]);
-    setAccessoryList(loadedAccessories);
-    setRecords(loadedRecords);
-    setBranches(loadedBranches);
+    setIsSyncing(true);
+    try {
+      const [loadedAccessories, loadedRecords, loadedBranches] = await Promise.all([
+        loadAccessories(),
+        loadStock(),
+        loadBranches(),
+        new Promise<void>(resolve => setTimeout(resolve, 450))
+      ]);
+      setAccessoryList(loadedAccessories);
+      setRecords(loadedRecords);
+      setBranches(loadedBranches);
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   useEffect(() => {
@@ -429,7 +437,9 @@ export default function AdminStock() {
         scrollY={scrollY}
         rightAction={
           isDesktop ? (
-            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center" }}>
+              {/* Live Sync / Refresh */}
+              <SyncRefreshButton syncing={isSyncing} onPress={refresh} />
               {/* Download Excel Template */}
               <Pressable
                 style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
