@@ -12,11 +12,43 @@ import { supabase } from "../lib/supabase";
 
 // ---------------------- TYPES ----------------------
 
+export const PART_BRAND_OPTIONS = [
+  "Mahindra Genuine",
+  "Minda",
+  "Bosch",
+  "3M",
+  "Hella",
+  "Uno Minda",
+  "Philips",
+  "Pioneer",
+  "Garware",
+  "Aftermarket",
+] as const;
+
+export function parseBrandFromText(text?: string | null): string {
+  if (!text) return "";
+  const match = text.match(/\[BRAND:([^\]]+)\]/i);
+  return match ? match[1].trim() : "";
+}
+
+export function stripBrandTag(text?: string | null): string {
+  if (!text) return "";
+  return text.replace(/\s*\[BRAND:[^\]]+\]\s*/gi, " ").trim();
+}
+
+export function attachBrandTag(text: string | undefined, brand: string | undefined): string {
+  const clean = stripBrandTag(text);
+  const b = (brand || "").trim();
+  if (!b) return clean;
+  return clean ? `${clean} [BRAND:${b}]` : `[BRAND:${b}]`;
+}
+
 export type Asset = {
   id: string;
   name: string;
   code: string;
   category: string;
+  brand?: string;
   segment?: string; // "Passenger" | "Commercial" | "EV" | "X-MART" | etc.
   description?: string;
   locationId?: string;

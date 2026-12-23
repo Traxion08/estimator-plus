@@ -30,6 +30,17 @@ import {
 import { useTheme } from "../lib/Theme";
 import { SyncRefreshButton } from "../lib/SyncRefreshButton";
 import { LoadingScreen } from "../lib/LoadingScreen";
+import { formatINR } from "../lib/QuotationPdf";
+import {
+  Asset,
+  PART_BRAND_OPTIONS,
+  attachBrandTag,
+  generateId,
+  loadAssets,
+  parseBrandFromText,
+  saveAsset,
+  stripBrandTag
+} from "../data/stockManagement";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
@@ -63,6 +74,18 @@ export default function AdminStock() {
   const [records, setRecords] = useState<StockRecord[]>([]);
   const [accessoryList, setAccessoryList] = useState<Accessory[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [masterTab, setMasterTab] = useState<"inventory" | "assets">("inventory");
+  const [brandFilter, setBrandFilter] = useState<string>("all");
+  const [showAddAssetForm, setShowAddAssetForm] = useState(false);
+  const [assetName, setAssetName] = useState("");
+  const [assetCode, setAssetCode] = useState("");
+  const [assetCategory, setAssetCategory] = useState("Interior");
+  const [assetBrand, setAssetBrand] = useState<string>("Mahindra Genuine");
+  const [customAssetBrand, setCustomAssetBrand] = useState("");
+  const [assetQty, setAssetQty] = useState("0");
+  const [assetPrice, setAssetPrice] = useState("0");
+  const [assetGst, setAssetGst] = useState("18");
 
   // Search & Filters
   const [query, setQuery] = useState("");
@@ -105,15 +128,17 @@ export default function AdminStock() {
   const refresh = async () => {
     setIsSyncing(true);
     try {
-      const [loadedAccessories, loadedRecords, loadedBranches] = await Promise.all([
+      const [loadedAccessories, loadedRecords, loadedBranches, loadedAssets] = await Promise.all([
         loadAccessories(),
         loadStock(),
         loadBranches(),
+        loadAssets(),
         new Promise<void>(resolve => setTimeout(resolve, 450))
       ]);
       setAccessoryList(loadedAccessories);
       setRecords(loadedRecords);
       setBranches(loadedBranches);
+      setAssets(loadedAssets);
     } finally {
       setIsSyncing(false);
     }
@@ -129,8 +154,9 @@ export default function AdminStock() {
         loadAccessories(),
         loadStock(),
         loadBranches(),
+        loadAssets(),
         new Promise<void>(resolve => setTimeout(resolve, 600))
-      ]).then(([session, loadedAccessories, loadedRecords, loadedBranches]) => {
+      ]).then(([session, loadedAccessories, loadedRecords, loadedBranches, loadedAssets]) => {
         if (!active) return;
         const canManage =
           session?.role === "super_admin" ||
@@ -147,6 +173,7 @@ export default function AdminStock() {
         setAccessoryList(loadedAccessories);
         setRecords(loadedRecords);
         setBranches(loadedBranches);
+        setAssets(loadedAssets);
         if (loadedAccessories.length > 0) {
           setSelectedAccId(prev => prev || loadedAccessories[0].id);
           setTransferAccId(prev => prev || loadedAccessories[0].id);
@@ -459,7 +486,7 @@ export default function AdminStock() {
 
       <Navbar
         user={user}
-        title="Stock & Inventory"
+        title="Stock & Asset Master"
         showBack
         scrollY={scrollY}
         rightAction={
@@ -564,6 +591,336 @@ export default function AdminStock() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Unified Stock & Asset Master Switcher */}
+        <View
+          style={{
+            flexDirection: "row",
+            padding: 4,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+            gap: 6,
+            marginBottom: 14
+          }}
+        >
+          <Pressable
+            onPress={() => setMasterTab("inventory")}
+            style={{
+              flex: 1,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              paddingVertical: 10,
+              borderRadius: 9,
+              backgroundColor: masterTab === "inventory" ? colors.primary : "transparent"
+            }}
+          >
+            <Ionicons
+              name="cube-outline"
+              size={15}
+              color={masterTab === "inventory" ? "#FFFFFF" : colors.muted}
+            />
+            <Text
+              style={{
+                fontSize: 12.5,
+                fontWeight: "800",
+                color: masterTab === "inventory" ? "#FFFFFF" : colors.muted
+              }}
+            >
+              Current Stock Inventory
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setMasterTab("assets")}
+            style={{
+              flex: 1,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              paddingVertical: 10,
+              borderRadius: 9,
+              backgroundColor: masterTab === "assets" ? colors.primary : "transparent"
+            }}
+          >
+            <Ionicons
+              name="layers-outline"
+              size={15}
+              color={masterTab === "assets" ? "#FFFFFF" : colors.muted}
+            />
+            <Text
+              style={{
+                fontSize: 12.5,
+                fontWeight: "800",
+                color: masterTab === "assets" ? "#FFFFFF" : colors.muted
+              }}
+            >
+              Asset Master &amp; Brands ({assets.length})
+            </Text>
+          </Pressable>
+        </View>
+
+        {masterTab === "assets" && (
+          <View style={{ gap: 14, marginBottom: 16 }}>
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderWidth: 1,
+                borderRadius: 16,
+                padding: 16,
+                gap: 12
+              }}
+            >
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <View>
+                  <Text style={{ fontSize: 15, fontWeight: "800", color: colors.ink }}>
+                    Asset Master &amp; Brands
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: colors.muted }}>
+                    Manage parts by brand, SKU, quantity &amp; unit price
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setShowAddAssetForm(v => !v)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 5,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 10,
+                    backgroundColor: colors.primary
+                  }}
+                >
+                  <Ionicons name={showAddAssetForm ? "close" : "add"} size={15} color="#FFFFFF" />
+                  <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "800" }}>
+                    {showAddAssetForm ? "Cancel" : "Add Asset"}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {showAddAssetForm && (
+                <View
+                  style={{
+                    borderTopWidth: 1,
+                    borderTopColor: colors.border,
+                    paddingTop: 12,
+                    gap: 10
+                  }}
+                >
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                    placeholder="Part / Asset Name *"
+                    placeholderTextColor={colors.muted}
+                    value={assetName}
+                    onChangeText={setAssetName}
+                  />
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    <TextInput
+                      style={[styles.input, { flex: 1, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                      placeholder="Code / SKU *"
+                      placeholderTextColor={colors.muted}
+                      value={assetCode}
+                      onChangeText={setAssetCode}
+                    />
+                    <TextInput
+                      style={[styles.input, { flex: 1, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                      placeholder="Category (e.g. Interior)"
+                      placeholderTextColor={colors.muted}
+                      value={assetCategory}
+                      onChangeText={setAssetCategory}
+                    />
+                  </View>
+
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.5 }}>
+                    BRAND OPTION
+                  </Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                    {[...PART_BRAND_OPTIONS, "Custom"].map(b => {
+                      const active = assetBrand === b;
+                      return (
+                        <Pressable
+                          key={b}
+                          onPress={() => setAssetBrand(b)}
+                          style={{
+                            paddingHorizontal: 11,
+                            paddingVertical: 6,
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            backgroundColor: active ? colors.primary : colors.surfaceSubtle,
+                            borderColor: active ? colors.primary : colors.border
+                          }}
+                        >
+                          <Text style={{ fontSize: 11.5, fontWeight: "700", color: active ? "#FFFFFF" : colors.ink }}>
+                            {b}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                  {assetBrand === "Custom" && (
+                    <TextInput
+                      style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                      placeholder="Enter custom brand name..."
+                      placeholderTextColor={colors.muted}
+                      value={customAssetBrand}
+                      onChangeText={setCustomAssetBrand}
+                    />
+                  )}
+
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    <TextInput
+                      style={[styles.input, { flex: 1, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                      placeholder="Qty"
+                      placeholderTextColor={colors.muted}
+                      keyboardType="numeric"
+                      value={assetQty}
+                      onChangeText={setAssetQty}
+                    />
+                    <TextInput
+                      style={[styles.input, { flex: 1, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                      placeholder="Unit Price (₹)"
+                      placeholderTextColor={colors.muted}
+                      keyboardType="numeric"
+                      value={assetPrice}
+                      onChangeText={setAssetPrice}
+                    />
+                    <TextInput
+                      style={[styles.input, { flex: 1, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
+                      placeholder="GST %"
+                      placeholderTextColor={colors.muted}
+                      keyboardType="numeric"
+                      value={assetGst}
+                      onChangeText={setAssetGst}
+                    />
+                  </View>
+
+                  <Pressable
+                    onPress={async () => {
+                      if (!assetName.trim() || !assetCode.trim()) {
+                        customAlert("Required", "Enter part name and SKU/code.", undefined, "warning");
+                        return;
+                      }
+                      const chosenBrand =
+                        assetBrand === "Custom" ? customAssetBrand.trim() || "Custom" : assetBrand;
+                      const created: Asset = {
+                        id: generateId("ast"),
+                        name: assetName.trim(),
+                        code: assetCode.trim().toUpperCase(),
+                        category: assetCategory.trim() || "General",
+                        brand: chosenBrand,
+                        description: attachBrandTag("", chosenBrand),
+                        quantity: Math.max(0, Number(assetQty) || 0),
+                        unitPrice: Math.max(0, Number(assetPrice) || 0),
+                        gstPercent: Math.max(0, Number(assetGst) || 18),
+                        active: true
+                      };
+                      await saveAsset(created);
+                      setAssets(prev => [created, ...prev]);
+                      setAssetName("");
+                      setAssetCode("");
+                      setCustomAssetBrand("");
+                      setAssetQty("0");
+                      setAssetPrice("0");
+                      setShowAddAssetForm(false);
+                      customAlert("Asset Saved", `${created.name} (${chosenBrand}) added to Stock & Asset Master.`, undefined, "success");
+                    }}
+                    style={{
+                      paddingVertical: 11,
+                      borderRadius: 10,
+                      backgroundColor: colors.primary,
+                      alignItems: "center"
+                    }}
+                  >
+                    <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13 }}>
+                      Save Asset with Brand
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {/* Brand Filter Chips */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                {["all", ...Array.from(new Set(assets.map(a => a.brand || parseBrandFromText(a.description) || "Unspecified")))].map(b => {
+                  const active = brandFilter === b;
+                  return (
+                    <Pressable
+                      key={b}
+                      onPress={() => setBrandFilter(b)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        backgroundColor: active ? colors.softPrimary : colors.surfaceSubtle,
+                        borderColor: active ? colors.primary : colors.border
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: active ? colors.primary : colors.muted }}>
+                        {b === "all" ? "All Brands" : b}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              {/* Asset Rows */}
+              <View style={{ gap: 8 }}>
+                {assets
+                  .filter(a => {
+                    const b = a.brand || parseBrandFromText(a.description) || "Unspecified";
+                    return brandFilter === "all" || b === brandFilter;
+                  })
+                  .map(a => {
+                    const b = a.brand || parseBrandFromText(a.description) || "Unspecified";
+                    const cleanDesc = stripBrandTag(a.description);
+                    return (
+                      <View
+                        key={a.id}
+                        style={{
+                          padding: 12,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          backgroundColor: colors.surfaceSubtle,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 10
+                        }}
+                      >
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text style={{ fontSize: 13.5, fontWeight: "800", color: colors.ink }}>
+                            {a.name}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: colors.muted }}>
+                            {a.code} • {a.category}{cleanDesc ? ` • ${cleanDesc}` : ""}
+                          </Text>
+                          <View style={{ flexDirection: "row", marginTop: 3 }}>
+                            <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.softPrimary, borderWidth: 1, borderColor: colors.primary }}>
+                              <Text style={{ fontSize: 10, fontWeight: "800", color: colors.primary }}>
+                                {b}
+                              </Text>
+                            </View>
+                          </View>
+                        </View>
+                        <View style={{ alignItems: "flex-end", gap: 2 }}>
+                          <Text style={{ fontSize: 13, fontWeight: "900", color: colors.ink }}>
+                            Qty: {a.quantity}
+                          </Text>
+                          <Text style={{ fontSize: 11.5, color: colors.muted }}>
+                            {formatINR(a.unitPrice)} + {a.gstPercent}% GST
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+              </View>
+            </View>
+          </View>
+        )}
         {!isDesktop && (
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
             <Pressable
