@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { router } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
 import {
   ActivityIndicator,
   Animated,
@@ -24,10 +24,12 @@ import {
   loadSession,
   loadStock,
   saveStock,
+  subscribeToRealtime,
   AppUser
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
 import { SyncRefreshButton } from "../lib/SyncRefreshButton";
+import { LoadingScreen } from "../lib/LoadingScreen";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
@@ -98,6 +100,7 @@ export default function AdminStock() {
   const [upsertCatalogChecked, setUpsertCatalogChecked] = useState(true);
   const [recordStockChecked, setRecordStockChecked] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncing, setSyncing] = useState(true);
 
   const refresh = async () => {
     setIsSyncing(true);
@@ -116,9 +119,19 @@ export default function AdminStock() {
     }
   };
 
-  useEffect(() => {
-    Promise.all([loadSession(), loadAccessories(), loadStock(), loadBranches()]).then(
-      ([session, loadedAccessories, loadedRecords, loadedBranches]) => {
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setSyncing(true);
+
+      Promise.all([
+        loadSession(),
+        loadAccessories(),
+        loadStock(),
+        loadBranches(),
+        new Promise<void>(resolve => setTimeout(resolve, 1500))
+      ]).then(([session, loadedAccessories, loadedRecords, loadedBranches]) => {
+        if (!active) return;
         const canManage =
           session?.role === "super_admin" ||
           session?.role === "admin" ||
@@ -135,14 +148,28 @@ export default function AdminStock() {
         setRecords(loadedRecords);
         setBranches(loadedBranches);
         if (loadedAccessories.length > 0) {
-          setSelectedAccId(loadedAccessories[0].id);
-          setTransferAccId(loadedAccessories[0].id);
+          setSelectedAccId(prev => prev || loadedAccessories[0].id);
+          setTransferAccId(prev => prev || loadedAccessories[0].id);
         }
         if (loadedBranches.length > 0) {
-          setTransferDest(loadedBranches[0].name);
+          setTransferDest(prev => prev || loadedBranches[0].name);
         }
-      }
-    );
+        setSyncing(false);
+      });
+
+      return () => {
+        active = false;
+      };
+    }, [])
+  );
+
+  useEffect(() => {
+    const unsubscribe = subscribeToRealtime((table) => {
+      if (table === "stock_records") loadStock().then(setRecords);
+      if (table === "accessories") loadAccessories().then(setAccessoryList);
+      if (table === "branches") loadBranches().then(setBranches);
+    });
+    return unsubscribe;
   }, []);
 
   // Compute stock totals per accessory
@@ -415,7 +442,7 @@ export default function AdminStock() {
     }
   };
 
-  if (!allowed) return <View style={[styles.screen, { backgroundColor: colors.background }]} />;
+  if (!allowed || syncing) return <LoadingScreen message="Syncing live stock..." />;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
