@@ -55,18 +55,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   const isHoD = role === 'hod'
   const visibleNavItems = isHoD
-    ? navItems.filter((item) =>
-        [
-          '/',
-          '/enquiries',
-          '/users',
-          '/branches',
-          '/inventory',
-          '/assets',
-          '/locations',
-          '/transactions',
-          '/vehicles',
-        ].includes(item.href)
+    ? navItems.filter(
+        (item) => !['/branches', '/users', '/system', '/database'].includes(item.href)
       )
     : navItems
 

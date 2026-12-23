@@ -6,17 +6,7 @@ import Sidebar from '@/components/Sidebar'
 import Header from '@/components/Header'
 import { getSession } from '@/lib/auth'
 
-const HOD_ALLOWED_PREFIXES = [
-  '/',
-  '/enquiries',
-  '/users',
-  '/branches',
-  '/inventory',
-  '/assets',
-  '/locations',
-  '/transactions',
-  '/vehicles',
-]
+const HOD_BLOCKED_PREFIXES = ['/branches', '/users', '/system', '/database']
 
 export default function DashboardLayout({
   children,
@@ -35,10 +25,10 @@ export default function DashboardLayout({
       return
     }
     if (session.role === 'hod') {
-      const allowed = HOD_ALLOWED_PREFIXES.some((prefix) =>
-        prefix === '/' ? pathname === '/' : pathname.startsWith(prefix)
+      const blocked = HOD_BLOCKED_PREFIXES.some((prefix) =>
+        pathname.startsWith(prefix)
       )
-      if (!allowed) {
+      if (blocked) {
         router.replace('/')
         return
       }
