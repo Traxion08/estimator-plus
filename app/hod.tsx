@@ -112,9 +112,9 @@ const HOD_MODULES: {
   {
     key: "inventory",
     label: "Inventory",
-    sub: "Physical stock",
+    sub: "Asset & stock master",
     icon: "cube-outline",
-    route: "/admin-stock",
+    route: "/admin-assets",
     color: "#F59E0B",
   },
   {
@@ -122,7 +122,7 @@ const HOD_MODULES: {
     label: "Assets",
     sub: "Stock & asset master",
     icon: "layers-outline",
-    route: "/admin-stock",
+    route: "/admin-assets",
     color: "#06B6D4",
   },
   {

@@ -124,7 +124,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
         ? [
             {
               label: "Stock & Assets",
-              route: "/admin-stock",
+              route: "/admin-assets",
               iconOutline: "cube-outline" as const,
               iconActive: "cube" as const
             }
@@ -226,7 +226,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
       items.push({
         id: "stock",
         label: "Stock & Inventory",
-        route: "/admin-stock",
+        route: "/admin-assets",
         icon: "cube-outline",
         pillBg: "#1E293B",
         iconColor: "#FBBF24"
