@@ -713,7 +713,7 @@ export default function AdminStock() {
                 >
                   <TextInput
                     style={[styles.input, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
-                    placeholder="Part / Asset Name *"
+                    placeholder="Part Description *"
                     placeholderTextColor={colors.muted}
                     value={assetName}
                     onChangeText={setAssetName}
@@ -721,7 +721,7 @@ export default function AdminStock() {
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <TextInput
                       style={[styles.input, { flex: 1, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.ink }]}
-                      placeholder="Code / SKU *"
+                      placeholder="Part Number *"
                       placeholderTextColor={colors.muted}
                       value={assetCode}
                       onChangeText={setAssetCode}

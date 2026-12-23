@@ -136,10 +136,10 @@ export default function Enquiry() {
     }
 
     const cleanVin = vinNumber.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-    if (cleanVin.length !== 16) {
+    if (cleanVin.length > 0 && cleanVin.length !== 16) {
       customAlert(
-        "16-Digit VIN Required",
-        `Please enter a valid 16-digit VIN Number (currently ${cleanVin.length}/16 characters).`,
+        "Invalid VIN Length",
+        `VIN Number is optional, or must be 16 characters if entered (currently ${cleanVin.length}/16).`,
         undefined,
         "warning"
       );
@@ -187,7 +187,7 @@ export default function Enquiry() {
       try {
         const session = await loadSession();
         const combinedNotes = [
-          `VIN: ${cleanVin}`,
+          cleanVin ? `VIN: ${cleanVin}` : "",
           notes.trim(),
           `No accessory required — Reason: ${noAccessoryRemark.trim()}`
         ]
@@ -255,7 +255,7 @@ export default function Enquiry() {
 
     try {
       const session = await loadSession();
-      const notesWithVin = [`VIN: ${cleanVin}`, notes.trim()].filter(Boolean).join("\n");
+      const notesWithVin = [cleanVin ? `VIN: ${cleanVin}` : "", notes.trim()].filter(Boolean).join("\n");
       const enquiry: CustomerEnquiry = {
         id: `ENQ-${Date.now().toString().slice(-6)}`,
         customerName: customerName.trim(),
@@ -426,7 +426,7 @@ export default function Enquiry() {
               {/* Mandatory 16-digit VIN Number */}
               <View style={styles.inputGroup}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={[styles.label, { color: colors.ink }]}>VIN Number *</Text>
+                  <Text style={[styles.label, { color: colors.ink }]}>VIN Number (Optional)</Text>
                   <Text
                     style={{
                       fontSize: 11.5,

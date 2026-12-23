@@ -149,6 +149,14 @@ const HOD_MODULES: {
     route: "/admin-vehicles",
     color: "#6366F1",
   },
+  {
+    key: "parts-edit",
+    label: "Parts Edit",
+    sub: "Approve / reject edits",
+    icon: "create-outline",
+    route: "/parts-edit",
+    color: "#D96B43",
+  },
 ];
 
 export default function HoDDashboard() {
