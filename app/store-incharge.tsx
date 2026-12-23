@@ -1,0 +1,231 @@
+import { useEffect, useState } from "react";
+import { router } from "expo-router";
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { AppUser, loadSession, saveStock } from "../data/store";
+import { JobCard, loadJobCards, saveJobCard } from "../data/jobCards";
+import { useTheme } from "../lib/Theme";
+import { Navbar, useFloatingHeader } from "../lib/Navbar";
+import { BottomBar } from "../lib/BottomBar";
+import { LoadingScreen } from "../lib/LoadingScreen";
+import { customAlert } from "../lib/CustomAlert";
+import { playClickSound } from "../lib/feedback";
+
+export default function StoreInChargeDashboard() {
+  const { colors } = useTheme();
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
+
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [cards, setCards] = useState<JobCard[]>([]);
+  const [billInputs, setBillInputs] = useState<Record<string, string>>({});
+
+  const refresh = async () => {
+    setCards(await loadJobCards());
+  };
+
+  useEffect(() => {
+    loadSession().then(async (s) => {
+      if (!s) {
+        router.replace("/login");
+        return;
+      }
+      setUser(s);
+      await refresh();
+      setLoading(false);
+    });
+  }, []);
+
+  const pendingBilling = cards.filter((c) => c.status === "pending_billing");
+  const billedCards = cards.filter((c) => c.status === "billed");
+
+  const handleBillAndDeduct = async (card: JobCard) => {
+    const billNo = (billInputs[card.id] || "").trim();
+    if (!billNo) {
+      customAlert("Bill Number Required", "Please enter the bill number before submitting.", undefined, "warning");
+      return;
+    }
+
+    playClickSound();
+    const now = new Date().toISOString();
+    const dateOnly = now.slice(0, 10);
+
+    // Deduct installed quantities from stock_records
+    for (const item of card.items) {
+      await saveStock({
+        id: `JC-OUT-${card.id}-${String(item.accessoryId)}-${Math.random().toString(36).slice(2, 5)}`,
+        accessoryId: item.accessoryId,
+        accessoryName: item.accessoryName,
+        quantity: -Math.max(1, Number(item.quantity) || 1),
+        supplier: `Billed (${card.customerName})`,
+        receivedAt: dateOnly,
+        reference: billNo,
+        notes: `Store In-Charge billed Job Card ${card.id} • Bill #${billNo} by ${user?.name || "Store In-Charge"}`,
+      });
+    }
+
+    const updated: JobCard = {
+      ...card,
+      status: "billed",
+      billNumber: billNo,
+      billedAt: now,
+      billedBy: user?.name || "Store In-Charge",
+    };
+    await saveJobCard(updated);
+    setCards((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+    customAlert(
+      "Billed & Stock Deducted",
+      `Bill #${billNo} saved for ${card.customerName}. Stock deducted for ${card.items.length} item(s).`,
+      undefined,
+      "success"
+    );
+  };
+
+  if (loading) return <LoadingScreen message="Loading Store In-Charge..." />;
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Navbar user={user} title="Store In-Charge" showBack scrollY={scrollY} />
+
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[
+          styles.content,
+          !isDesktop && { paddingTop: headerSpacer, paddingBottom: 108 },
+          isDesktop && styles.desktopContent,
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.kpiRow}>
+          <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.kpiLabel, { color: colors.muted }]}>PENDING FOR BILLING</Text>
+            <Text style={[styles.kpiValue, { color: "#F59E0B" }]}>{pendingBilling.length}</Text>
+          </View>
+          <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.kpiLabel, { color: colors.muted }]}>BILLED &amp; DEDUCTED</Text>
+            <Text style={[styles.kpiValue, { color: "#10B981" }]}>{billedCards.length}</Text>
+          </View>
+        </View>
+
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+            Finalized Work Orders &mdash; Pending Billing
+          </Text>
+          {pendingBilling.length === 0 ? (
+            <Text style={{ color: colors.muted, fontSize: 13 }}>
+              No work orders awaiting billing.
+            </Text>
+          ) : (
+            pendingBilling.map((card) => (
+              <View
+                key={card.id}
+                style={[styles.orderCard, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+              >
+                <Text style={{ fontSize: 14, fontWeight: "800", color: colors.ink }}>
+                  {card.customerName} &bull; {card.id}
+                </Text>
+                <Text style={{ fontSize: 12, color: colors.muted }}>
+                  {card.vehicleName} &bull; {card.branchName} &bull; {card.items.length} item(s)
+                </Text>
+                {card.finalizedAt && (
+                  <Text style={{ fontSize: 11, color: "#10B981" }}>
+                    QC finalized {new Date(card.finalizedAt).toLocaleString("en-IN")} by {card.finalizedBy}
+                  </Text>
+                )}
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        flex: 1,
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border,
+                        color: colors.ink,
+                      },
+                    ]}
+                    placeholder="Enter Bill Number..."
+                    placeholderTextColor={colors.muted}
+                    value={billInputs[card.id] || ""}
+                    onChangeText={(v) => setBillInputs((p) => ({ ...p, [card.id]: v }))}
+                  />
+                  <Pressable
+                    onPress={() => handleBillAndDeduct(card)}
+                    style={[styles.submitBtn, { backgroundColor: colors.primary }]}
+                  >
+                    <Ionicons name="checkmark-done" size={16} color="#FFFFFF" />
+                    <Text style={styles.submitText}>Submit &amp; Deduct</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+
+        {billedCards.length > 0 && (
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.sectionTitle, { color: colors.ink }]}>Billed History</Text>
+            {billedCards.map((card) => (
+              <View
+                key={card.id}
+                style={[styles.orderCard, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+              >
+                <Text style={{ fontSize: 13.5, fontWeight: "800", color: colors.ink }}>
+                  {card.customerName} &bull; Bill #{card.billNumber}
+                </Text>
+                <Text style={{ fontSize: 11.5, color: colors.muted }}>
+                  {card.id} &bull; {card.vehicleName} &bull; {card.branchName}
+                </Text>
+                {card.billedAt && (
+                  <Text style={{ fontSize: 11, color: "#10B981" }}>
+                    Billed {new Date(card.billedAt).toLocaleString("en-IN")} by {card.billedBy}
+                  </Text>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
+      </Animated.ScrollView>
+
+      <BottomBar user={user} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { padding: 16, gap: 14, paddingBottom: 80 },
+  desktopContent: { maxWidth: 1000, width: "100%", alignSelf: "center", padding: 24 },
+  kpiRow: { flexDirection: "row", gap: 10 },
+  kpiCard: { flex: 1, borderRadius: 16, borderWidth: 1, padding: 16 },
+  kpiLabel: { fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+  kpiValue: { fontSize: 26, fontWeight: "900", marginTop: 4 },
+  card: { borderRadius: 18, borderWidth: 1, padding: 16, gap: 12 },
+  sectionTitle: { fontSize: 15.5, fontWeight: "800" },
+  orderCard: { borderRadius: 12, borderWidth: 1, padding: 12, gap: 4 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13,
+    ...Platform.select({ web: { outlineStyle: "none" as any } }),
+  },
+  submitBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    justifyContent: "center",
+  },
+  submitText: { color: "#FFFFFF", fontWeight: "800", fontSize: 12.5 },
+});

@@ -31,7 +31,15 @@ export default function Layout() {
     const isPublicRoute = pathname === "/login" || pathname === "/download";
     if (!session && !isPublicRoute) router.replace("/login");
     if (session && pathname === "/login") {
-      router.replace(session.role === "hod" ? "/hod" : "/");
+      router.replace(
+        session.role === "hod"
+          ? "/hod"
+          : session.role === "qc"
+          ? "/qc"
+          : session.role === "store_incharge"
+          ? "/store-incharge"
+          : "/"
+      );
     }
   }, [session, pathname]);
 

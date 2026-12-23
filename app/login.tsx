@@ -134,7 +134,15 @@ export default function Login() {
         );
         return;
       }
-      router.replace(user.role === "hod" ? "/hod" : "/");
+      router.replace(
+        user.role === "hod"
+          ? "/hod"
+          : user.role === "qc"
+          ? "/qc"
+          : user.role === "store_incharge"
+          ? "/store-incharge"
+          : "/"
+      );
     } catch {
       setBusy(false);
       setAuthenticatingSplash(false);

@@ -92,7 +92,7 @@ export type AccessoryPack = {
   isCustom?: boolean;
 };
 
-export type UserRole = "super_admin" | "admin" | "hod" | "manager" | "sales_executive" | "user";
+export type UserRole = "super_admin" | "admin" | "hod" | "manager" | "sales_executive" | "store_incharge" | "qc" | "user";
 
 export type AppUser = {
   id: string;

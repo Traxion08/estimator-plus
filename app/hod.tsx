@@ -157,6 +157,22 @@ const HOD_MODULES: {
     route: "/parts-edit",
     color: "#D96B43",
   },
+  {
+    key: "qc",
+    label: "QC Work Orders",
+    sub: "Checklist & finalize",
+    icon: "checkmark-done-circle-outline",
+    route: "/qc",
+    color: "#10B981",
+  },
+  {
+    key: "store-incharge",
+    label: "Store In-Charge",
+    sub: "Billing & stock deduct",
+    icon: "receipt-outline",
+    route: "/store-incharge",
+    color: "#F59E0B",
+  },
 ];
 
 export default function HoDDashboard() {

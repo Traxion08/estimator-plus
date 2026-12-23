@@ -29,6 +29,7 @@ import { useTheme } from "../lib/Theme";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR, printQuotation, shareQuotationWithPictures } from "../lib/QuotationPdf";
+import { saveJobCard } from "../data/jobCards";
 import * as Linking from "expo-linking";
 
 export default function EnquiryReview() {
@@ -194,6 +195,50 @@ export default function EnquiryReview() {
       setSaving(false);
       customAlert("Update Error", "Unable to update enquiry status. Please try again.", undefined, "error");
     }
+  };
+
+  const handleCreateJobCard = async () => {
+    const jobCardItems =
+      item.items && item.items.length > 0
+        ? item.items.map((it) => ({
+            accessoryId: it.accessoryId,
+            accessoryName: it.accessoryName || `Accessory #${it.accessoryId}`,
+            code: it.code,
+            quantity: Math.max(1, Number(it.quantity) || 1),
+            installed: false,
+          }))
+        : selectedAccessories.map((a) => ({
+            accessoryId: a.id,
+            accessoryName: a.name,
+            code: a.code,
+            quantity: 1,
+            installed: false,
+          }));
+
+    const cardId = `JC-${Date.now().toString().slice(-6)}`;
+    await saveJobCard({
+      id: cardId,
+      enquiryId: item.id,
+      customerName: item.customerName,
+      phone: item.phone,
+      vehicleName: vehicle ? `${vehicle.model} ${vehicle.variant}` : item.vehicleName || "Mahindra",
+      vinNumber: item.vinNumber,
+      branchName: item.branchName || "Autobahn Q1",
+      createdByName: user?.name || item.createdByName || "Sales Executive",
+      items: jobCardItems,
+      status: "open",
+      createdAt: new Date().toISOString(),
+    });
+
+    customAlert(
+      "Job Card Created",
+      `Job Card ${cardId} sent to Quality Control (QC) with ${jobCardItems.length} item(s).`,
+      [
+        { text: "Open QC", onPress: () => router.push("/qc") },
+        { text: "Stay Here" },
+      ],
+      "success"
+    );
   };
 
   const handlePrint = async () => {
@@ -563,6 +608,14 @@ export default function EnquiryReview() {
                 >
                   <Ionicons name="print-outline" size={16} color={colors.ink} />
                   <Text style={[styles.commBtnText, { color: colors.ink }]}>Print</Text>
+                </Pressable>
+
+                <Pressable
+                  style={[styles.commBtn, { backgroundColor: colors.primary }]}
+                  onPress={handleCreateJobCard}
+                >
+                  <Ionicons name="clipboard-outline" size={16} color="#FFFFFF" />
+                  <Text style={[styles.commBtnText, { color: "#FFFFFF" }]}>Job Card</Text>
                 </Pressable>
 
                 <Pressable
