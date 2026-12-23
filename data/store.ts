@@ -475,30 +475,35 @@ export async function loadUsers(): Promise<AppUser[]> {
 }
 
 export async function saveUser(user: AppUser): Promise<void> {
+  const cleanEmail = user.email.trim().toLowerCase();
+  const cleanPassword = user.password ? user.password.trim() : "";
+
+  const payload: Record<string, any> = {
+    id: user.id,
+    name: user.name.trim(),
+    email: cleanEmail,
+    role: user.role,
+    branch_id: user.branchId || null,
+    active: user.active,
+    can_view_enquiries: user.canViewEnquiries,
+    can_view_reports: user.canViewReports,
+    can_view_users: user.canViewUsers,
+    can_manage_accessory_prices: user.canManageAccessoryPrices,
+    can_manage_stock: user.canManageStock
+  };
+  if (cleanPassword) {
+    payload.password = cleanPassword;
+  }
+
+  const { error } = await supabase.from("app_users").upsert(payload);
+  if (error) {
+    throw new Error(error.message || "Failed to save user account in database.");
+  }
+
   const users = await loadUsers();
-  const normalized = normalizeUser({ ...user, password: "" });
+  const normalized = normalizeUser({ ...user, email: cleanEmail, password: "" });
   const updated = [normalized, ...users.filter(item => item.id !== user.id)];
   await writeStored(USERS_KEY, JSON.stringify(updated));
-
-  try {
-    const payload: Record<string, any> = {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      branch_id: user.branchId,
-      active: user.active,
-      can_view_enquiries: user.canViewEnquiries,
-      can_view_reports: user.canViewReports,
-      can_view_users: user.canViewUsers,
-      can_manage_accessory_prices: user.canManageAccessoryPrices,
-      can_manage_stock: user.canManageStock
-    };
-    if (user.password) {
-      payload.password = user.password;
-    }
-    await supabase.from("app_users").upsert(payload);
-  } catch {}
 }
 
 export async function deleteUser(id: string): Promise<void> {
@@ -527,7 +532,7 @@ export async function authenticate(email: string, password: string): Promise<App
 
     if (!error && data && data.length > 0) {
       const row = data[0] as any;
-      if (row.active !== false && row.password === cleanPassword) {
+      if (row.active !== false && String(row.password || "").trim() === cleanPassword) {
         const safeUser = normalizeUser({
           id: row.id,
           name: row.name,

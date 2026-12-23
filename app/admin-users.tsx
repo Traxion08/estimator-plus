@@ -141,15 +141,24 @@ export default function AdminUsers() {
       canManageStock: useCustomRole ? newCanManageStock : isLeadRole
     };
 
-    await saveUser(newUser);
-    setName("");
-    setEmail("");
-    setPassword("");
-    setUseCustomRole(false);
-    setCustomRoleName("");
-    setShowAddForm(false);
-    await refresh();
-    customAlert("Account Created", `${newUser.name} has been successfully assigned to staff roster.`, undefined, "success");
+    try {
+      await saveUser(newUser);
+      setName("");
+      setEmail("");
+      setPassword("");
+      setUseCustomRole(false);
+      setCustomRoleName("");
+      setShowAddForm(false);
+      await refresh();
+      customAlert("Account Created", `${newUser.name} has been successfully assigned to staff roster.`, undefined, "success");
+    } catch (err: any) {
+      customAlert(
+        "Failed to Save User",
+        err?.message || "Could not save user account to Supabase. Please check role constraints and try again.",
+        undefined,
+        "error"
+      );
+    }
   };
 
   const startEdit = (user: AppUser) => {
