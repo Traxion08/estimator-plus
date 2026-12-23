@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { Enquiry } from '@/lib/types'
 import { formatRupee, formatDate, formatDateTime, getStatusBadge, exportCSV } from '@/lib/utils'
+import { getSession } from '@/lib/auth'
 import {
   Search,
   Filter,
@@ -43,13 +44,28 @@ export default function EnquiriesPage() {
   const fetchEnquiries = async () => {
     setLoading(true)
     try {
+      const session = getSession()
+      const isBranchScoped =
+        Boolean(session?.branch_id) &&
+        (session?.role === 'manager' || session?.role === 'admin')
+
       const { data, error } = await supabase
         .from('enquiries')
         .select('*')
         .order('created_at', { ascending: false })
 
       if (error) throw error
-      setEnquiries(data || [])
+      const raw: Enquiry[] = data || []
+      setEnquiries(
+        isBranchScoped
+          ? raw.filter(
+              (e) =>
+                (session?.branch_id && String(e.branch_id) === String(session.branch_id)) ||
+                (session?.branch_name &&
+                  String(e.branch_name || '').toLowerCase() === session.branch_name.toLowerCase())
+            )
+          : raw
+      )
     } catch (err: any) {
       console.error('Failed to load enquiries:', err)
       setMessage({ text: 'Error loading enquiries from Supabase.', type: 'error' })

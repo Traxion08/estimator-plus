@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { Enquiry } from '@/lib/types'
-import { formatRupee, formatDate, getStatusBadge } from '@/lib/utils'
+import { formatRupee, formatDate, getStatusBadge, exportCSV } from '@/lib/utils'
 import { getSession } from '@/lib/auth'
 import OnlineUsersMonitor from '@/components/OnlineUsersMonitor'
 import {
@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Clock,
   Sparkles,
+  Download,
 } from 'lucide-react'
 import {
   PieChart,
@@ -90,17 +91,35 @@ export default function DashboardPage() {
   const [recentEnquiries, setRecentEnquiries] = useState<Enquiry[]>([])
   const [branchStats, setBranchStats] = useState<BranchStatRow[]>([])
   const [executiveStats, setExecutiveStats] = useState<ExecutiveStatRow[]>([])
+  const [allEnquiries, setAllEnquiries] = useState<Enquiry[]>([])
   const [userRole, setUserRole] = useState<string>('super_admin')
+  const [scopedBranchName, setScopedBranchName] = useState<string | null>(null)
 
   const fetchDashboardData = async () => {
     try {
+      const session = getSession()
+      const isBranchScoped =
+        Boolean(session?.branch_id) &&
+        (session?.role === 'manager' || session?.role === 'admin')
+      const myBranchId = isBranchScoped ? session?.branch_id || null : null
+      const myBranchName = isBranchScoped ? session?.branch_name || null : null
+      setScopedBranchName(myBranchName)
+
       // 1. Fetch Enquiries count & status breakdown
       const { data: enquiriesData, error: enqError } = await supabase
         .from('enquiries')
         .select('*')
         .order('created_at', { ascending: false })
 
-      const enquiries: Enquiry[] = enquiriesData || []
+      const rawEnquiries: Enquiry[] = enquiriesData || []
+      const enquiries: Enquiry[] = isBranchScoped
+        ? rawEnquiries.filter(
+            (e) =>
+              (myBranchId && String(e.branch_id) === String(myBranchId)) ||
+              (myBranchName && String(e.branch_name || '').toLowerCase() === myBranchName.toLowerCase())
+          )
+        : rawEnquiries
+      setAllEnquiries(enquiries)
       const totalEnquiries = enquiries.length
       const newCount = enquiries.filter((e) => (e.status || 'new').toLowerCase() === 'new').length
       const followUpCount = enquiries.filter((e) => ['follow_up', 'followup'].includes((e.status || '').toLowerCase())).length
@@ -145,10 +164,14 @@ export default function DashboardPage() {
       }))
 
       // 2. Fetch Active Staff
-      const { data: staffData } = await supabase
+      const { data: rawStaffData } = await supabase
         .from('app_users')
-        .select('id, name, email, role, active')
+        .select('id, name, email, role, active, branch_id')
         .eq('active', true)
+
+      const staffData = isBranchScoped && myBranchId
+        ? (rawStaffData || []).filter((u: any) => String(u.branch_id) === String(myBranchId))
+        : rawStaffData || []
 
       const userNameById = new Map<string, string>()
       ;(staffData || []).forEach((u: any) => {
@@ -226,7 +249,7 @@ export default function DashboardPage() {
         totalEnquiries,
         newEnquiries: newCount,
         activeStaff: staffData?.length || 0,
-        totalBranches: branchCount || 0,
+        totalBranches: isBranchScoped ? 1 : branchCount || 0,
         totalStockItems: totalStock,
       })
       setStatusChart(pieData)
@@ -264,15 +287,56 @@ export default function DashboardPage() {
     fetchDashboardData()
   }
 
+  const handleDownloadBranchSummary = () => {
+    const rows = branchStats.map((b) => ({
+      branch: b.branchName,
+      enquiries: b.enquiries,
+      billed_or_closed_sales: b.billedCount,
+      conversion_rate_percent: b.conversionRate,
+      total_value_inr: b.totalValue,
+    }))
+    const suffix = scopedBranchName ? scopedBranchName.replace(/\s+/g, '_').toLowerCase() : 'all_branches'
+    exportCSV(`autobahn_branch_report_${suffix}_${new Date().toISOString().split('T')[0]}`, rows)
+  }
+
+  const handleDownloadBranchEnquiries = (branchName: string) => {
+    const rows = allEnquiries
+      .filter((e) => (e.branch_name || 'Autobahn Q1') === branchName)
+      .map((e) => ({
+        id: e.id,
+        customer_name: e.customer_name,
+        phone: e.phone,
+        vehicle_name: e.vehicle_name,
+        branch_name: e.branch_name || 'Autobahn Q1',
+        status: e.status,
+        total_inr: e.total,
+        created_at: e.created_at,
+      }))
+    exportCSV(
+      `autobahn_branch_${branchName.replace(/\s+/g, '_').toLowerCase()}_${new Date().toISOString().split('T')[0]}`,
+      rows
+    )
+  }
+
   return (
     <div className="space-y-6">
       {/* Top Banner / Welcome */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-gray-800">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-white">
-              {userRole === 'hod' ? 'HoD Sales & Performance Dashboard' : 'Super Admin Executive Dashboard'}
+              {userRole === 'hod'
+                ? 'HoD Sales & Performance Dashboard'
+                : scopedBranchName
+                ? `Branch Manager Dashboard`
+                : 'Super Admin Executive Dashboard'}
             </h1>
+            {scopedBranchName && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                <MapPin className="w-3 h-3" />
+                {scopedBranchName}
+              </span>
+            )}
             <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-600/20 text-red-400 border border-red-500/30">
               <Sparkles className="w-3 h-3 text-red-500" />
               {userRole === 'hod' ? 'HoD Analytics View' : 'Live Mahindra Telemetry'}
@@ -506,12 +570,20 @@ export default function DashboardPage() {
       {/* Branch-wise & Executive-wise Sales Statistics */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+          <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-white">Sales by Branch</h2>
               <p className="text-[11px] text-gray-400">Enquiries, billed sales &amp; revenue per branch</p>
             </div>
-            <MapPin className="w-4 h-4 text-red-500" />
+            <button
+              onClick={handleDownloadBranchSummary}
+              disabled={branchStats.length === 0}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 text-[11px] font-semibold transition-colors disabled:opacity-40"
+              title="Download Branch-wise Summary CSV"
+            >
+              <Download className="w-3.5 h-3.5 text-red-400" />
+              <span>Export CSV</span>
+            </button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
@@ -522,12 +594,13 @@ export default function DashboardPage() {
                   <th className="px-4 py-2.5 text-right">Sales</th>
                   <th className="px-4 py-2.5 text-right">Conv.</th>
                   <th className="px-4 py-2.5 text-right">Value</th>
+                  <th className="px-3 py-2.5 text-right">CSV</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-800">
                 {branchStats.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-gray-500">
+                    <td colSpan={6} className="px-4 py-6 text-center text-gray-500">
                       No branch sales data yet.
                     </td>
                   </tr>
@@ -539,6 +612,15 @@ export default function DashboardPage() {
                       <td className="px-4 py-3 text-right text-emerald-400 font-semibold">{b.billedCount}</td>
                       <td className="px-4 py-3 text-right text-amber-400">{b.conversionRate}%</td>
                       <td className="px-4 py-3 text-right text-white font-bold">{formatRupee(b.totalValue)}</td>
+                      <td className="px-3 py-3 text-right">
+                        <button
+                          onClick={() => handleDownloadBranchEnquiries(b.branchName)}
+                          title={`Download ${b.branchName} enquiries CSV`}
+                          className="p-1.5 rounded-md bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white border border-gray-700 transition-colors"
+                        >
+                          <Download className="w-3 h-3" />
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}

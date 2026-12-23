@@ -113,6 +113,8 @@ export interface AdminSession {
   email: string
   name: string
   role: string
+  branch_id?: string | null
+  branch_name?: string | null
   can_manage_stock?: boolean
 }
 

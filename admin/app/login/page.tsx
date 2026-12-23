@@ -46,7 +46,7 @@ export default function LoginPage() {
       // 2. Query Supabase app_users table
       const { data, error: dbError } = await supabase
         .from('app_users')
-        .select('id, email, name, role, password, active, can_manage_stock')
+        .select('id, email, name, role, password, active, can_manage_stock, branch_id')
         .ilike('email', cleanEmail)
         .single()
 
@@ -81,12 +81,24 @@ export default function LoginPage() {
         return
       }
 
+      let resolvedBranchName: string | null = null
+      if (data.branch_id) {
+        const { data: branchRow } = await supabase
+          .from('branches')
+          .select('name')
+          .eq('id', data.branch_id)
+          .single()
+        resolvedBranchName = branchRow?.name || null
+      }
+
       // Successful login
       const session = {
         id: data.id,
         email: data.email,
         name: data.name,
         role: data.role,
+        branch_id: data.branch_id || null,
+        branch_name: resolvedBranchName,
         can_manage_stock: data.can_manage_stock,
       }
       setSession(session)

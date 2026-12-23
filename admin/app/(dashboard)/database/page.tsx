@@ -378,7 +378,7 @@ export default function DatabasePage() {
               return (
                 <div
                   key={chk.id}
-                  className={`bg-gray-900 border rounded-2xl p-4.5 transition-all shadow-sm flex flex-col justify-between ${
+                  className={`bg-gray-900 border rounded-2xl p-5 transition-all shadow-sm flex flex-col justify-between ${
                     chk.passed
                       ? 'border-gray-800 hover:border-gray-700'
                       : 'border-amber-500/40 bg-amber-950/10'
@@ -414,7 +414,7 @@ export default function DatabasePage() {
                         className="w-full flex items-center justify-between text-[11px] text-amber-400 hover:text-amber-300 font-medium py-1 transition-colors"
                       >
                         <span>
-                          {isExpanded ? 'Hide Issue List' : `View ${chk.count} Issues`}
+                          {isExpanded ? 'Hide Issue List' : `View ${chk.count} Issue${chk.count === 1 ? '' : 's'}`}
                         </span>
                         {isExpanded ? (
                           <ChevronUp className="w-3.5 h-3.5" />
