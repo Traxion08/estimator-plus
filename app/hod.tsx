@@ -12,14 +12,19 @@ import {
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
+  Accessory,
   AppUser,
   Branch,
   CustomerEnquiry,
+  StockRecord,
+  Vehicle,
+  loadAccessories,
   loadBranches,
   loadEnquiries,
   loadSession,
   loadStock,
   loadUsers,
+  loadVehicles,
   subscribeToRealtime,
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
@@ -157,20 +162,29 @@ export default function HoDDashboard() {
   const [enquiries, setEnquiries] = useState<CustomerEnquiry[]>([]);
   const [users, setUsers] = useState<AppUser[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [stockRecords, setStockRecords] = useState<StockRecord[]>([]);
+  const [accessories, setAccessories] = useState<Accessory[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [stockTotal, setStockTotal] = useState(0);
   const [dateRange, setDateRange] = useState<DateRangeKey>("all");
+  const [selectedBranch, setSelectedBranch] = useState<string>("all");
 
   const loadAll = async () => {
     try {
-      const [enq, usr, br, stk] = await Promise.all([
+      const [enq, usr, br, stk, acc, veh] = await Promise.all([
         loadEnquiries(),
         loadUsers(),
         loadBranches(),
         loadStock(),
+        loadAccessories(),
+        loadVehicles(),
       ]);
       setEnquiries(enq);
       setUsers(usr);
       setBranches(br);
+      setStockRecords(stk);
+      setAccessories(acc);
+      setVehicles(veh);
       setStockTotal(stk.reduce((sum, s) => sum + (s.quantity || 0), 0));
     } finally {
       setLoading(false);
@@ -213,7 +227,13 @@ export default function HoDDashboard() {
   }, [users]);
 
   const filteredEnquiries = useMemo(() => {
-    if (dateRange === "all") return enquiries;
+    const byBranch =
+      selectedBranch === "all"
+        ? enquiries
+        : enquiries.filter(
+            (e) => (e.branchName || "Autobahn Q1").toLowerCase() === selectedBranch.toLowerCase()
+          );
+    if (dateRange === "all") return byBranch;
     const now = Date.now();
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -223,11 +243,11 @@ export default function HoDDashboard() {
         : dateRange === "7d"
         ? now - 7 * 86400000
         : now - 30 * 86400000;
-    return enquiries.filter((e) => {
+    return byBranch.filter((e) => {
       const ts = new Date(e.createdAt || 0).getTime();
       return !isNaN(ts) && ts >= cutoff;
     });
-  }, [enquiries, dateRange]);
+  }, [enquiries, dateRange, selectedBranch]);
 
   const {
     billedCount,
@@ -330,41 +350,133 @@ export default function HoDDashboard() {
       };
     }, [filteredEnquiries, userNameMap]);
 
-  const handleExportCsv = () => {
+  const downloadCsvFile = (filename: string, headers: string[], rows: unknown[][]) => {
     if (Platform.OS !== "web" || typeof document === "undefined") {
       customAlert("Export Report", "CSV export is available on the web dashboard.", undefined, "info");
       return;
     }
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [
-      ["ID", "Customer", "Phone", "Vehicle", "VIN", "Branch", "Executive", "Status", "Total", "Date"].join(","),
-      ...filteredEnquiries.map((e) => {
+    const csv = [headers.join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${filename}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const scopeSlug =
+    selectedBranch === "all"
+      ? "all-branches"
+      : selectedBranch.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+  const handleExportCsv = () => {
+    downloadCsvFile(
+      `autobahn-hod-enquiries-${scopeSlug}-${dateRange}`,
+      ["ID", "Customer", "Phone", "Email", "Vehicle", "VIN", "Branch", "Executive", "Status", "Subtotal", "Discount", "GST", "Total", "Notes", "Date"],
+      filteredEnquiries.map((e) => {
         const execLabel =
           e.assignedToName ||
           userNameMap.get(String(e.createdByUserId || "")) ||
           e.createdByName ||
           "Unassigned";
         return [
-          esc(e.id),
-          esc(e.customerName),
-          esc(e.phone),
-          esc(e.vehicleName || "Mahindra"),
-          esc(e.vinNumber || ""),
-          esc(e.branchName || "Autobahn Q1"),
-          esc(execLabel),
-          esc(e.status || "new"),
-          esc(Number(e.total || 0)),
-          esc(e.createdAt ? e.createdAt.slice(0, 10) : ""),
-        ].join(",");
-      }),
-    ];
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `autobahn-hod-report-${dateRange}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+          e.id,
+          e.customerName,
+          e.phone,
+          e.email || "",
+          e.vehicleName || "Mahindra",
+          e.vinNumber || "",
+          e.branchName || "Autobahn Q1",
+          execLabel,
+          e.status || "new",
+          Number(e.subtotal || 0),
+          Number(e.discount || 0),
+          Number(e.gst || 0),
+          Number(e.total || 0),
+          e.notes || "",
+          e.createdAt ? e.createdAt.slice(0, 10) : "",
+        ];
+      })
+    );
+  };
+
+  const handleExportStockCsv = () => {
+    downloadCsvFile(
+      `autobahn-hod-stock-${scopeSlug}`,
+      ["ID", "Accessory ID", "Accessory Name", "Quantity", "Supplier", "Reference", "Received Date", "Notes"],
+      stockRecords.map((s) => [
+        s.id,
+        s.accessoryId,
+        s.accessoryName,
+        s.quantity,
+        s.supplier,
+        s.reference || "",
+        s.receivedAt || "",
+        s.notes || "",
+      ])
+    );
+  };
+
+  const handleExportAccessoriesCsv = () => {
+    downloadCsvFile(
+      "autobahn-hod-accessories-catalog",
+      ["ID", "Code", "Name", "Category", "Price (INR)", "Install Cost (INR)", "GST %"],
+      accessories.map((a) => [
+        a.id,
+        a.code,
+        a.name,
+        a.category,
+        a.price,
+        a.install,
+        a.gst,
+      ])
+    );
+  };
+
+  const handleExportVehiclesCsv = () => {
+    downloadCsvFile(
+      "autobahn-hod-vehicles-catalog",
+      ["ID", "Model", "Variant", "Year", "Fuel", "Transmission"],
+      vehicles.map((v) => [
+        v.id,
+        v.model,
+        v.variant,
+        v.year || "",
+        v.fuel || "",
+        v.transmission || "",
+      ])
+    );
+  };
+
+  const handleExportBranchSummaryCsv = () => {
+    downloadCsvFile(
+      `autobahn-hod-branch-summary-${scopeSlug}`,
+      ["Branch", "Enquiries", "Closed/Billed Sales", "Conversion Rate %", "Total Value (INR)"],
+      branchStats.map((b) => [
+        b.branchName,
+        b.enquiries,
+        b.billedCount,
+        b.conversionRate,
+        b.totalValue,
+      ])
+    );
+  };
+
+  const handleExportStaffCsv = () => {
+    downloadCsvFile(
+      `autobahn-hod-staff-${scopeSlug}`,
+      ["ID", "Name", "Email", "Role", "Branch", "Active"],
+      users.map((u) => [
+        u.id,
+        u.name,
+        u.email,
+        u.role,
+        branches.find((b) => b.id === u.branchId)?.name || "Global / All Branches",
+        u.active ? "Yes" : "No",
+      ])
+    );
   };
 
   if (!authorized || loading) {
@@ -469,8 +581,77 @@ export default function HoDDashboard() {
               ]}
             >
               <Ionicons name="download-outline" size={14} color={colors.ink} />
-              <Text style={[styles.refreshText, { color: colors.ink }]}>Export CSV</Text>
+              <Text style={[styles.refreshText, { color: colors.ink }]}>Export Enquiries</Text>
             </Pressable>
+          </View>
+          {branches.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: 4 }}>
+              {["all", ...branches.map((b) => b.name)].map((bName) => {
+                const active = selectedBranch === bName;
+                return (
+                  <Pressable
+                    key={bName}
+                    onPress={() => setSelectedBranch(bName)}
+                    style={[
+                      styles.filterChip,
+                      {
+                        backgroundColor: active ? colors.softPrimary : colors.surfaceSubtle,
+                        borderColor: active ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: "700",
+                        color: active ? colors.primary : colors.muted,
+                      }}
+                    >
+                      {bName === "all" ? "All Branches" : bName}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
+        </View>
+
+        {/* HoD Full Branch Data Downloads */}
+        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.tableHeaderRow}>
+            <Ionicons name="cloud-download-outline" size={18} color={colors.primary} />
+            <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 0 }]}>
+              Download Complete Branch Data (CSV)
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {[
+              { label: `Enquiries (${filteredEnquiries.length})`, onPress: handleExportCsv, icon: "chatbubbles-outline" as const },
+              { label: `Branch Summary (${branchStats.length})`, onPress: handleExportBranchSummaryCsv, icon: "business-outline" as const },
+              { label: `Stock Records (${stockRecords.length})`, onPress: handleExportStockCsv, icon: "cube-outline" as const },
+              { label: `Accessories (${accessories.length})`, onPress: handleExportAccessoriesCsv, icon: "pricetag-outline" as const },
+              { label: `Vehicles (${vehicles.length})`, onPress: handleExportVehiclesCsv, icon: "car-sport-outline" as const },
+              { label: `Staff Roster (${users.length})`, onPress: handleExportStaffCsv, icon: "people-outline" as const },
+            ].map((btn) => (
+              <Pressable
+                key={btn.label}
+                onPress={btn.onPress}
+                style={({ pressed }) => [
+                  styles.refreshBtn,
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: colors.border,
+                    paddingVertical: 8,
+                    paddingHorizontal: 12,
+                  },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <Ionicons name={btn.icon} size={14} color={colors.primary} />
+                <Text style={[styles.refreshText, { color: colors.ink }]}>{btn.label}</Text>
+                <Ionicons name="download-outline" size={13} color={colors.muted} />
+              </Pressable>
+            ))}
           </View>
         </View>
 
