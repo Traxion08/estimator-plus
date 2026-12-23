@@ -125,12 +125,6 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
           route: "/qc",
           iconOutline: "checkmark-done-circle-outline" as const,
           iconActive: "checkmark-done-circle" as const
-        },
-        {
-          label: "Alerts",
-          route: "/team-hub",
-          iconOutline: "notifications-outline" as const,
-          iconActive: "notifications" as const
         }
       ];
     }
@@ -488,8 +482,8 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
         </Modal>
       ) : null}
 
-      {/* Separated Floating "+" Speed-Dial Squircle FAB at Bottom-Right (above full-width bar) */}
-      {!menuOpen && (
+      {/* Separated Floating "+" Speed-Dial Squircle FAB at Bottom-Right (hidden for QC) */}
+      {!menuOpen && user?.role !== "qc" && (
         <View
           pointerEvents="box-none"
           style={[

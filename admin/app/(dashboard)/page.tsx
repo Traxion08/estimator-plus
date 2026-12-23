@@ -6,7 +6,6 @@ import { supabase } from '@/lib/supabase'
 import { Enquiry } from '@/lib/types'
 import { formatRupee, formatDate, getStatusBadge, exportCSV } from '@/lib/utils'
 import { getSession } from '@/lib/auth'
-import OnlineUsersMonitor from '@/components/OnlineUsersMonitor'
 import {
   MessageSquare,
   Users,
@@ -669,8 +668,6 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
-
-      {userRole !== 'hod' && <OnlineUsersMonitor />}
 
       {/* Recent Enquiries Table */}
       <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-sm">
