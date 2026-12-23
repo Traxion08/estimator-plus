@@ -10,7 +10,8 @@ import {
   View,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { AppUser, loadSession, saveStock } from "../data/store";
+import { AppUser, loadEnquiries, loadSession, saveEnquiry, saveStock } from "../data/store";
+import { generateId, loadAssets, recordTransaction } from "../data/stockManagement";
 import { JobCard, loadJobCards, saveJobCard } from "../data/jobCards";
 import { useTheme } from "../lib/Theme";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
@@ -38,6 +39,16 @@ export default function StoreInChargeDashboard() {
         router.replace("/login");
         return;
       }
+      const allowed =
+        s.role === "store_incharge" ||
+        s.role === "manager" ||
+        s.role === "admin" ||
+        s.role === "hod" ||
+        s.role === "super_admin";
+      if (!allowed) {
+        router.replace("/");
+        return;
+      }
       setUser(s);
       await refresh();
       setLoading(false);
@@ -58,19 +69,51 @@ export default function StoreInChargeDashboard() {
     const now = new Date().toISOString();
     const dateOnly = now.slice(0, 10);
 
-    // Deduct installed quantities from stock_records
+    // Deduct installed quantities from stock_records AND matching assets
+    const allAssets = await loadAssets().catch(() => []);
     for (const item of card.items) {
+      const qty = Math.max(1, Number(item.quantity) || 1);
       await saveStock({
         id: `JC-OUT-${card.id}-${String(item.accessoryId)}-${Math.random().toString(36).slice(2, 5)}`,
         accessoryId: item.accessoryId,
         accessoryName: item.accessoryName,
-        quantity: -Math.max(1, Number(item.quantity) || 1),
+        quantity: -qty,
         supplier: `Billed (${card.customerName})`,
         receivedAt: dateOnly,
         reference: billNo,
         notes: `Store In-Charge billed Job Card ${card.id} • Bill #${billNo} by ${user?.name || "Store In-Charge"}`,
       });
+      const matchedAsset = allAssets.find(
+        (a) =>
+          (item.code && a.code.toLowerCase() === item.code.toLowerCase()) ||
+          a.name.toLowerCase() === item.accessoryName.toLowerCase()
+      );
+      if (matchedAsset) {
+        await recordTransaction({
+          id: generateId("tx"),
+          assetId: matchedAsset.id,
+          type: "OUT",
+          quantity: qty,
+          reference: billNo,
+          notes: `Job Card ${card.id} billed by ${user?.name || "Store In-Charge"}`,
+          performedBy: user?.name || "Store In-Charge",
+          performedAt: now,
+        }).catch(() => {});
+      }
     }
+
+    // Mark linked enquiry as billed
+    try {
+      const enquiries = await loadEnquiries();
+      const linked = enquiries.find((e) => String(e.id) === String(card.enquiryId));
+      if (linked) {
+        await saveEnquiry({
+          ...linked,
+          status: "billed",
+          followUpNotes: `${linked.followUpNotes ? `${linked.followUpNotes}\n` : ""}Billed via Store In-Charge (Job Card ${card.id} • Bill #${billNo}) on ${dateOnly}.`,
+        });
+      }
+    } catch {}
 
     const updated: JobCard = {
       ...card,

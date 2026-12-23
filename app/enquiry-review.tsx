@@ -62,8 +62,10 @@ export default function EnquiryReview() {
       ([items, session, loadedVehicles, loadedAccessories, loadedUsers]) => {
         const hasAccess =
           session?.role === "super_admin" ||
+          session?.role === "admin" ||
           session?.role === "hod" ||
           session?.role === "manager" ||
+          session?.role === "sales_executive" ||
           session?.canViewEnquiries;
         if (!hasAccess) {
           router.replace("/");
@@ -639,10 +641,51 @@ export default function EnquiryReview() {
                     <Text style={[styles.cardTitle, { color: colors.ink }]}>Assign to Sales Executive</Text>
                     <Text style={[styles.cardSub, { color: colors.muted }]}>
                       {item.assignedToName
-                        ? `Currently assigned to ${item.assignedToName}`
+                        ? `Currently assigned to ${item.assignedToName} (tap again or Unassign to deselect)`
                         : "Unassigned — pick a Sales Executive"}
                     </Text>
                   </View>
+                  {item.assignedToUserId && (
+                    <Pressable
+                      disabled={saving}
+                      onPress={async () => {
+                        setSaving(true);
+                        try {
+                          const nextNotes = (item.notes || "")
+                            .replace(/\s*\[ASSIGNED:[^\]]+\]\s*/g, " ")
+                            .trim();
+                          const updated: CustomerEnquiry = {
+                            ...item,
+                            notes: nextNotes,
+                            assignedToUserId: undefined,
+                            assignedToName: undefined
+                          };
+                          await saveEnquiry(updated);
+                          setItem(updated);
+                          customAlert(
+                            "Enquiry Unassigned",
+                            `${item.customerName}'s enquiry is now unassigned.`,
+                            undefined,
+                            "info"
+                          );
+                        } finally {
+                          setSaving(false);
+                        }
+                      }}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        backgroundColor: colors.surfaceSubtle
+                      }}
+                    >
+                      <Text style={{ fontSize: 11.5, fontWeight: "700", color: colors.muted }}>
+                        Unassign
+                      </Text>
+                    </Pressable>
+                  )}
                 </View>
 
                 {executives.length === 0 ? (
@@ -660,18 +703,31 @@ export default function EnquiryReview() {
                           onPress={async () => {
                             setSaving(true);
                             try {
-                              const updated: CustomerEnquiry = {
-                                ...item,
-                                assignedToUserId: exec.id,
-                                assignedToName: exec.name
-                              };
+                              const nextNotes = (item.notes || "")
+                                .replace(/\s*\[ASSIGNED:[^\]]+\]\s*/g, " ")
+                                .trim();
+                              const updated: CustomerEnquiry = isAssigned
+                                ? {
+                                    ...item,
+                                    notes: nextNotes,
+                                    assignedToUserId: undefined,
+                                    assignedToName: undefined
+                                  }
+                                : {
+                                    ...item,
+                                    notes: nextNotes,
+                                    assignedToUserId: exec.id,
+                                    assignedToName: exec.name
+                                  };
                               await saveEnquiry(updated);
                               setItem(updated);
                               customAlert(
-                                "Enquiry Assigned",
-                                `Assigned ${item.customerName}'s enquiry to ${exec.name}.`,
+                                isAssigned ? "Enquiry Unassigned" : "Enquiry Assigned",
+                                isAssigned
+                                  ? `Removed ${exec.name} from ${item.customerName}'s enquiry.`
+                                  : `Assigned ${item.customerName}'s enquiry to ${exec.name}.`,
                                 undefined,
-                                "success"
+                                isAssigned ? "info" : "success"
                               );
                             } finally {
                               setSaving(false);

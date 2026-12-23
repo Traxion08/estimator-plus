@@ -83,7 +83,13 @@ export default function AdminAssets() {
 
   useEffect(() => {
     loadSession().then(session => {
-      const canManage = session?.role === "super_admin" || session?.role === "admin" || session?.canManageStock;
+      const canManage =
+        session?.role === "super_admin" ||
+        session?.role === "admin" ||
+        session?.role === "hod" ||
+        session?.role === "manager" ||
+        session?.role === "store_incharge" ||
+        session?.canManageStock;
       if (!canManage) {
         router.replace("/");
         return;

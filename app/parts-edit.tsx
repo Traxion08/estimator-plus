@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppUser, loadSession } from "../data/store";
-import { deleteAsset, loadAssets, saveAsset } from "../data/stockManagement";
+import { attachBrandTag, deleteAsset, loadAssets, saveAsset } from "../data/stockManagement";
 import {
   PartsEditRequest,
   loadPartsEditRequests,
@@ -84,14 +84,17 @@ export default function PartsEditModule() {
           const target = allAssets.find((a) => String(a.id) === String(req.partId));
           if (target) {
             const next = { ...target };
-            if (field.includes("price")) next.unitPrice = Number(req.newValue) || next.unitPrice;
-            else if (field.includes("qty") || field.includes("quantity")) next.quantity = Number(req.newValue) || next.quantity;
-            else if (field.includes("gst")) next.gstPercent = Number(req.newValue) || next.gstPercent;
+            const parsedNum = Number(req.newValue);
+            if (field.includes("price") && !Number.isNaN(parsedNum)) next.unitPrice = parsedNum;
+            else if ((field.includes("qty") || field.includes("quantity")) && !Number.isNaN(parsedNum)) next.quantity = parsedNum;
+            else if (field.includes("gst") && !Number.isNaN(parsedNum)) next.gstPercent = parsedNum;
             else if (field.includes("part description") || field.includes("name")) next.name = req.newValue;
             else if (field.includes("description")) next.description = req.newValue;
             else if (field.includes("number") || field.includes("code")) next.code = req.newValue;
-            else if (field.includes("brand")) next.brand = req.newValue;
-            else if (field.includes("category")) next.category = req.newValue;
+            else if (field.includes("brand")) {
+              next.brand = req.newValue;
+              next.description = attachBrandTag(next.description, req.newValue);
+            } else if (field.includes("category")) next.category = req.newValue;
             else if (field.includes("segment")) next.segment = req.newValue;
             await saveAsset(next);
           }

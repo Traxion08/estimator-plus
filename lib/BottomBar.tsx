@@ -86,11 +86,23 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   );
 
   const canAccessEnquiries = Boolean(
-    user && (user.role === "super_admin" || user.role === "hod" || user.role === "manager" || user.canViewEnquiries)
+    user &&
+      (user.role === "super_admin" ||
+        user.role === "admin" ||
+        user.role === "hod" ||
+        user.role === "manager" ||
+        user.role === "sales_executive" ||
+        user.canViewEnquiries)
   );
 
   const canAccessStock = Boolean(
-    user && (user.role === "super_admin" || user.role === "admin" || user.role === "hod" || user.role === "manager" || user.canManageStock)
+    user &&
+      (user.role === "super_admin" ||
+        user.role === "admin" ||
+        user.role === "hod" ||
+        user.role === "manager" ||
+        user.role === "store_incharge" ||
+        user.canManageStock)
   );
 
   const isSuperAdmin = user?.role === "super_admin";
@@ -366,14 +378,16 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
       });
     }
 
-    items.push({
-      id: "enquiry",
-      label: "New Enquiry",
-      route: "/enquiry",
-      icon: "person-add-outline",
-      pillBg: "#D96B43",
-      iconColor: "#FFFFFF"
-    });
+    if (user?.role !== "qc" && user?.role !== "store_incharge") {
+      items.push({
+        id: "enquiry",
+        label: "New Enquiry",
+        route: "/enquiry",
+        icon: "person-add-outline",
+        pillBg: "#D96B43",
+        iconColor: "#FFFFFF"
+      });
+    }
 
     return items;
   }, [user, isSuperAdmin, canAccessEnquiries, enquiriesBadge]);

@@ -36,6 +36,16 @@ export default function QCDashboard() {
         router.replace("/login");
         return;
       }
+      const allowed =
+        s.role === "qc" ||
+        s.role === "manager" ||
+        s.role === "admin" ||
+        s.role === "hod" ||
+        s.role === "super_admin";
+      if (!allowed) {
+        router.replace("/");
+        return;
+      }
       setUser(s);
       await refresh();
       setLoading(false);
