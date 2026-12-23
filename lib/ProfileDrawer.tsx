@@ -326,19 +326,6 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                   </Pressable>
                 )}
 
-                <View style={[styles.menuItem, { justifyContent: "space-between" }]}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                      <Ionicons
-                        name={mode === "dark" ? "sunny-outline" : "moon-outline"}
-                        size={18}
-                        color={colors.primary}
-                      />
-                    </View>
-                    <Text style={[styles.menuText, { color: colors.ink }]}>Dark Appearance</Text>
-                  </View>
-                  <ThemeSwitch />
-                </View>
               </View>
             </ScrollView>
 

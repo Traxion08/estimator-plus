@@ -289,7 +289,7 @@ export function Navbar({
                       minWidth: 16,
                       height: 16,
                       borderRadius: 8,
-                      backgroundColor: "#DC2626",
+                      backgroundColor: "#D96B43",
                       alignItems: "center",
                       justifyContent: "center",
                       paddingHorizontal: 4
@@ -728,7 +728,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#DC2626",
+    backgroundColor: "#D96B43",
     flexShrink: 0
   },
   pillScreenTitle: {

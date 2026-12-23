@@ -14,6 +14,7 @@ import { router, usePathname } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "./Theme";
+import { playClickSound } from "./feedback";
 import { AppUser } from "../data/store";
 
 interface BottomBarProps {
@@ -249,7 +250,7 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
       label: "New Enquiry",
       route: "/enquiry",
       icon: "person-add-outline",
-      pillBg: "#DC2626",
+      pillBg: "#D96B43",
       iconColor: "#FFFFFF"
     });
 
@@ -261,11 +262,12 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
 
   const dockBg = mode === "dark" ? "#18181D" : "#121215";
   const dockBorder = mode === "dark" ? "rgba(255, 255, 255, 0.10)" : "rgba(255, 255, 255, 0.08)";
-  const activeColor = "#EF4444";
+  const activeColor = "#D96B43";
   const activeLabelColor = "#FFFFFF";
   const inactiveColor = "#94A3B8";
 
   const handleOpenModule = (route: string) => {
+    playClickSound();
     setMenuOpen(false);
     router.push(route as any);
   };
@@ -363,10 +365,13 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
           ]}
         >
           <Pressable
-            onPress={() => setMenuOpen(true)}
+            onPress={() => {
+              playClickSound();
+              setMenuOpen(true);
+            }}
             style={({ pressed }) => [
               styles.separatedFabButton,
-              pressed && { transform: [{ scale: 0.94 }], opacity: 0.9 }
+              pressed && { transform: [{ scale: 0.91 }], backgroundColor: "#C25A34" }
             ]}
             accessibilityRole="button"
             accessibilityLabel="Open Quick Modules"
@@ -499,7 +504,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1
   },
   speedDialBadge: {
-    backgroundColor: "#EF4444",
+    backgroundColor: "#D96B43",
     borderRadius: 9,
     minWidth: 18,
     height: 18,
@@ -516,7 +521,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 18,
-    backgroundColor: "#DC2626",
+    backgroundColor: "#D96B43",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.18)",
     alignItems: "center",
@@ -527,7 +532,7 @@ const styles = StyleSheet.create({
         cursor: "pointer" as any
       },
       default: {
-        shadowColor: "#DC2626",
+        shadowColor: "#C25A34",
         shadowOpacity: 0.42,
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 6 },
@@ -553,7 +558,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 18,
-    backgroundColor: "#DC2626",
+    backgroundColor: "#D96B43",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.18)",
     alignItems: "center",
@@ -564,7 +569,7 @@ const styles = StyleSheet.create({
         cursor: "pointer" as any
       },
       default: {
-        shadowColor: "#DC2626",
+        shadowColor: "#C25A34",
         shadowOpacity: 0.42,
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 6 },
@@ -630,7 +635,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: -1,
     right: 4,
-    backgroundColor: "#DC2626",
+    backgroundColor: "#D96B43",
     borderRadius: 8,
     minWidth: 16,
     height: 16,

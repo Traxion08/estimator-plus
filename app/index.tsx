@@ -26,6 +26,7 @@ import {
   subscribeToRealtime
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
+import { playClickSound } from "../lib/feedback";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR } from "../lib/QuotationPdf";
@@ -118,7 +119,7 @@ export default function Home() {
             {/* Dealership badge */}
             <View style={styles.heroBadgeRow}>
               <View style={styles.heroDealerBadge}>
-                <Ionicons name="shield-checkmark" size={12} color="#DC2626" />
+                <Ionicons name="shield-checkmark" size={12} color="#D96B43" />
                 <Text style={styles.heroDealerBadgeText}>MAHINDRA AUTHORISED DEALERSHIP</Text>
               </View>
             </View>
@@ -161,10 +162,13 @@ export default function Home() {
               style={({ pressed }) => [
                 styles.primaryEstimateBtn,
                 !isTablet && { width: "100%", justifyContent: "center" },
-                { backgroundColor: colors.primary },
-                pressed && { opacity: 0.9 }
+                { backgroundColor: pressed ? colors.primaryDark : colors.primary },
+                pressed && { transform: [{ scale: 0.96 }] }
               ]}
-              onPress={() => router.push("/enquiry")}
+              onPress={() => {
+                playClickSound();
+                router.push("/enquiry");
+              }}
             >
               <Ionicons name="person-add-outline" size={20} color="#FFFFFF" />
               <Text style={styles.primaryEstimateBtnText}>Punch Enquiry</Text>
@@ -559,7 +563,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10
   },
   heroDealerBadgeText: {
-    color: "#DC2626",
+    color: "#D96B43",
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1.2
@@ -642,7 +646,7 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     paddingHorizontal: 20,
     borderRadius: 12,
-    shadowColor: "#DC2626",
+    shadowColor: "#C25A34",
     shadowOpacity: 0.25,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },

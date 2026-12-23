@@ -28,6 +28,7 @@ import {
   subscribeToRealtime,
 } from "../data/store";
 import { useTheme } from "../lib/Theme";
+import { playClickSound } from "../lib/feedback";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { LoadingScreen } from "../lib/LoadingScreen";
@@ -82,7 +83,7 @@ const HOD_MODULES: {
     sub: "Sales & branch KPIs",
     icon: "grid-outline",
     route: "/hod",
-    color: "#DC2626",
+    color: "#334155",
   },
   {
     key: "enquiries",
@@ -168,6 +169,8 @@ export default function HoDDashboard() {
   const [stockTotal, setStockTotal] = useState(0);
   const [dateRange, setDateRange] = useState<DateRangeKey>("all");
   const [selectedBranch, setSelectedBranch] = useState<string>("all");
+  const [wsTab, setWsTab] = useState<"overview" | "branches" | "executives" | "enquiries" | "downloads">("overview");
+  const [stageFilter, setStageFilter] = useState<string>("all");
 
   const loadAll = async () => {
     try {
@@ -351,6 +354,7 @@ export default function HoDDashboard() {
     }, [filteredEnquiries, userNameMap]);
 
   const downloadCsvFile = (filename: string, headers: string[], rows: unknown[][]) => {
+    playClickSound();
     if (Platform.OS !== "web" || typeof document === "undefined") {
       customAlert("Export Report", "CSV export is available on the web dashboard.", undefined, "info");
       return;
@@ -483,6 +487,562 @@ export default function HoDDashboard() {
     return <LoadingScreen message="Loading HoD Dashboard..." />;
   }
 
+  // Desktop Web: Creatio-inspired 3-column enterprise HoD workspace (local preview before production push)
+  if (Platform.OS === "web" && isDesktop) {
+    const pipelineStages = [
+      { key: "new", label: "New", color: "#15803D" },
+      { key: "follow_up", label: "Follow Up", color: "#16A34A" },
+      { key: "contacted", label: "Contacted", color: "#22C55E" },
+      { key: "billed", label: "Billed", color: "#1D4ED8" },
+      { key: "closed", label: "Closed Won", color: "#0F766E" },
+    ];
+    const followUpCount = statusStats.find((s) => s.status === "follow_up")?.count || 0;
+    const stageEnquiries =
+      stageFilter === "all"
+        ? filteredEnquiries
+        : filteredEnquiries.filter((e) => String(e.status || "new").toLowerCase() === stageFilter);
+    const topBranch = branchStats[0];
+    const topExec = executiveStats[0];
+    const initials = (user?.name || "HD")
+      .split(/\s+/)
+      .map((p) => p[0]?.toUpperCase() || "")
+      .join("")
+      .slice(0, 2);
+
+    const downloadActions = [
+      { label: `Enquiries (${filteredEnquiries.length})`, sub: "Full customer, VIN & GST rows", onPress: handleExportCsv, icon: "chatbubbles-outline" as const },
+      { label: `Branch Summary (${branchStats.length})`, sub: "KPIs & conversion by branch", onPress: handleExportBranchSummaryCsv, icon: "business-outline" as const },
+      { label: `Stock Records (${stockRecords.length})`, sub: "All inward/outward stock", onPress: handleExportStockCsv, icon: "cube-outline" as const },
+      { label: `Accessories (${accessories.length})`, sub: "Codes, prices, install & GST", onPress: handleExportAccessoriesCsv, icon: "pricetag-outline" as const },
+      { label: `Vehicles (${vehicles.length})`, sub: "Models, variants & fuel", onPress: handleExportVehiclesCsv, icon: "car-sport-outline" as const },
+      { label: `Staff Roster (${users.length})`, sub: "Roles & branch mapping", onPress: handleExportStaffCsv, icon: "people-outline" as const },
+    ];
+
+    return (
+      <View style={{ flex: 1, backgroundColor: "#F3F4F6" }}>
+        {/* Top Enterprise Action Bar */}
+        <View
+          style={{
+            height: 54,
+            backgroundColor: "#FFFFFF",
+            borderBottomWidth: 1,
+            borderBottomColor: "#E5E7EB",
+            paddingHorizontal: 18,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Pressable
+              onPress={() => router.push("/")}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 10, borderRightWidth: 1, borderRightColor: "#E5E7EB" }}
+            >
+              <Ionicons name="arrow-back" size={16} color="#374151" />
+              <Text style={{ fontSize: 13, fontWeight: "700", color: "#111827" }}>Home</Text>
+            </Pressable>
+            <View style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: "#1E293B", alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="shield-checkmark" size={15} color="#FFFFFF" />
+            </View>
+            <Text style={{ fontSize: 15, fontWeight: "800", color: "#111827" }}>
+              Autobahn HoD Accessories Workspace
+            </Text>
+            <View style={{ backgroundColor: "#EFF6FF", borderWidth: 1, borderColor: "#BFDBFE", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 }}>
+              <Text style={{ fontSize: 11, fontWeight: "700", color: "#1D4ED8" }}>
+                {selectedBranch === "all" ? "All Branches" : selectedBranch}
+              </Text>
+            </View>
+          </View>
+
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Pressable
+              onPress={loadAll}
+              style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: "#D1D5DB", backgroundColor: "#FFFFFF" }}
+            >
+              <Ionicons name="refresh" size={14} color="#374151" />
+              <Text style={{ fontSize: 12, fontWeight: "600", color: "#374151" }}>Refresh</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => router.push("/team-hub")}
+              style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: "#FED7AA", backgroundColor: "#FFF7ED" }}
+            >
+              <Ionicons name="megaphone-outline" size={14} color="#EA580C" />
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#EA580C" }}>Tasks &amp; Alerts</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleExportCsv}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 6, backgroundColor: "#1D4ED8" }}
+            >
+              <Ionicons name="download-outline" size={14} color="#FFFFFF" />
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#FFFFFF" }}>Export CSV</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Horizontal Pipeline Stage Chevron Bar */}
+        <View
+          style={{
+            backgroundColor: "#FFFFFF",
+            borderBottomWidth: 1,
+            borderBottomColor: "#E5E7EB",
+            paddingHorizontal: 18,
+            paddingVertical: 8,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
+          }}
+        >
+          <Pressable
+            onPress={() => setStageFilter("all")}
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 7,
+              borderRadius: 4,
+              backgroundColor: stageFilter === "all" ? "#111827" : "#F3F4F6",
+            }}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: "700", color: stageFilter === "all" ? "#FFFFFF" : "#374151" }}>
+              All ({filteredEnquiries.length})
+            </Text>
+          </Pressable>
+          {pipelineStages.map((st) => {
+            const cnt = statusStats.find((r) => r.status === st.key)?.count || 0;
+            const active = stageFilter === st.key;
+            const hasItems = cnt > 0;
+            return (
+              <Pressable
+                key={st.key}
+                onPress={() => setStageFilter(active ? "all" : st.key)}
+                style={{
+                  flex: 1,
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 4,
+                  backgroundColor: active ? st.color : hasItems ? "#DCFCE7" : "#E5E7EB",
+                  borderWidth: active ? 1 : 0,
+                  borderColor: "#111827",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: "700",
+                    color: active ? "#FFFFFF" : hasItems ? "#166534" : "#4B5563",
+                  }}
+                >
+                  {st.label}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: "800",
+                    color: active ? "#FFFFFF" : hasItems ? "#166534" : "#6B7280",
+                  }}
+                >
+                  {cnt}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* 3-Column CRM Workspace Body */}
+        <View style={{ flex: 1, flexDirection: "row" }}>
+          {/* LEFT RAIL: Modules & HoD Profile */}
+          <ScrollView
+            style={{ width: 224, maxWidth: 224, backgroundColor: "#FFFFFF", borderRightWidth: 1, borderRightColor: "#E5E7EB" }}
+            contentContainerStyle={{ padding: 14, gap: 14 }}
+          >
+            {/* Profile Card */}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "#F3F4F6" }}>
+              <View style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: "#334155", alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14 }}>{initials}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: "800", color: "#111827" }} numberOfLines={1}>
+                  {user?.name || "HoD"}
+                </Text>
+                <Text style={{ fontSize: 11, color: "#6B7280" }} numberOfLines={1}>
+                  HoD of Accessories
+                </Text>
+              </View>
+            </View>
+
+            {/* Modules */}
+            <View style={{ gap: 4 }}>
+              <Text style={{ fontSize: 10, fontWeight: "800", letterSpacing: 0.8, color: "#6B7280", marginBottom: 4 }}>
+                HOD MODULES
+              </Text>
+              {HOD_MODULES.map((mod) => {
+                const isActive = mod.key === "dashboard";
+                return (
+                  <Pressable
+                    key={mod.key}
+                    onPress={() => {
+                      if (!isActive) router.push(mod.route as any);
+                    }}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 9,
+                      paddingHorizontal: 10,
+                      paddingVertical: 8,
+                      borderRadius: 6,
+                      backgroundColor: isActive ? "#F1F5F9" : "transparent",
+                    }}
+                  >
+                    <Ionicons name={mod.icon} size={16} color={isActive ? "#0F172A" : "#4B5563"} />
+                    <Text style={{ fontSize: 12.5, fontWeight: isActive ? "800" : "600", color: isActive ? "#0F172A" : "#374151" }}>
+                      {mod.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Branch Filter */}
+            <View style={{ gap: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#F3F4F6" }}>
+              <Text style={{ fontSize: 10, fontWeight: "800", letterSpacing: 0.8, color: "#6B7280", marginBottom: 4 }}>
+                BRANCH SCOPE
+              </Text>
+              {["all", ...branches.map((b) => b.name)].map((bName) => {
+                const active = selectedBranch === bName;
+                return (
+                  <Pressable
+                    key={bName}
+                    onPress={() => setSelectedBranch(bName)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 6,
+                      backgroundColor: active ? "#EFF6FF" : "transparent",
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: active ? "700" : "500", color: active ? "#1D4ED8" : "#4B5563" }} numberOfLines={1}>
+                      {bName === "all" ? "All Branches" : bName}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </ScrollView>
+
+          {/* CENTER WORKSPACE */}
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 18, gap: 16 }}>
+            {/* Tabs + Date Filter */}
+            <View
+              style={{
+                backgroundColor: "#FFFFFF",
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: "#E5E7EB",
+                paddingHorizontal: 16,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <View style={{ flexDirection: "row", gap: 4 }}>
+                {(
+                  [
+                    { key: "overview", label: "OVERVIEW" },
+                    { key: "branches", label: "BRANCHES" },
+                    { key: "executives", label: "EXECUTIVES" },
+                    { key: "enquiries", label: "ENQUIRIES" },
+                    { key: "downloads", label: "DOWNLOADS" },
+                  ] as const
+                ).map((t) => {
+                  const active = wsTab === t.key;
+                  return (
+                    <Pressable
+                      key={t.key}
+                      onPress={() => setWsTab(t.key)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 13,
+                        borderBottomWidth: 2.5,
+                        borderBottomColor: active ? "#1D4ED8" : "transparent",
+                      }}
+                    >
+                      <Text style={{ fontSize: 11.5, fontWeight: active ? "800" : "600", color: active ? "#1D4ED8" : "#6B7280", letterSpacing: 0.4 }}>
+                        {t.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View style={{ flexDirection: "row", gap: 4 }}>
+                {(
+                  [
+                    { key: "all", label: "All" },
+                    { key: "today", label: "Today" },
+                    { key: "7d", label: "7D" },
+                    { key: "30d", label: "30D" },
+                  ] as { key: DateRangeKey; label: string }[]
+                ).map((opt) => {
+                  const active = dateRange === opt.key;
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      onPress={() => setDateRange(opt.key)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 5,
+                        backgroundColor: active ? "#111827" : "#F3F4F6",
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: active ? "#FFFFFF" : "#374151" }}>
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* 4 Solid Color-Blocked KPI Tiles (Creatio-style) */}
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              {[
+                { label: "Total Enquiries", value: String(filteredEnquiries.length), bg: "#1D4ED8" },
+                { label: "Active Follow-ups", value: String(followUpCount), bg: "#1E40AF" },
+                { label: "Conversion Rate", value: `${conversionRate}%`, bg: "#EA580C" },
+                { label: "Closed Sales", value: formatINR(closedSalesValue), bg: "#15803D" },
+              ].map((tile) => (
+                <View
+                  key={tile.label}
+                  style={{
+                    flex: 1,
+                    backgroundColor: tile.bg,
+                    borderRadius: 8,
+                    paddingHorizontal: 16,
+                    paddingVertical: 14,
+                  }}
+                >
+                  <Text style={{ fontSize: 11.5, fontWeight: "600", color: "rgba(255,255,255,0.88)" }}>
+                    {tile.label}
+                  </Text>
+                  <Text style={{ fontSize: 26, fontWeight: "800", color: "#FFFFFF", marginTop: 4 }}>
+                    {tile.value}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {/* TAB CONTENT */}
+            {(wsTab === "overview" || wsTab === "branches") && (
+              <View style={{ backgroundColor: "#FFFFFF", borderRadius: 8, borderWidth: 1, borderColor: "#E5E7EB", padding: 18, gap: 12 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={{ fontSize: 14, fontWeight: "800", color: "#111827" }}>
+                    Sales by Branch
+                  </Text>
+                  <Pressable
+                    onPress={handleExportBranchSummaryCsv}
+                    style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 5, borderWidth: 1, borderColor: "#D1D5DB" }}
+                  >
+                    <Ionicons name="download-outline" size={13} color="#1D4ED8" />
+                    <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#1D4ED8" }}>Branch CSV</Text>
+                  </Pressable>
+                </View>
+                <View style={{ borderTopWidth: 1, borderTopColor: "#E5E7EB" }}>
+                  {branchStats.length === 0 ? (
+                    <Text style={{ paddingVertical: 16, textAlign: "center", color: "#6B7280", fontSize: 12.5 }}>
+                      No branch data in selected filter.
+                    </Text>
+                  ) : (
+                    branchStats.map((row) => (
+                      <View key={row.branchName} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#F3F4F6", gap: 6 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center" }}>
+                          <Text style={{ flex: 2, fontSize: 13, fontWeight: "700", color: "#111827" }}>{row.branchName}</Text>
+                          <Text style={{ width: 65, textAlign: "right", fontSize: 12.5, color: "#4B5563" }}>{row.enquiries} enq</Text>
+                          <Text style={{ width: 70, textAlign: "right", fontSize: 12.5, fontWeight: "700", color: "#15803D" }}>{row.billedCount} sold</Text>
+                          <Text style={{ width: 55, textAlign: "right", fontSize: 12.5, color: "#EA580C", fontWeight: "700" }}>{row.conversionRate}%</Text>
+                          <Text style={{ width: 100, textAlign: "right", fontSize: 13, fontWeight: "800", color: "#111827" }}>{formatINR(row.totalValue)}</Text>
+                        </View>
+                        <View style={{ height: 5, backgroundColor: "#F3F4F6", borderRadius: 99, overflow: "hidden" }}>
+                          <View style={{ height: "100%", width: `${Math.max(4, Math.round((row.totalValue / maxBranchValue) * 100))}%`, backgroundColor: "#1D4ED8", borderRadius: 99 }} />
+                        </View>
+                      </View>
+                    ))
+                  )}
+                </View>
+              </View>
+            )}
+
+            {(wsTab === "overview" || wsTab === "executives") && (
+              <View style={{ backgroundColor: "#FFFFFF", borderRadius: 8, borderWidth: 1, borderColor: "#E5E7EB", padding: 18, gap: 12 }}>
+                <Text style={{ fontSize: 14, fontWeight: "800", color: "#111827" }}>
+                  Sales by Executive
+                </Text>
+                <View style={{ borderTopWidth: 1, borderTopColor: "#E5E7EB" }}>
+                  {executiveStats.length === 0 ? (
+                    <Text style={{ paddingVertical: 16, textAlign: "center", color: "#6B7280", fontSize: 12.5 }}>
+                      No executive data in selected filter.
+                    </Text>
+                  ) : (
+                    executiveStats.map((row) => (
+                      <View key={row.executiveName} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#F3F4F6", gap: 6 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center" }}>
+                          <Text style={{ flex: 2, fontSize: 13, fontWeight: "700", color: "#111827" }}>{row.executiveName}</Text>
+                          <Text style={{ width: 80, textAlign: "right", fontSize: 12.5, color: "#4B5563" }}>{row.enquiries} enquiries</Text>
+                          <Text style={{ width: 80, textAlign: "right", fontSize: 12.5, fontWeight: "700", color: "#15803D" }}>{row.billedCount} closed</Text>
+                          <Text style={{ width: 105, textAlign: "right", fontSize: 13, fontWeight: "800", color: "#111827" }}>{formatINR(row.totalValue)}</Text>
+                        </View>
+                        <View style={{ height: 5, backgroundColor: "#F3F4F6", borderRadius: 99, overflow: "hidden" }}>
+                          <View style={{ height: "100%", width: `${Math.max(4, Math.round((row.totalValue / maxExecValue) * 100))}%`, backgroundColor: "#15803D", borderRadius: 99 }} />
+                        </View>
+                      </View>
+                    ))
+                  )}
+                </View>
+              </View>
+            )}
+
+            {(wsTab === "overview" || wsTab === "enquiries") && (
+              <View style={{ backgroundColor: "#FFFFFF", borderRadius: 8, borderWidth: 1, borderColor: "#E5E7EB", padding: 18, gap: 10 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={{ fontSize: 14, fontWeight: "800", color: "#111827" }}>
+                    {stageFilter === "all" ? "Recent Enquiries" : `Enquiries — ${stageFilter.replace("_", " ").toUpperCase()}`} ({stageEnquiries.length})
+                  </Text>
+                  <Pressable onPress={() => router.push("/enquiries")}>
+                    <Text style={{ fontSize: 12, fontWeight: "700", color: "#1D4ED8" }}>Open Full Pipeline →</Text>
+                  </Pressable>
+                </View>
+                {stageEnquiries.length === 0 ? (
+                  <Text style={{ paddingVertical: 16, textAlign: "center", color: "#6B7280", fontSize: 12.5 }}>
+                    No enquiries match this filter.
+                  </Text>
+                ) : (
+                  stageEnquiries.slice(0, 8).map((enq) => {
+                    const st = String(enq.status || "new").toLowerCase();
+                    const meta = STATUS_META[st] || { label: st, color: "#64748B" };
+                    const execLabel =
+                      enq.assignedToName ||
+                      userNameMap.get(String(enq.createdByUserId || "")) ||
+                      enq.createdByName ||
+                      "Unassigned";
+                    return (
+                      <Pressable
+                        key={enq.id}
+                        onPress={() => router.push({ pathname: "/enquiry-review", params: { id: enq.id } })}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          paddingVertical: 10,
+                          borderTopWidth: 1,
+                          borderTopColor: "#F3F4F6",
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 13, fontWeight: "700", color: "#111827" }}>{enq.customerName}</Text>
+                          <Text style={{ fontSize: 11.5, color: "#6B7280" }}>
+                            {enq.vehicleName || "Mahindra"} • {enq.branchName || "Autobahn Q1"} • {execLabel}
+                          </Text>
+                        </View>
+                        <View style={{ alignItems: "flex-end", gap: 3 }}>
+                          <Text style={{ fontSize: 13, fontWeight: "800", color: "#111827" }}>{formatINR(Number(enq.total || 0))}</Text>
+                          <View style={{ backgroundColor: `${meta.color}18`, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
+                            <Text style={{ fontSize: 10, fontWeight: "800", color: meta.color, textTransform: "uppercase" }}>{meta.label}</Text>
+                          </View>
+                        </View>
+                      </Pressable>
+                    );
+                  })
+                )}
+              </View>
+            )}
+
+            {wsTab === "downloads" && (
+              <View style={{ backgroundColor: "#FFFFFF", borderRadius: 8, borderWidth: 1, borderColor: "#E5E7EB", padding: 18, gap: 12 }}>
+                <Text style={{ fontSize: 14, fontWeight: "800", color: "#111827" }}>
+                  Download Complete Branch Data (CSV)
+                </Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+                  {downloadActions.map((d) => (
+                    <Pressable
+                      key={d.label}
+                      onPress={d.onPress}
+                      style={{
+                        width: "48.5%",
+                        borderWidth: 1,
+                        borderColor: "#E5E7EB",
+                        borderRadius: 8,
+                        padding: 14,
+                        backgroundColor: "#F9FAFB",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 10,
+                      }}
+                    >
+                      <View style={{ width: 34, height: 34, borderRadius: 8, backgroundColor: "#EFF6FF", alignItems: "center", justifyContent: "center" }}>
+                        <Ionicons name={d.icon} size={17} color="#1D4ED8" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13, fontWeight: "700", color: "#111827" }}>{d.label}</Text>
+                        <Text style={{ fontSize: 11, color: "#6B7280" }}>{d.sub}</Text>
+                      </View>
+                      <Ionicons name="download-outline" size={16} color="#1D4ED8" />
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
+          </ScrollView>
+
+          {/* RIGHT RAIL: Quick Insights & Exports (like Creatio right panel) */}
+          <ScrollView
+            style={{ width: 256, maxWidth: 256, backgroundColor: "#FFFFFF", borderLeftWidth: 1, borderLeftColor: "#E5E7EB" }}
+            contentContainerStyle={{ padding: 14, gap: 14 }}
+          >
+            <View style={{ backgroundColor: "#FFF7ED", borderWidth: 1, borderColor: "#FED7AA", borderRadius: 8, padding: 12, gap: 6 }}>
+              <Text style={{ fontSize: 12, fontWeight: "800", color: "#C2410C" }}>
+                HoD Insights Summary
+              </Text>
+              <Text style={{ fontSize: 11.5, color: "#7C2D12", lineHeight: 16 }}>
+                Top Branch: {topBranch?.branchName || "—"} ({formatINR(topBranch?.totalValue || 0)})
+              </Text>
+              <Text style={{ fontSize: 11.5, color: "#7C2D12", lineHeight: 16 }}>
+                Top Executive: {topExec?.executiveName || "—"} ({formatINR(topExec?.totalValue || 0)})
+              </Text>
+              <Text style={{ fontSize: 11.5, color: "#7C2D12", lineHeight: 16 }}>
+                Stock Units: {stockTotal} • Staff: {users.length}
+              </Text>
+            </View>
+
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontSize: 10, fontWeight: "800", letterSpacing: 0.8, color: "#6B7280" }}>
+                QUICK CSV EXPORTS
+              </Text>
+              {downloadActions.map((d) => (
+                <Pressable
+                  key={d.label}
+                  onPress={d.onPress}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    paddingVertical: 8,
+                    paddingHorizontal: 10,
+                    borderRadius: 6,
+                    borderWidth: 1,
+                    borderColor: "#E5E7EB",
+                    backgroundColor: "#F9FAFB",
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: "600", color: "#1F2937" }}>{d.label}</Text>
+                  <Ionicons name="download-outline" size={14} color="#1D4ED8" />
+                </Pressable>
+              ))}
+            </View>
+          </ScrollView>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Navbar user={user} title="HoD Dashboard" scrollY={scrollY} />
@@ -500,16 +1060,16 @@ export default function HoDDashboard() {
         {/* Header Banner */}
         <View style={[styles.banner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.bannerTop}>
-            <View style={[styles.badge, { backgroundColor: colors.softPrimary }]}>
-              <Ionicons name="shield-checkmark" size={13} color={colors.primary} />
-              <Text style={[styles.badgeText, { color: colors.primary }]}>HOD CONSOLE</Text>
+            <View style={[styles.badge, { backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.border }]}>
+              <Ionicons name="shield-checkmark" size={13} color="#475569" />
+              <Text style={[styles.badgeText, { color: "#475569" }]}>HOD CONSOLE</Text>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Pressable
                 onPress={() => router.push("/team-hub")}
                 style={({ pressed }) => [
                   styles.refreshBtn,
-                  { backgroundColor: colors.primary, borderColor: colors.primary },
+                  { backgroundColor: "#1E293B", borderColor: "#334155" },
                   pressed && { opacity: 0.85 },
                 ]}
               >
@@ -554,8 +1114,8 @@ export default function HoDDashboard() {
                     style={[
                       styles.filterChip,
                       {
-                        backgroundColor: active ? colors.primary : colors.surfaceSubtle,
-                        borderColor: active ? colors.primary : colors.border,
+                        backgroundColor: active ? "#334155" : colors.surfaceSubtle,
+                        borderColor: active ? "#475569" : colors.border,
                       },
                     ]}
                   >
@@ -595,8 +1155,8 @@ export default function HoDDashboard() {
                     style={[
                       styles.filterChip,
                       {
-                        backgroundColor: active ? colors.softPrimary : colors.surfaceSubtle,
-                        borderColor: active ? colors.primary : colors.border,
+                        backgroundColor: active ? "rgba(15, 118, 110, 0.14)" : colors.surfaceSubtle,
+                        borderColor: active ? "#0F766E" : colors.border,
                       },
                     ]}
                   >
@@ -604,7 +1164,7 @@ export default function HoDDashboard() {
                       style={{
                         fontSize: 11.5,
                         fontWeight: "700",
-                        color: active ? colors.primary : colors.muted,
+                        color: active ? "#0F766E" : colors.muted,
                       }}
                     >
                       {bName === "all" ? "All Branches" : bName}
@@ -614,45 +1174,6 @@ export default function HoDDashboard() {
               })}
             </ScrollView>
           )}
-        </View>
-
-        {/* HoD Full Branch Data Downloads */}
-        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <View style={styles.tableHeaderRow}>
-            <Ionicons name="cloud-download-outline" size={18} color={colors.primary} />
-            <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 0 }]}>
-              Download Complete Branch Data (CSV)
-            </Text>
-          </View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {[
-              { label: `Enquiries (${filteredEnquiries.length})`, onPress: handleExportCsv, icon: "chatbubbles-outline" as const },
-              { label: `Branch Summary (${branchStats.length})`, onPress: handleExportBranchSummaryCsv, icon: "business-outline" as const },
-              { label: `Stock Records (${stockRecords.length})`, onPress: handleExportStockCsv, icon: "cube-outline" as const },
-              { label: `Accessories (${accessories.length})`, onPress: handleExportAccessoriesCsv, icon: "pricetag-outline" as const },
-              { label: `Vehicles (${vehicles.length})`, onPress: handleExportVehiclesCsv, icon: "car-sport-outline" as const },
-              { label: `Staff Roster (${users.length})`, onPress: handleExportStaffCsv, icon: "people-outline" as const },
-            ].map((btn) => (
-              <Pressable
-                key={btn.label}
-                onPress={btn.onPress}
-                style={({ pressed }) => [
-                  styles.refreshBtn,
-                  {
-                    backgroundColor: colors.surfaceSubtle,
-                    borderColor: colors.border,
-                    paddingVertical: 8,
-                    paddingHorizontal: 12,
-                  },
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <Ionicons name={btn.icon} size={14} color={colors.primary} />
-                <Text style={[styles.refreshText, { color: colors.ink }]}>{btn.label}</Text>
-                <Ionicons name="download-outline" size={13} color={colors.muted} />
-              </Pressable>
-            ))}
-          </View>
         </View>
 
         {/* KPI Cards */}
@@ -671,7 +1192,7 @@ export default function HoDDashboard() {
           </View>
           <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.kpiLabel, { color: colors.muted }]}>CLOSED SALES</Text>
-            <Text style={[styles.kpiValue, { color: colors.primary }]}>
+            <Text style={[styles.kpiValue, { color: "#0F766E" }]}>
               {formatINR(closedSalesValue)}
             </Text>
           </View>
@@ -693,8 +1214,8 @@ export default function HoDDashboard() {
                     styles.moduleTile,
                     isTablet ? { width: "31.5%" } : { width: "47.5%" },
                     {
-                      backgroundColor: isActive ? colors.softPrimary : colors.surfaceSubtle,
-                      borderColor: isActive ? colors.primary : colors.border,
+                      backgroundColor: isActive ? colors.surfaceSubtle : colors.surfaceSubtle,
+                      borderColor: isActive ? "#475569" : colors.border,
                     },
                     pressed && { opacity: 0.85 },
                   ]}
@@ -717,7 +1238,7 @@ export default function HoDDashboard() {
         {/* Enquiries by Status (Graphical Bar Chart) */}
         <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.tableHeaderRow}>
-            <Ionicons name="bar-chart-outline" size={18} color={colors.primary} />
+            <Ionicons name="bar-chart-outline" size={18} color="#475569" />
             <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 0 }]}>
               Enquiries by Status
             </Text>
@@ -763,7 +1284,7 @@ export default function HoDDashboard() {
             ]}
           >
             <View style={styles.tableHeaderRow}>
-              <Ionicons name="business-outline" size={18} color={colors.primary} />
+              <Ionicons name="business-outline" size={18} color="#475569" />
               <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 0 }]}>
                 Sales by Branch
               </Text>
@@ -813,7 +1334,7 @@ export default function HoDDashboard() {
                             styles.barFill,
                             {
                               width: `${Math.max(4, Math.round((row.totalValue / maxBranchValue) * 100))}%`,
-                              backgroundColor: "#DC2626",
+                              backgroundColor: "#3B82F6",
                             },
                           ]}
                         />
@@ -834,7 +1355,7 @@ export default function HoDDashboard() {
             ]}
           >
             <View style={styles.tableHeaderRow}>
-              <Ionicons name="person-outline" size={18} color={colors.primary} />
+              <Ionicons name="person-outline" size={18} color="#475569" />
               <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 0 }]}>
                 Sales by Executive
               </Text>
@@ -893,17 +1414,56 @@ export default function HoDDashboard() {
           </View>
         </View>
 
+        {/* HoD Full Branch Data Downloads (placed below statistics) */}
+        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.tableHeaderRow}>
+            <Ionicons name="cloud-download-outline" size={18} color="#0F766E" />
+            <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 0 }]}>
+              Download Complete Branch Data (CSV)
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {[
+              { label: `Enquiries (${filteredEnquiries.length})`, onPress: handleExportCsv, icon: "chatbubbles-outline" as const },
+              { label: `Branch Summary (${branchStats.length})`, onPress: handleExportBranchSummaryCsv, icon: "business-outline" as const },
+              { label: `Stock Records (${stockRecords.length})`, onPress: handleExportStockCsv, icon: "cube-outline" as const },
+              { label: `Accessories (${accessories.length})`, onPress: handleExportAccessoriesCsv, icon: "pricetag-outline" as const },
+              { label: `Vehicles (${vehicles.length})`, onPress: handleExportVehiclesCsv, icon: "car-sport-outline" as const },
+              { label: `Staff Roster (${users.length})`, onPress: handleExportStaffCsv, icon: "people-outline" as const },
+            ].map((btn) => (
+              <Pressable
+                key={btn.label}
+                onPress={btn.onPress}
+                style={({ pressed }) => [
+                  styles.refreshBtn,
+                  {
+                    backgroundColor: colors.surfaceSubtle,
+                    borderColor: colors.border,
+                    paddingVertical: 8,
+                    paddingHorizontal: 12,
+                  },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <Ionicons name={btn.icon} size={14} color="#475569" />
+                <Text style={[styles.refreshText, { color: colors.ink }]}>{btn.label}</Text>
+                <Ionicons name="download-outline" size={13} color={colors.muted} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
         {/* Recent Enquiries */}
         <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <View style={[styles.tableHeaderRow, { marginBottom: 0 }]}>
-              <Ionicons name="time-outline" size={18} color={colors.primary} />
+              <Ionicons name="time-outline" size={18} color="#475569" />
               <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 0 }]}>
                 Recent Enquiries
               </Text>
             </View>
             <Pressable onPress={() => router.push("/enquiries")}>
-              <Text style={{ fontSize: 12, fontWeight: "700", color: colors.primary }}>
+              <Text style={{ fontSize: 12, fontWeight: "700", color: "#0F766E" }}>
                 View All →
               </Text>
             </Pressable>

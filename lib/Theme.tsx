@@ -9,10 +9,10 @@ export const lightTheme = {
   inkSecondary: "#334155",
   muted: "#64748B",
   mutedLight: "#94A3B8",
-  primary: "#DC2626", // Autobahn Mahindra Red
-  primaryDark: "#B91C1C",
-  primaryLight: "#FEE2E2",
-  primaryGlow: "rgba(220, 38, 38, 0.15)",
+  primary: "#D96B43", // Muted Terracotta (Primary CTA)
+  primaryDark: "#C25A34", // Hover / Pressed
+  primaryLight: "#F5D0B5", // Soft Apricot (Secondary / Option)
+  primaryGlow: "rgba(217, 107, 67, 0.14)",
   background: "#F8FAFC",
   backgroundSecondary: "#F1F5F9",
   surface: "#FFFFFF",
@@ -26,7 +26,7 @@ export const lightTheme = {
   warningLight: "#FFFBEB",
   info: "#2563EB",
   infoLight: "#EFF6FF",
-  softPrimary: "#FEF2F2",
+  softPrimary: "#FDF4ED", // Warm Tint (Ghost / Selected)
   softBlue: "#EFF6FF",
   card: "#FFFFFF",
   shadowColor: "#0F172A"
@@ -37,10 +37,10 @@ export const darkTheme = {
   inkSecondary: "#D4D4D8",
   muted: "#A1A1AA",
   mutedLight: "#71717A",
-  primary: "#EF4444",
-  primaryDark: "#DC2626",
-  primaryLight: "#3B1417",
-  primaryGlow: "rgba(239, 68, 68, 0.25)",
+  primary: "#D96B43", // Muted Terracotta (Primary CTA)
+  primaryDark: "#C25A34", // Hover / Pressed
+  primaryLight: "#3D261C", // Soft Apricot dark equivalent
+  primaryGlow: "rgba(217, 107, 67, 0.18)",
   background: "#121215",
   backgroundSecondary: "#18181C",
   surface: "#18181D",
@@ -54,7 +54,7 @@ export const darkTheme = {
   warningLight: "#451A03",
   info: "#3B82F6",
   infoLight: "#172554",
-  softPrimary: "#2D1216",
+  softPrimary: "#2B1E18", // Warm Tint dark equivalent
   softBlue: "#172030",
   card: "#18181D",
   shadowColor: "#000000"
