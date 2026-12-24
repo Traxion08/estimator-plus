@@ -104,6 +104,7 @@ export type AppUser = {
   active: boolean;
   canViewEnquiries: boolean;
   canDeleteEnquiries?: boolean;
+  canApprovePartsEdits?: boolean;
   canViewReports: boolean;
   canViewUsers: boolean;
   canManageAccessoryPrices: boolean;

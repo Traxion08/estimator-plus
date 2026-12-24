@@ -400,7 +400,9 @@ export default function Home() {
                 { backgroundColor: colors.surface, borderColor: colors.border },
                 pressed && { transform: [{ translateY: -2 }] }
               ]}
-              onPress={() => router.push("/admin")}
+              onPress={() =>
+                router.push(user?.role === "super_admin" ? "/admin" : "/branch-team")
+              }
             >
               <View style={[styles.actionIconWrapper, { backgroundColor: "#475569" }]}>
                 <Ionicons name="shield-checkmark-outline" size={26} color="#FFFFFF" />
