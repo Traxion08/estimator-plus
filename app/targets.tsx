@@ -14,7 +14,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   AppUser,
   Branch,
-  Enquiry,
   loadBranches,
   loadEnquiries,
   loadSession,
@@ -30,17 +29,19 @@ import {
   saveTarget,
 } from "../data/targets";
 import { useTheme } from "../lib/Theme";
-import { formatINR } from "../lib/format";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { customAlert } from "../lib/CustomAlert";
 
-function isBilledEnquiry(enq: Enquiry): boolean {
+const formatINR = (amount: number) =>
+  `₹${Math.round(Number(amount) || 0).toLocaleString("en-IN")}`;
+
+function isBilledEnquiry(enq: any): boolean {
   const s = String(enq.status || "").toLowerCase();
   return s === "billed" || s === "closed" || Boolean((enq as any).billNumber || (enq as any).bill_number);
 }
 
-function getEnquiryMonth(enq: Enquiry): string {
+function getEnquiryMonth(enq: any): string {
   const raw = enq.updatedAt || enq.createdAt || "";
   if (raw.length >= 7) return raw.slice(0, 7);
   return getCurrentMonthKey();
@@ -53,7 +54,7 @@ export default function TargetsScreen() {
   const [user, setUser] = useState<AppUser | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [users, setUsers] = useState<AppUser[]>([]);
-  const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  const [enquiries, setEnquiries] = useState<any[]>([]);
   const [targets, setTargets] = useState<SalesTarget[]>([]);
   const [month, setMonth] = useState(getCurrentMonthKey());
   const [loading, setLoading] = useState(true);
@@ -248,7 +249,7 @@ export default function TargetsScreen() {
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <Navbar title="Monthly Targets" user={user} scrollY={scrollY} />
 
       <ScrollView
@@ -348,7 +349,7 @@ export default function TargetsScreen() {
                             placeholderTextColor={colors.muted}
                             style={[
                               styles.input,
-                              { color: colors.ink, borderColor: colors.border, backgroundColor: colors.bg },
+                              { color: colors.ink, borderColor: colors.border, backgroundColor: colors.background },
                             ]}
                           />
                           <Pressable
@@ -427,7 +428,7 @@ export default function TargetsScreen() {
                             placeholderTextColor={colors.muted}
                             style={[
                               styles.input,
-                              { color: colors.ink, borderColor: colors.border, backgroundColor: colors.bg },
+                              { color: colors.ink, borderColor: colors.border, backgroundColor: colors.background },
                             ]}
                           />
                           <Pressable
