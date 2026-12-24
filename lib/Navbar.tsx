@@ -143,13 +143,29 @@ export function Navbar({
     }
   };
 
-  const navLinks = [
-    { label: "Dashboard", route: "/", icon: "speedometer-outline" as const },
-    { label: "New Enquiry", route: "/enquiry", icon: "person-add-outline" as const },
-    { label: "Enquiries", route: "/enquiries", icon: "document-text-outline" as const, requireEnquiryAccess: true },
-    { label: "Stock & Assets", route: "/admin-assets", icon: "cube-outline" as const, requireStockAccess: true },
-    { label: "Admin Console", route: "/admin", icon: "shield-checkmark-outline" as const, requireAdmin: true }
-  ];
+  const navLinks: {
+    label: string;
+    route: string;
+    icon: keyof typeof Ionicons.glyphMap;
+    requireEnquiryAccess?: boolean;
+    requireStockAccess?: boolean;
+    requireAdmin?: boolean;
+  }[] =
+    user?.role === "qc"
+      ? [{ label: "QC Orders", route: "/qc", icon: "checkmark-done-circle-outline" as const }]
+      : user?.role === "store_incharge"
+      ? [
+          { label: "Billing", route: "/store-incharge", icon: "receipt-outline" as const },
+          { label: "Stock & Assets", route: "/admin-assets", icon: "cube-outline" as const },
+          { label: "Alerts", route: "/team-hub", icon: "notifications-outline" as const }
+        ]
+      : [
+          { label: "Dashboard", route: "/", icon: "speedometer-outline" as const },
+          { label: "New Enquiry", route: "/enquiry", icon: "person-add-outline" as const },
+          { label: "Enquiries", route: "/enquiries", icon: "document-text-outline" as const, requireEnquiryAccess: true },
+          { label: "Stock & Assets", route: "/admin-assets", icon: "cube-outline" as const, requireStockAccess: true },
+          { label: "Admin Console", route: "/admin", icon: "shield-checkmark-outline" as const, requireAdmin: true }
+        ];
 
   const canAccessAdmin = Boolean(
     user && (user.role === "super_admin" || user.role === "admin" || user.role === "hod" || user.role === "manager")
@@ -265,7 +281,7 @@ export function Navbar({
           <View style={styles.rightSection}>
             {rightAction}
 
-            {user && (
+            {user && user.role !== "qc" && (
               <Pressable
                 onPress={() => router.push("/team-hub")}
                 style={({ pressed }) => [

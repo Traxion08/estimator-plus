@@ -176,6 +176,64 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
               keyboardShouldPersistTaps="handled"
             >
               <View style={styles.menuList}>
+                {user?.role === "qc" ? (
+                  <Pressable
+                    style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                    onPress={() => {
+                      closeDrawer();
+                      router.push("/qc");
+                    }}
+                  >
+                    <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                      <Ionicons name="checkmark-done-circle-outline" size={18} color={colors.primary} />
+                    </View>
+                    <Text style={[styles.menuText, { color: colors.ink }]}>QC Orders</Text>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </Pressable>
+                ) : user?.role === "store_incharge" ? (
+                  <>
+                    <Pressable
+                      style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                      onPress={() => {
+                        closeDrawer();
+                        router.push("/store-incharge");
+                      }}
+                    >
+                      <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                        <Ionicons name="receipt-outline" size={18} color={colors.primary} />
+                      </View>
+                      <Text style={[styles.menuText, { color: colors.ink }]}>Billing</Text>
+                      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                    </Pressable>
+                    <Pressable
+                      style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                      onPress={() => {
+                        closeDrawer();
+                        router.push("/admin-assets");
+                      }}
+                    >
+                      <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                        <Ionicons name="cube-outline" size={18} color={colors.primary} />
+                      </View>
+                      <Text style={[styles.menuText, { color: colors.ink }]}>Stock &amp; Assets</Text>
+                      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                    </Pressable>
+                    <Pressable
+                      style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
+                      onPress={() => {
+                        closeDrawer();
+                        router.push("/team-hub");
+                      }}
+                    >
+                      <View style={[styles.menuIconBox, { backgroundColor: colors.surfaceSubtle }]}>
+                        <Ionicons name="notifications-outline" size={18} color={colors.primary} />
+                      </View>
+                      <Text style={[styles.menuText, { color: colors.ink }]}>Alerts</Text>
+                      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                    </Pressable>
+                  </>
+                ) : (
+                <>
                 <Pressable
                   style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
                   onPress={() => {
@@ -335,6 +393,8 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                   </Pressable>
                 )}
 
+                </>
+                )}
               </View>
             </ScrollView>
 
