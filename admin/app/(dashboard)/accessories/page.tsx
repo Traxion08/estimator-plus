@@ -37,6 +37,7 @@ const MAHINDRA_COLOR_PRESETS = [
 export default function AccessoriesPage() {
   const [accessories, setAccessories] = useState<Accessory[]>([])
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
+  const [stockCounts, setStockCounts] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
@@ -64,13 +65,22 @@ export default function AccessoriesPage() {
   const fetchData = async () => {
     setLoading(true)
     try {
-      const [accRes, vehRes] = await Promise.all([
+      const [accRes, vehRes, stockRes] = await Promise.all([
         supabase.from('accessories').select('*').order('name'),
         supabase.from('vehicles').select('*').order('model'),
+        supabase.from('stock').select('accessory_id, quantity'),
       ])
 
       if (accRes.error) throw accRes.error
       if (vehRes.error) throw vehRes.error
+
+      const counts: Record<string, number> = {}
+      for (const row of stockRes.data || []) {
+        const key = String((row as any).accessory_id)
+        const qty = Number((row as any).quantity) || 0
+        counts[key] = (counts[key] || 0) + qty
+      }
+      setStockCounts(counts)
 
       const mappedAcc: Accessory[] = (accRes.data || []).map((a: any) => {
         let variants: AccessoryVariant[] = []
@@ -602,7 +612,7 @@ export default function AccessoriesPage() {
                               acc.in_stock ? 'bg-emerald-400' : 'bg-amber-400'
                             }`}
                           />
-                          {acc.in_stock ? 'In Stock' : 'Out of Stock'}
+                          {acc.in_stock ? `${stockCounts[String(acc.id)] ?? 0} in stock` : '0 • Out of Stock'}
                         </button>
                       </td>
                       <td className="px-5 py-3.5">

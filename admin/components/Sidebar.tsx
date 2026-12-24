@@ -15,7 +15,6 @@ import {
   LogOut,
   X,
   ShieldCheck,
-  Boxes,
   Warehouse,
   ArrowLeftRight,
 } from 'lucide-react'
@@ -32,7 +31,6 @@ const navItems = [
   { name: 'Enquiries', href: '/enquiries', icon: MessageSquare },
   { name: 'Users', href: '/users', icon: Users },
   { name: 'Branches', href: '/branches', icon: MapPin },
-  { name: 'Assets', href: '/assets', icon: Boxes },
   { name: 'Locations', href: '/locations', icon: Warehouse },
   { name: 'Transactions', href: '/transactions', icon: ArrowLeftRight },
   { name: 'Vehicles', href: '/vehicles', icon: Car },
