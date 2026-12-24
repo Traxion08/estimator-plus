@@ -68,7 +68,7 @@ export default function AccessoriesPage() {
       const [accRes, vehRes, stockRes] = await Promise.all([
         supabase.from('accessories').select('*').order('name'),
         supabase.from('vehicles').select('*').order('model'),
-        supabase.from('stock').select('accessory_id, quantity'),
+        supabase.from('stock_entries').select('accessory_id, quantity'),
       ])
 
       if (accRes.error) throw accRes.error

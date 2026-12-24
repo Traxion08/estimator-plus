@@ -15,7 +15,6 @@ import {
   AppUser,
   Branch,
   Enquiry,
-  formatINR,
   loadBranches,
   loadEnquiries,
   loadSession,
@@ -31,6 +30,7 @@ import {
   saveTarget,
 } from "../data/targets";
 import { useTheme } from "../lib/Theme";
+import { formatINR } from "../lib/format";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { customAlert } from "../lib/CustomAlert";
