@@ -185,6 +185,16 @@ export default function HoDDashboard() {
             <Pressable
               onPress={() => {
                 playClickSound();
+                router.push("/parts-edit");
+              }}
+              style={styles.navItem}
+            >
+              <Ionicons name="checkmark-done-outline" size={17} color="#F59E0B" />
+              <Text style={styles.navText}>Parts Edit Approvals</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                playClickSound();
                 router.push("/targets");
               }}
               style={styles.navItem}

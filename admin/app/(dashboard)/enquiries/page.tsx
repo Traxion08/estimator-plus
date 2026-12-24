@@ -30,6 +30,8 @@ const STATUS_TABS = [
   { id: 'new', label: 'New' },
   { id: 'follow_up', label: 'Follow Up' },
   { id: 'contacted', label: 'Contacted' },
+  { id: 'billed', label: 'Billed' },
+  { id: 'reverted', label: 'Reverted' },
   { id: 'closed', label: 'Closed' },
 ]
 
@@ -378,6 +380,8 @@ export default function EnquiriesPage() {
                               <option value="new">New</option>
                               <option value="follow_up">Follow Up</option>
                               <option value="contacted">Contacted</option>
+                              <option value="billed">Billed</option>
+                              <option value="reverted">Reverted</option>
                               <option value="closed">Closed</option>
                             </select>
                             {canDelete && (

@@ -612,7 +612,9 @@ export default function AccessoriesPage() {
                               acc.in_stock ? 'bg-emerald-400' : 'bg-amber-400'
                             }`}
                           />
-                          {acc.in_stock ? `${stockCounts[String(acc.id)] ?? 0} in stock` : '0 • Out of Stock'}
+                          {acc.in_stock && (stockCounts[String(acc.id)] ?? 0) > 0
+                            ? `${stockCounts[String(acc.id)]} in stock`
+                            : `${stockCounts[String(acc.id)] ?? 0} • Out`}
                         </button>
                       </td>
                       <td className="px-5 py-3.5">

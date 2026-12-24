@@ -42,15 +42,17 @@ const navItems = [
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const [role, setRole] = React.useState<string>('super_admin')
+  const [role, setRole] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     const session = getSession()
-    if (session?.role) setRole(session.role)
+    setRole(session?.role || 'super_admin')
   }, [])
 
   const isHoD = role === 'hod'
-  const visibleNavItems = isHoD
+  const visibleNavItems = !role
+    ? []
+    : isHoD
     ? navItems.filter(
         (item) => !['/branches', '/users', '/system', '/database'].includes(item.href)
       )
