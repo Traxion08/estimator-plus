@@ -176,6 +176,51 @@ export default function Home() {
           </View>
         </View>
 
+        {/* Monthly Sales Targets Shortcut */}
+        {user && (
+          <Pressable
+            onPress={() => {
+              playClickSound();
+              router.push("/targets");
+            }}
+            style={({ pressed }) => [
+              {
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+                padding: 14,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+              },
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <View
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 10,
+                backgroundColor: "#10B98122",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Ionicons name="trophy-outline" size={20} color="#10B981" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: colors.ink }}>
+                Monthly Sales Targets
+              </Text>
+              <Text style={{ fontSize: 12, color: colors.muted, marginTop: 1 }}>
+                Track billed sales progress, assign branch & executive targets
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        )}
+
         {/* Manager / HoD / Super Admin Direct Branch & Team Shortcut */}
         {canAccessAdmin && (
           <Pressable
