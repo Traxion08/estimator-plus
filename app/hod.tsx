@@ -182,6 +182,26 @@ export default function HoDDashboard() {
                 </Pressable>
               );
             })}
+            <Pressable
+              onPress={() => {
+                playClickSound();
+                router.push("/targets");
+              }}
+              style={styles.navItem}
+            >
+              <Ionicons name="trophy-outline" size={17} color="#10B981" />
+              <Text style={styles.navText}>Sales Targets</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                playClickSound();
+                router.push("/branch-team");
+              }}
+              style={styles.navItem}
+            >
+              <Ionicons name="people-outline" size={17} color="#9CA3AF" />
+              <Text style={styles.navText}>Branch &amp; Team</Text>
+            </Pressable>
           </View>
 
           <Pressable
