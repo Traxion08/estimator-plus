@@ -14,6 +14,7 @@ const HOD_WORKFLOW_LINKS: {
   icon: keyof typeof Ionicons.glyphMap;
   route: string;
 }[] = [
+  { label: "Branch & Team Hierarchy", sub: "Managers, branches, roles & live stats", icon: "git-network-outline", route: "/branch-team" },
   { label: "Enquiries", sub: "Customer pipeline & quotations", icon: "document-text-outline", route: "/enquiries" },
   { label: "QC Work Orders", sub: "Installation checklists & timestamps", icon: "checkmark-done-circle-outline", route: "/qc" },
   { label: "Store In-Charge", sub: "Billing & stock deduction", icon: "receipt-outline", route: "/store-incharge" },
