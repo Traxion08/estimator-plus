@@ -195,6 +195,28 @@ export default function HoDDashboard() {
             <Pressable
               onPress={() => {
                 playClickSound();
+                router.push("/admin-reports");
+              }}
+              style={styles.navItem}
+            >
+              <Ionicons name="bar-chart-outline" size={17} color="#60A5FA" />
+              <Text style={styles.navText}>Analytics &amp; Reports</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                playClickSound();
+                if (typeof window !== "undefined") {
+                  window.location.href = "/admin";
+                }
+              }}
+              style={styles.navItem}
+            >
+              <Ionicons name="desktop-outline" size={17} color="#D96B43" />
+              <Text style={styles.navText}>Full Web Dashboard</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                playClickSound();
                 router.push("/branch-team");
               }}
               style={styles.navItem}

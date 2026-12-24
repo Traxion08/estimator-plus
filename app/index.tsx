@@ -434,7 +434,7 @@ export default function Home() {
           )}
 
           {/* Admin Console Card */}
-          {canAccessAdmin && (
+          {user?.role === "super_admin" && (
             <Pressable
               style={({ pressed }) => [
                 styles.actionCard,
@@ -442,9 +442,7 @@ export default function Home() {
                 { backgroundColor: colors.surface, borderColor: colors.border },
                 pressed && { transform: [{ translateY: -2 }] }
               ]}
-              onPress={() =>
-                router.push(user?.role === "super_admin" ? "/admin" : "/branch-team")
-              }
+              onPress={() => router.push("/admin")}
             >
               <View style={[styles.actionIconWrapper, { backgroundColor: "#475569" }]}>
                 <Ionicons name="shield-checkmark-outline" size={26} color="#FFFFFF" />
@@ -452,7 +450,7 @@ export default function Home() {
               <View style={styles.actionCardBody}>
                 <View style={styles.actionHeaderRow}>
                   <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>
-                    {user?.role === "super_admin" ? "Super Admin Console" : "Manager Workspace"}
+                    Super Admin Console
                   </Text>
                   <View style={[styles.miniBadge, { backgroundColor: colors.surfaceSubtle }]}>
                     <Text style={[styles.miniBadgeText, { color: colors.inkSecondary }]}>MASTER</Text>
