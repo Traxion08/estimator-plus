@@ -176,6 +176,51 @@ export default function Home() {
           </View>
         </View>
 
+        {/* Manager / HoD / Super Admin Direct Branch & Team Shortcut */}
+        {canAccessAdmin && (
+          <Pressable
+            onPress={() => {
+              playClickSound();
+              router.push("/branch-team");
+            }}
+            style={({ pressed }) => [
+              {
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+                padding: 14,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+              },
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <View
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 10,
+                backgroundColor: colors.softPrimary,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Ionicons name="git-network-outline" size={20} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14, fontWeight: "800", color: colors.ink }}>
+                My Branch &amp; Team
+              </Text>
+              <Text style={{ fontSize: 11.5, color: colors.muted }}>
+                View assigned employees, enquiries, billings &amp; tasks
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        )}
+
         {/* Due Follow-ups Alert Banner if any */}
         {dueFollowUps.length > 0 && (
           <Pressable

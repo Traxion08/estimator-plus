@@ -31,6 +31,7 @@ export default function UsersPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<AppUser | null>(null)
+  const [extraBranchIds, setExtraBranchIds] = useState<string[]>([])
   const [actionLoading, setActionLoading] = useState(false)
   const [feedback, setFeedback] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
 
@@ -553,6 +554,53 @@ export default function UsersPage() {
                   </select>
                 </div>
               </div>
+
+              {formData.role === 'manager' && branches.length > 0 && (
+                <div className="p-3 bg-gray-950 border border-gray-800 rounded-xl space-y-2">
+                  <span className="block text-[11px] font-semibold text-gray-300">
+                    Additional Assigned Branches (Multi-Branch Manager):
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {branches.map((b) => {
+                      const isPrimary = formData.branch_id === b.id
+                      const checked = isPrimary || extraBranchIds.includes(b.id)
+                      return (
+                        <label
+                          key={b.id}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer ${
+                            checked
+                              ? 'bg-red-600/20 border-red-500/40 text-red-200'
+                              : 'bg-gray-900 border-gray-800 text-gray-400'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={isPrimary}
+                            checked={checked}
+                            onChange={(e) => {
+                              const next = e.target.checked
+                                ? Array.from(new Set([...extraBranchIds, b.id]))
+                                : extraBranchIds.filter((id) => id !== b.id)
+                              setExtraBranchIds(next)
+                              try {
+                                const key = 'autobahn_manager_branches_v1'
+                                const map = JSON.parse(localStorage.getItem(key) || '{}')
+                                const emailKey = formData.email.trim().toLowerCase()
+                                if (emailKey) {
+                                  map[emailKey] = Array.from(new Set([formData.branch_id, ...next].filter(Boolean)))
+                                  localStorage.setItem(key, JSON.stringify(map))
+                                }
+                              } catch {}
+                            }}
+                            className="rounded bg-gray-900 border-gray-700 text-red-600 focus:ring-red-600"
+                          />
+                          <span>{b.name}</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Permissions Checkboxes */}
               <div className="pt-2 border-t border-gray-800 space-y-2">
