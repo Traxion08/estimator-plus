@@ -341,7 +341,7 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                   </>
                 )}
 
-                {canAccessAdmin && (
+                {user?.role === "super_admin" && (
                   <Pressable
                     style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.surfaceSubtle }]}
                     onPress={() => {
