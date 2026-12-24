@@ -213,9 +213,6 @@ export default function Home() {
               <Text style={{ fontSize: 15, fontWeight: "700", color: colors.ink }}>
                 Monthly Sales Targets
               </Text>
-              <Text style={{ fontSize: 12, color: colors.muted, marginTop: 1 }}>
-                Track billed sales progress, assign branch & executive targets
-              </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
@@ -882,6 +879,7 @@ const styles = StyleSheet.create({
     fontWeight: "800"
   },
   actionCardDesc: {
+    display: "none",
     fontSize: 13,
     lineHeight: 18
   },
