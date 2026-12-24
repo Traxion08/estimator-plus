@@ -60,6 +60,18 @@ export function getStatusBadge(status: string | null | undefined) {
         className: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30',
         dot: 'bg-emerald-400',
       }
+    case 'billed':
+      return {
+        label: 'Billed',
+        className: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30',
+        dot: 'bg-emerald-400',
+      }
+    case 'reverted':
+      return {
+        label: 'Reverted',
+        className: 'bg-red-500/15 text-red-400 border border-red-500/30',
+        dot: 'bg-red-400',
+      }
     case 'closed':
       return {
         label: 'Closed',
@@ -83,10 +95,35 @@ export function getRoleBadge(role: string | null | undefined) {
         label: 'Super Admin',
         className: 'bg-red-500/20 text-red-400 border border-red-500/30',
       }
+    case 'hod':
+      return {
+        label: 'HOD',
+        className: 'bg-amber-500/20 text-amber-400 border border-amber-500/30',
+      }
+    case 'manager':
+      return {
+        label: 'Manager',
+        className: 'bg-purple-500/20 text-purple-400 border border-purple-500/30',
+      }
     case 'admin':
       return {
-        label: 'Admin',
+        label: 'Branch Admin',
         className: 'bg-blue-500/20 text-blue-400 border border-blue-500/30',
+      }
+    case 'qc':
+      return {
+        label: 'QC',
+        className: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30',
+      }
+    case 'store_incharge':
+      return {
+        label: 'Store In-Charge',
+        className: 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30',
+      }
+    case 'sales_executive':
+      return {
+        label: 'Sales Executive',
+        className: 'bg-sky-500/20 text-sky-400 border border-sky-500/30',
       }
     default:
       return {

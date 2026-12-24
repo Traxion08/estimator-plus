@@ -78,12 +78,21 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
   const roleLabel =
     user?.role === "super_admin"
       ? "Super Admin"
+      : user?.role === "hod"
+      ? "HOD"
+      : user?.role === "manager"
+      ? "Manager"
       : user?.role === "admin"
-      ? "Branch Manager"
+      ? "Branch Admin"
+      : user?.role === "qc"
+      ? "Quality Control"
+      : user?.role === "store_incharge"
+      ? "Store In-Charge"
       : "Sales Executive";
 
-  const canAccessAdmin =
-    Boolean(user && (user.role === "super_admin" || user.role === "admin"));
+  const canAccessAdmin = Boolean(
+    user && (user.role === "super_admin" || user.role === "admin" || user.role === "hod" || user.role === "manager")
+  );
 
   const canAccessEnquiries =
     Boolean(user && (user.role === "super_admin" || user.canViewEnquiries));
