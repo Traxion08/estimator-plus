@@ -31,6 +31,7 @@ import { BottomBar } from "../lib/BottomBar";
 
 type PermissionKey =
   | "canViewEnquiries"
+  | "canDeleteEnquiries"
   | "canViewReports"
   | "canViewUsers"
   | "canManageAccessoryPrices"
@@ -38,6 +39,7 @@ type PermissionKey =
 
 const permissionOptions: { key: PermissionKey; label: string; desc: string }[] = [
   { key: "canViewEnquiries", label: "Customer Enquiries", desc: "View and review customer quotation records" },
+  { key: "canDeleteEnquiries", label: "Delete Enquiries", desc: "Permanently delete customer enquiries" },
   { key: "canViewReports", label: "Analytics & Reports", desc: "Access showroom sales revenue reports" },
   { key: "canViewUsers", label: "User Directory", desc: "View dealership staff accounts list" },
   { key: "canManageAccessoryPrices", label: "Accessory Pricing", desc: "Modify selling prices, labor & GST rates" },
@@ -878,7 +880,7 @@ export default function AdminUsers() {
                               </View>
                               <Switch
                                 disabled={!canManageUsers}
-                                value={u[perm.key]}
+                                value={Boolean((u as any)[perm.key])}
                                 onValueChange={() => togglePermission(u, perm.key)}
                                 trackColor={{ false: colors.border, true: colors.primary }}
                                 thumbColor="#FFFFFF"

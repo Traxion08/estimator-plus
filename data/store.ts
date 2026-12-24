@@ -103,6 +103,7 @@ export type AppUser = {
   branchId: string | null;
   active: boolean;
   canViewEnquiries: boolean;
+  canDeleteEnquiries?: boolean;
   canViewReports: boolean;
   canViewUsers: boolean;
   canManageAccessoryPrices: boolean;

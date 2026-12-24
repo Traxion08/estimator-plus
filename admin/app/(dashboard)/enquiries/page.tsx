@@ -22,6 +22,7 @@ import {
   FileText,
   DollarSign,
   Download,
+  Trash2,
 } from 'lucide-react'
 
 const STATUS_TABS = [
@@ -39,6 +40,8 @@ export default function EnquiriesPage() {
   const [selectedStatus, setSelectedStatus] = useState('all')
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [canDelete, setCanDelete] = useState(false)
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
 
   const fetchEnquiries = async () => {
@@ -48,6 +51,10 @@ export default function EnquiriesPage() {
       const isBranchScoped =
         Boolean(session?.branch_id) &&
         (session?.role === 'manager' || session?.role === 'admin')
+      setCanDelete(
+        session?.role === 'super_admin' ||
+          Boolean((session as any)?.can_delete_enquiries || (session as any)?.canDeleteEnquiries)
+      )
 
       const { data, error } = await supabase
         .from('enquiries')
@@ -113,6 +120,29 @@ export default function EnquiriesPage() {
       setMessage({ text: 'Failed to update status in Supabase.', type: 'error' })
     } finally {
       setUpdatingId(null)
+    }
+  }
+
+  const handleDeleteEnquiry = async (enquiryId: string, customerName: string) => {
+    const confirmed = window.confirm(
+      `Permanently delete enquiry for "${customerName}"? This cannot be undone.`
+    )
+    if (!confirmed) return
+
+    setDeletingId(enquiryId)
+    setMessage(null)
+    try {
+      const { error } = await supabase.from('enquiries').delete().eq('id', enquiryId)
+      if (error) throw error
+      setEnquiries((prev) => prev.filter((item) => item.id !== enquiryId))
+      if (expandedRowId === enquiryId) setExpandedRowId(null)
+      setMessage({ text: `Deleted enquiry for ${customerName}.`, type: 'success' })
+      setTimeout(() => setMessage(null), 3000)
+    } catch (err: any) {
+      console.error('Failed to delete enquiry:', err)
+      setMessage({ text: 'Failed to delete enquiry from Supabase.', type: 'error' })
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -338,17 +368,30 @@ export default function EnquiriesPage() {
                           className="px-5 py-3.5 text-right"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <select
-                            value={(enq.status || 'new').toLowerCase()}
-                            disabled={updatingId === enq.id}
-                            onChange={(e) => handleStatusChange(enq.id, e.target.value)}
-                            className="bg-gray-950 border border-gray-700 hover:border-gray-600 text-gray-200 rounded-lg px-2.5 py-1 text-xs focus:ring-1 focus:ring-red-500 focus:outline-none transition-all cursor-pointer"
-                          >
-                            <option value="new">New</option>
-                            <option value="follow_up">Follow Up</option>
-                            <option value="contacted">Contacted</option>
-                            <option value="closed">Closed</option>
-                          </select>
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <select
+                              value={(enq.status || 'new').toLowerCase()}
+                              disabled={updatingId === enq.id}
+                              onChange={(e) => handleStatusChange(enq.id, e.target.value)}
+                              className="bg-gray-950 border border-gray-700 hover:border-gray-600 text-gray-200 rounded-lg px-2.5 py-1 text-xs focus:ring-1 focus:ring-red-500 focus:outline-none transition-all cursor-pointer"
+                            >
+                              <option value="new">New</option>
+                              <option value="follow_up">Follow Up</option>
+                              <option value="contacted">Contacted</option>
+                              <option value="closed">Closed</option>
+                            </select>
+                            {canDelete && (
+                              <button
+                                type="button"
+                                title="Delete enquiry"
+                                disabled={deletingId === enq.id}
+                                onClick={() => handleDeleteEnquiry(enq.id, enq.customer_name)}
+                                className="p-1.5 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/15 hover:text-red-300 disabled:opacity-50 transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
 
