@@ -49,7 +49,7 @@ function getEnquiryMonth(enq: any): string {
 
 export default function TargetsScreen() {
   const { colors } = useTheme();
-  const { scrollY, onScroll, headerSpacer } = useFloatingHeader();
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -253,7 +253,12 @@ export default function TargetsScreen() {
       <Navbar title="Monthly Targets" user={user} scrollY={scrollY} />
 
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingTop: headerSpacer + 12 }]}
+        contentContainerStyle={[
+          styles.scroll,
+          isDesktop
+            ? { maxWidth: 1000, width: "100%", alignSelf: "center", paddingTop: 20, paddingBottom: 40, paddingHorizontal: 24 }
+            : { paddingTop: headerSpacer + 12 }
+        ]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >

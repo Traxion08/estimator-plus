@@ -1844,9 +1844,10 @@ const styles = StyleSheet.create({
   },
   desktopRightCol: {
     flex: 1,
-    minWidth: 360,
-    position: Platform.OS === "web" ? ("sticky" as any) : "relative",
-    top: 80
+    minWidth: 300,
+    ...(Platform.OS === "web"
+      ? { position: "sticky" as any, top: 80 }
+      : { position: "relative" })
   },
   sectionCard: {
     borderRadius: 20,

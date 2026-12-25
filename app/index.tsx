@@ -840,7 +840,7 @@ const styles = StyleSheet.create({
     minWidth: 0
   },
   actionCardTablet: {
-    width: "48.8%",
+    width: "48%",
     minWidth: 0
   },
   actionIconWrapper: {

@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AppUser,
   Branch,
@@ -43,7 +44,9 @@ const NAV_ITEMS: {
 
 export default function HoDDashboard() {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isDesktop = width >= 900;
+  const sidebarWidth = width < 1080 ? 208 : 230;
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -147,7 +150,17 @@ export default function HoDDashboard() {
     <View style={[styles.root, isDesktop && { flexDirection: "row" }]}>
       {/* Left Sidebar (Admin-style dark shell — ONLY the 5 HoD modules) */}
       {isDesktop && (
-        <View style={styles.sidebar}>
+        <View
+          style={[
+            styles.sidebar,
+            {
+              width: sidebarWidth,
+              paddingTop: Math.max(16, insets.top + 8),
+              paddingBottom: Math.max(16, insets.bottom + 8),
+              paddingLeft: Math.max(16, insets.left + 8),
+            },
+          ]}
+        >
           <View style={styles.brand}>
             <View style={styles.logoBox}>
               <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
@@ -251,8 +264,17 @@ export default function HoDDashboard() {
       {/* Main Content Area */}
       <View style={{ flex: 1 }}>
         {/* Top Bar */}
-        <View style={styles.topBar}>
-          <View>
+        <View
+          style={[
+            styles.topBar,
+            {
+              paddingTop: Math.max(14, insets.top + 8),
+              paddingRight: Math.max(20, insets.right + 12),
+              paddingLeft: isDesktop ? 20 : Math.max(20, insets.left + 12),
+            },
+          ]}
+        >
+          <View style={{ flexShrink: 1 }}>
             <Text style={styles.topTitle}>
               HoD Dashboard &mdash; {NAV_ITEMS.find((n) => n.key === activeTab)?.label}
             </Text>
@@ -278,7 +300,12 @@ export default function HoDDashboard() {
             horizontal
             showsHorizontalScrollIndicator={false}
             style={{ maxHeight: 48, borderBottomWidth: 1, borderBottomColor: "#1F2937" }}
-            contentContainerStyle={{ paddingHorizontal: 12, alignItems: "center", gap: 6 }}
+            contentContainerStyle={{
+              paddingLeft: Math.max(12, insets.left + 8),
+              paddingRight: Math.max(12, insets.right + 8),
+              alignItems: "center",
+              gap: 6,
+            }}
           >
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.key;
@@ -297,7 +324,16 @@ export default function HoDDashboard() {
           </ScrollView>
         )}
 
-        <ScrollView contentContainerStyle={[styles.body, !isDesktop && { paddingBottom: 100 }]}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.body,
+            {
+              paddingRight: Math.max(20, insets.right + 12),
+              paddingLeft: isDesktop ? 20 : Math.max(20, insets.left + 12),
+              paddingBottom: isDesktop ? Math.max(24, insets.bottom + 16) : 100 + insets.bottom,
+            },
+          ]}
+        >
           {/* 4 KPI Cards (always visible on Dashboard) */}
           {activeTab === "dashboard" && (
             <>
@@ -488,15 +524,15 @@ const styles = StyleSheet.create({
   mobileTabActive: { backgroundColor: "#D96B43" },
   body: { padding: 20, gap: 16 },
   kpiGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  kpiCard: { flexGrow: 1, minWidth: 160, backgroundColor: "#111827", borderWidth: 1, borderColor: "#1F2937", borderRadius: 14, padding: 16 },
+  kpiCard: { flexGrow: 1, flexBasis: 140, minWidth: 140, backgroundColor: "#111827", borderWidth: 1, borderColor: "#1F2937", borderRadius: 14, padding: 16 },
   kpiLabel: { color: "#9CA3AF", fontSize: 10, fontWeight: "800", letterSpacing: 0.6 },
   kpiValue: { fontSize: 24, fontWeight: "900", marginTop: 6 },
   panel: { backgroundColor: "#111827", borderWidth: 1, borderColor: "#1F2937", borderRadius: 14, padding: 16, gap: 8 },
-  panelHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
+  panelHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 4 },
   panelTitle: { color: "#FFFFFF", fontSize: 14.5, fontWeight: "800" },
   linkText: { color: "#D96B43", fontSize: 12, fontWeight: "700" },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: "#1F2937" },
-  rowMain: { color: "#F3F4F6", fontSize: 13, fontWeight: "700", flex: 1 },
+  row: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: "#1F2937" },
+  rowMain: { color: "#F3F4F6", fontSize: 13, fontWeight: "700", flex: 1, minWidth: 120 },
   rowSub: { color: "#9CA3AF", fontSize: 11 },
   rowMeta: { color: "#9CA3AF", fontSize: 11.5, fontWeight: "600", minWidth: 56, textAlign: "right" },
   rowVal: { color: "#FFFFFF", fontSize: 13, fontWeight: "800", minWidth: 80, textAlign: "right" },

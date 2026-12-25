@@ -12,6 +12,7 @@ import {
   Animated
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { customAlert } from "../lib/CustomAlert";
 import { authenticate } from "../data/store";
@@ -59,6 +60,7 @@ const LOGIN_TOKENS = {
 
 export default function Login() {
   const t = LOGIN_TOKENS.dark;
+  const insets = useSafeAreaInsets();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -164,7 +166,15 @@ export default function Login() {
       <StatusBar style="light" />
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(32, insets.top + 16),
+            paddingBottom: Math.max(32, insets.bottom + 16),
+            paddingLeft: Math.max(20, insets.left + 12),
+            paddingRight: Math.max(20, insets.right + 12)
+          }
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >

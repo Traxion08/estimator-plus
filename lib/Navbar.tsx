@@ -188,19 +188,24 @@ export function Navbar({
       : 10
   ) + 12;
 
-  // Desktop: clean full-width navigation bar
+  // Desktop & wide tablet: clean full-width navigation bar
   if (isDesktop) {
+    const isCompactDesktop = width < 1120;
+    const showBrandSub = width >= 1040;
     return (
       <View
         style={[
           styles.desktopContainer,
           {
             backgroundColor: colors.surface,
-            borderBottomColor: colors.border
+            borderBottomColor: colors.border,
+            paddingTop: Platform.OS === "web" ? 0 : insets.top,
+            paddingLeft: Platform.OS === "web" ? 0 : insets.left,
+            paddingRight: Platform.OS === "web" ? 0 : insets.right
           }
         ]}
       >
-        <View style={styles.desktopInner}>
+        <View style={[styles.desktopInner, isCompactDesktop && { paddingHorizontal: 14 }]}>
           {showBack ? (
             <View style={styles.desktopBackGroup}>
               <Pressable
@@ -230,20 +235,29 @@ export function Navbar({
               ) : null}
             </View>
           ) : (
-            <View style={styles.leftSection}>
+            <View style={[styles.leftSection, isCompactDesktop && { gap: 8 }]}>
               <Pressable onPress={() => router.replace("/")} style={styles.brandRow}>
                 <BrandLogo compact lightMode={mode === "light"} />
                 <View style={styles.brandTextCol}>
-                  <Text style={[styles.brandTitle, { color: colors.ink }]} numberOfLines={1}>
+                  <Text
+                    style={[
+                      styles.brandTitle,
+                      { color: colors.ink },
+                      isCompactDesktop && { fontSize: 13.5, letterSpacing: 1.4 }
+                    ]}
+                    numberOfLines={1}
+                  >
                     AUTOESTIMATOR
                   </Text>
-                  <Text style={[styles.brandSub, { color: colors.primary }]} numberOfLines={1}>
-                    MAHINDRA
-                  </Text>
+                  {showBrandSub && (
+                    <Text style={[styles.brandSub, { color: colors.primary }]} numberOfLines={1}>
+                      MAHINDRA
+                    </Text>
+                  )}
                 </View>
               </Pressable>
 
-              <View style={styles.desktopNav}>
+              <View style={[styles.desktopNav, isCompactDesktop && { gap: 4, marginLeft: 8 }]}>
                 {navLinks.map(link => {
                   if (link.requireAdmin && !canAccessAdmin) return null;
                   if (link.requireEnquiryAccess && !canAccessEnquiries) return null;
@@ -255,17 +269,20 @@ export function Navbar({
                       onPress={() => router.push(link.route as any)}
                       style={[
                         styles.navLink,
+                        isCompactDesktop && { paddingHorizontal: 8, paddingVertical: 7, gap: 4 },
                         isActive && { backgroundColor: colors.primaryLight, borderColor: colors.primary }
                       ]}
                     >
                       <Ionicons
                         name={link.icon}
-                        size={16}
+                        size={isCompactDesktop ? 15 : 16}
                         color={isActive ? colors.primary : colors.muted}
                       />
                       <Text
+                        numberOfLines={1}
                         style={[
                           styles.navLinkText,
+                          isCompactDesktop && { fontSize: 12 },
                           { color: isActive ? colors.primary : colors.inkSecondary }
                         ]}
                       >
@@ -399,6 +416,8 @@ export function Navbar({
         styles.mobileFloatingWrapper,
         {
           paddingTop: cameraTopOffset,
+          paddingLeft: Math.max(12, insets.left),
+          paddingRight: Math.max(12, insets.right),
           opacity: animatedOpacity,
           transform: [
             { translateY: animatedTranslateY },
@@ -411,6 +430,7 @@ export function Navbar({
         style={[
           styles.mobilePill,
           {
+            maxWidth: isTablet ? 720 : 480,
             backgroundColor: pillSurface,
             borderColor: pillBorder
           }

@@ -34,7 +34,7 @@ type SpeedDialAction = {
 
 export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
   const { mode } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -425,6 +425,8 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
                 styles.speedDialContainer,
                 {
                   bottom: barHeight + 14,
+                  left: Math.max(16, insets.left + 12),
+                  right: Math.max(16, insets.right + 12),
                   opacity: opacityAnim,
                   transform: [{ translateY: slideAnim }]
                 }
@@ -432,7 +434,10 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
             >
               {/* Right-aligned vertical stack of self-contained pill buttons */}
               <ScrollView
-                style={styles.speedDialScroll}
+                style={[
+                  styles.speedDialScroll,
+                  { maxHeight: Math.min(590, Math.max(180, height - barHeight - insets.top - 96)) }
+                ]}
                 contentContainerStyle={styles.speedDialStack}
                 showsVerticalScrollIndicator={false}
               >
@@ -489,7 +494,8 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
           style={[
             styles.separatedFabWrapper,
             {
-              bottom: barHeight + 14
+              bottom: barHeight + 14,
+              right: Math.max(16, insets.right + 12)
             }
           ]}
         >
@@ -518,7 +524,11 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
             backgroundColor: dockBg,
             borderTopColor: dockBorder,
             height: barHeight,
-            paddingBottom: bottomInset
+            paddingBottom: bottomInset,
+            paddingLeft:
+              width >= 640 ? Math.max(insets.left, Math.round((width - 680) / 2)) : insets.left,
+            paddingRight:
+              width >= 640 ? Math.max(insets.right, Math.round((width - 680) / 2)) : insets.right
           }
         ]}
       >

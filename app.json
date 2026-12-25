@@ -2,11 +2,14 @@
   "expo": {
     "name": "Autoestimator",
     "slug": "accessory-estimator",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "icon": "./assets/icon.png",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "dark",
     "scheme": "autoestimator",
+    "ios": {
+      "supportsTablet": true
+    },
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "cover",
@@ -27,8 +30,9 @@
     ],
     "android": {
       "package": "com.company.autoestimator",
-      "versionCode": 3,
+      "versionCode": 4,
       "allowBackup": false,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#060E21"
