@@ -1,4 +1,5 @@
-import { Image, View, StyleSheet } from "react-native";
+import { useState } from "react";
+import { Image, View, Text, StyleSheet } from "react-native";
 
 type BrandLogoProps = {
   compact?: boolean;
@@ -15,6 +16,8 @@ export function BrandLogo({
   size = "md",
   variant = "autobahn"
 }: BrandLogoProps) {
+  const [failed, setFailed] = useState(false);
+
   const logoDimensions =
     size === "sm"
       ? { width: 130, height: 38 }
@@ -26,6 +29,23 @@ export function BrandLogo({
   const carCompactHeight = size === "sm" ? 26 : size === "lg" ? 40 : 32;
   const carCompactWidth = Math.round(carCompactHeight * 2.16);
 
+  if (failed) {
+    return (
+      <View style={[styles.container, centered && styles.centered]}>
+        <Text
+          style={{
+            color: lightMode ? "#0F172A" : "#FAFAFA",
+            fontWeight: "900",
+            fontSize: compact ? 13 : size === "lg" ? 22 : 17,
+            letterSpacing: compact ? 0.6 : 1.6
+          }}
+        >
+          {compact ? "AE" : "AUTOBAHN"}
+        </Text>
+      </View>
+    );
+  }
+
   if (variant === "car") {
     return (
       <View style={[styles.container, centered && styles.centered]}>
@@ -34,6 +54,7 @@ export function BrandLogo({
             source={require("../assets/autoestimator-mark.png")}
             style={[styles.logo, { width: 220, height: 102 }]}
             resizeMode="contain"
+            onError={() => setFailed(true)}
           />
         ) : (
           <Image
@@ -43,6 +64,7 @@ export function BrandLogo({
               { width: carCompactWidth, height: carCompactHeight }
             ]}
             resizeMode="contain"
+            onError={() => setFailed(true)}
           />
         )}
       </View>
@@ -60,6 +82,7 @@ export function BrandLogo({
           }
           style={[styles.logo, logoDimensions]}
           resizeMode="contain"
+          onError={() => setFailed(true)}
         />
       ) : (
         <Image
@@ -69,6 +92,7 @@ export function BrandLogo({
             { width: compactSize, height: compactSize, borderRadius: compactSize / 4 }
           ]}
           resizeMode="contain"
+          onError={() => setFailed(true)}
         />
       )}
     </View>

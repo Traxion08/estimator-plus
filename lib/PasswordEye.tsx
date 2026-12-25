@@ -20,6 +20,7 @@ export function PasswordEye({ enabled, visible, onPress, color }: PasswordEyePro
       style={styles.btn}
       onPress={onPress}
       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      accessibilityRole="button"
       accessibilityLabel={visible ? "Hide password" : "Show password"}
     >
       <Ionicons

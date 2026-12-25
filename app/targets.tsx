@@ -49,7 +49,7 @@ function getEnquiryMonth(enq: any): string {
 
 export default function TargetsScreen() {
   const { colors } = useTheme();
-  const { scrollY, onScroll, headerSpacer } = useFloatingHeader();
+  const { scrollY, onScroll, headerSpacer, isDesktop } = useFloatingHeader();
 
   const [user, setUser] = useState<AppUser | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -109,8 +109,12 @@ export default function TargetsScreen() {
   const branchSales = useMemo(() => {
     const map: Record<string, number> = {};
     for (const e of billedThisMonth) {
-      const key = String(e.branchId || e.branchName || "unassigned");
-      map[key] = (map[key] || 0) + (Number(e.total) || 0);
+      const amount = Number(e.total) || 0;
+      const idKey = e.branchId ? String(e.branchId) : "";
+      const nameKey = e.branchName ? String(e.branchName) : "";
+      if (idKey) map[idKey] = (map[idKey] || 0) + amount;
+      if (nameKey && nameKey !== idKey) map[nameKey] = (map[nameKey] || 0) + amount;
+      if (!idKey && !nameKey) map["unassigned"] = (map["unassigned"] || 0) + amount;
     }
     return map;
   }, [billedThisMonth]);
@@ -119,7 +123,15 @@ export default function TargetsScreen() {
   const execSales = useMemo(() => {
     const map: Record<string, number> = {};
     for (const e of billedThisMonth) {
-      const execKey = String((e as any).createdById || (e as any).assignedToId || (e as any).salesExecutive || e.createdBy || "");
+      const execKey = String(
+        e.assignedToUserId ||
+          e.createdByUserId ||
+          (e as any).createdById ||
+          (e as any).assignedToId ||
+          (e as any).salesExecutive ||
+          e.createdBy ||
+          ""
+      );
       if (execKey) {
         map[execKey] = (map[execKey] || 0) + (Number(e.total) || 0);
       }
@@ -253,7 +265,12 @@ export default function TargetsScreen() {
       <Navbar title="Monthly Targets" user={user} scrollY={scrollY} />
 
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingTop: headerSpacer + 12 }]}
+        contentContainerStyle={[
+          styles.scroll,
+          isDesktop
+            ? { maxWidth: 1000, width: "100%", alignSelf: "center", paddingTop: 20, paddingBottom: 40, paddingHorizontal: 24 }
+            : { paddingTop: headerSpacer + 12 }
+        ]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >

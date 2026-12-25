@@ -11,6 +11,7 @@ export class EnquiryController {
   constructor(private readonly enquiryService: EnquiryService) {}
 
   @Post()
+  @Roles('super_admin', 'admin', 'hod', 'manager', 'sales_executive', 'user')
   create(@Body() createEnquiryDto: CreateEnquiryDto, @Request() req) {
     return this.enquiryService.create(createEnquiryDto, req.user.id);
   }

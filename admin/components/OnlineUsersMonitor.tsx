@@ -31,11 +31,19 @@ export default function OnlineUsersMonitor() {
 
   const fetchPresence = async () => {
     try {
-      // 1. Try querying Supabase live presence table
-      const { data, error } = await supabase
+      // 1. Try querying Supabase live presence table (support both last_seen_at and last_seen schemas)
+      let { data, error } = await supabase
         .from('user_presence')
         .select('*')
-        .order('last_seen', { ascending: false })
+        .order('last_seen_at', { ascending: false })
+      if (error) {
+        const retry = await supabase
+          .from('user_presence')
+          .select('*')
+          .order('last_seen', { ascending: false })
+        data = retry.data
+        error = retry.error
+      }
 
       if (!error && data && data.length > 0) {
         const parsed: ActiveSession[] = data.map((d: any) => {

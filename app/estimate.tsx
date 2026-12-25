@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -116,13 +116,28 @@ export default function Estimate() {
     setEnquiriesList(enquiries);
   }, []);
 
+  const selectedVehicleIdRef = useRef<string | number>("");
+  const appliedPunchedVehicleRef = useRef(false);
+
+  useEffect(() => {
+    selectedVehicleIdRef.current = selectedVehicleId;
+  }, [selectedVehicleId]);
+
   useEffect(() => {
     loadSession().then(setUser);
     loadVehicles().then(items => {
       setVehiclesList(items);
-      if (punchedVehicle && items.some(v => String(v.id) === String(punchedVehicle))) {
+      if (
+        !appliedPunchedVehicleRef.current &&
+        punchedVehicle &&
+        items.some(v => String(v.id) === String(punchedVehicle))
+      ) {
+        appliedPunchedVehicleRef.current = true;
         setSelectedVehicleId(punchedVehicle);
-      } else if (items.length > 0 && !items.some(v => String(v.id) === String(selectedVehicleId))) {
+      } else if (
+        items.length > 0 &&
+        !items.some(v => String(v.id) === String(selectedVehicleIdRef.current))
+      ) {
         setSelectedVehicleId(items[0].id);
       }
     });
@@ -135,7 +150,10 @@ export default function Estimate() {
       if (table === "vehicles") {
         loadVehicles().then(items => {
           setVehiclesList(items);
-          if (items.length > 0 && !items.some(v => String(v.id) === String(selectedVehicleId))) {
+          if (
+            items.length > 0 &&
+            !items.some(v => String(v.id) === String(selectedVehicleIdRef.current))
+          ) {
             setSelectedVehicleId(items[0].id);
           }
         });
@@ -149,7 +167,7 @@ export default function Estimate() {
     });
 
     return unsubscribe;
-  }, [selectedVehicleId, refreshStockAndBills]);
+  }, [punchedVehicle, refreshStockAndBills]);
 
   const selectedVehicle = useMemo(
     () => vehiclesList.find(v => String(v.id) === String(selectedVehicleId)) || vehiclesList[0],
@@ -242,7 +260,13 @@ export default function Estimate() {
               ...accessory,
               name: `${accessory.name} (${activeVariant.color})`,
               code: activeVariant.sku || accessory.code,
-              price: Number(activeVariant.price) || accessory.price,
+              price:
+                activeVariant.price !== null &&
+                activeVariant.price !== undefined &&
+                String(activeVariant.price).trim() !== "" &&
+                Number.isFinite(Number(activeVariant.price))
+                  ? Number(activeVariant.price)
+                  : accessory.price,
             }
           : accessory;
         return {
@@ -492,9 +516,15 @@ export default function Estimate() {
                 customerName: cName,
                 phone: cPhone,
                 vehicle: snapshotVehicle,
-                selectedAccessories: snapshotList.map(i => i.accessory),
+                selectedAccessories: snapshotList.map(i => ({
+                  ...i.accessory,
+                  quantity: i.quantity,
+                  selectedVariantLabel: i.selectedVariant?.color,
+                  selectedVariantSku: i.selectedVariant?.sku
+                })),
                 subtotal: snapshotSub,
                 labourTotal: snapshotLab,
+                discountTotal: discount,
                 gstTotal: snapshotGst,
                 grandTotal: snapshotGrand,
                 quoteId: refNo,
@@ -555,12 +585,20 @@ export default function Estimate() {
     }
     try {
       await printQuotation({
-        customerName: "Valued Customer",
-        phone: "+91 (Showroom Enquiry)",
+        customerName: punchedCustomerName || "Valued Customer",
+        phone: punchedPhone || "+91 (Showroom Enquiry)",
+        email: punchedEmail || undefined,
+        notes: punchedNotes || undefined,
         vehicle: selectedVehicle,
-        selectedAccessories: selectedList.map(item => item.accessory),
+        selectedAccessories: selectedList.map(item => ({
+          ...item.accessory,
+          quantity: item.quantity,
+          selectedVariantLabel: item.selectedVariant?.color,
+          selectedVariantSku: item.selectedVariant?.sku
+        })),
         subtotal: partsSubtotal,
         labourTotal: labourSubtotal,
+        discountTotal: discount,
         gstTotal,
         grandTotal,
         quoteId: `EST-${Date.now().toString().slice(-6)}`,
@@ -589,6 +627,7 @@ export default function Estimate() {
     try {
       const lines = [
         `*AUTOESTIMATOR - MAHINDRA ACCESSORIES ESTIMATE*`,
+        ...(punchedCustomerName ? [`Customer: *${punchedCustomerName}*`] : []),
         `Vehicle: *${selectedVehicle?.model || "Mahindra Vehicle"} ${selectedVehicle?.variant || ""}* (${selectedVehicle?.year || 2026})`,
         `---------------------------------`,
         ...selectedList.map(
@@ -600,6 +639,7 @@ export default function Estimate() {
         `---------------------------------`,
         `Parts Subtotal: ${formatINR(partsSubtotal)}`,
         `Fitment Charges: ${formatINR(labourSubtotal)}`,
+        ...(discount > 0 ? [`Discount: -${formatINR(discount)}`] : []),
         ...(taxMode === "interstate"
           ? [`IGST (Interstate): ${formatINR(igstTotal)}`]
           : [`CGST: ${formatINR(cgstTotal)}`, `SGST: ${formatINR(sgstTotal)}`]),
@@ -623,12 +663,20 @@ export default function Estimate() {
     }
     try {
       const outcome = await shareQuotationWithPictures({
-        customerName: "Valued Customer",
-        phone: "+91 (Showroom Enquiry)",
+        customerName: punchedCustomerName || "Valued Customer",
+        phone: punchedPhone || "+91 (Showroom Enquiry)",
+        email: punchedEmail || undefined,
+        notes: punchedNotes || undefined,
         vehicle: selectedVehicle,
-        selectedAccessories: selectedList.map(item => item.accessory),
+        selectedAccessories: selectedList.map(item => ({
+          ...item.accessory,
+          quantity: item.quantity,
+          selectedVariantLabel: item.selectedVariant?.color,
+          selectedVariantSku: item.selectedVariant?.sku
+        })),
         subtotal: partsSubtotal,
         labourTotal: labourSubtotal,
+        discountTotal: discount,
         gstTotal,
         grandTotal,
         quoteId: `EST-${Date.now().toString().slice(-6)}`,
@@ -666,6 +714,10 @@ export default function Estimate() {
     const quantitiesParam = Object.entries(selectedItems)
       .map(([id, qty]) => `${id}:${qty}`)
       .join(",");
+    const variantsParam = Object.entries(selectedVariants)
+      .filter(([id]) => Boolean(selectedItems[id]))
+      .map(([id, sku]) => `${id}:${sku}`)
+      .join(",");
     router.push({
       pathname: "/enquiry",
       params: {
@@ -673,6 +725,9 @@ export default function Estimate() {
         accessories: accessoryIds,
         quantities: quantitiesParam,
         discount: String(discount),
+        taxMode,
+        ...(gstOverride.trim() !== "" ? { gstRateOverride: gstOverride.trim() } : {}),
+        ...(variantsParam ? { variants: variantsParam } : {}),
         ...(punchedCustomerName ? { customerName: punchedCustomerName } : {}),
         ...(punchedPhone ? { phone: punchedPhone } : {}),
         ...(punchedEmail ? { email: punchedEmail } : {}),
@@ -1844,9 +1899,10 @@ const styles = StyleSheet.create({
   },
   desktopRightCol: {
     flex: 1,
-    minWidth: 360,
-    position: Platform.OS === "web" ? ("sticky" as any) : "relative",
-    top: 80
+    minWidth: 300,
+    ...(Platform.OS === "web"
+      ? { position: "sticky" as any, top: 80 }
+      : { position: "relative" })
   },
   sectionCard: {
     borderRadius: 20,

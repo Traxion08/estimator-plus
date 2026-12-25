@@ -46,17 +46,17 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   React.useEffect(() => {
     const session = getSession()
-    setRole(session?.role || 'super_admin')
+    setRole(session?.role || '')
   }, [])
 
-  const isHoD = role === 'hod'
+  const isPrivilegedAdmin = role === 'super_admin' || role === 'admin'
   const visibleNavItems = !role
     ? []
-    : isHoD
-    ? navItems.filter(
+    : isPrivilegedAdmin
+    ? navItems
+    : navItems.filter(
         (item) => !['/branches', '/users', '/system', '/database'].includes(item.href)
       )
-    : navItems
 
   const handleLogout = () => {
     clearSession()

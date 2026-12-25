@@ -41,12 +41,21 @@ export interface EstimateCalculationResult {
   cgstTotal: number;
   sgstTotal: number;
   igstTotal: number;
+  roundOff: number;
   grandTotal: number;
 }
 
 function clampNonNegative(value: number): number {
   if (!Number.isFinite(value) || value < 0) return 0;
   return value;
+}
+
+function parseFiniteNonNegative(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string" && value.trim() === "") return null;
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num;
 }
 
 function roundPaise(value: number): number {
@@ -64,7 +73,7 @@ function roundPaise(value: number): number {
  *   GST Amount = (Taxable Amount - Discount) * GST Percentage / 100
  *   - Intrastate: CGST = GST / 2, SGST = GST - CGST, IGST = 0
  *   - Interstate: IGST = GST, CGST = 0, SGST = 0
- *   Grand Total = Taxable Amount - Discount + GST Amount
+ *   Grand Total = round(Taxable Amount - Discount + GST Amount)
  */
 export function calculateEstimate(
   items: EstimateLineInput[],
@@ -72,28 +81,20 @@ export function calculateEstimate(
   options: EstimateCalculationOptions = {}
 ): EstimateCalculationResult {
   const taxMode: TaxMode = options.taxMode === "interstate" ? "interstate" : "intrastate";
-  const hasOverride =
-    options.gstRateOverride !== null &&
-    options.gstRateOverride !== undefined &&
-    Number.isFinite(Number(options.gstRateOverride)) &&
-    Number(options.gstRateOverride) >= 0;
-  const overrideRate = hasOverride ? Number(options.gstRateOverride) : null;
+  const overrideRate = parseFiniteNonNegative(options.gstRateOverride);
 
   const preDiscountLines = items
     .map((entry) => {
-      const qty = Math.floor(clampNonNegative(entry.quantity));
+      const qty = Math.floor(clampNonNegative(Number(entry.quantity)));
       if (qty <= 0) return null;
 
-      const rawUnit =
-        entry.selectedVariant && Number.isFinite(Number(entry.selectedVariant.price))
-          ? Number(entry.selectedVariant.price)
-          : Number(entry.accessory.price);
-      const unitPrice = clampNonNegative(rawUnit);
-      const installCharge = clampNonNegative(Number(entry.accessory.install));
-      const defaultRate =
-        Number.isFinite(Number(entry.accessory.gst)) && Number(entry.accessory.gst) >= 0
-          ? Number(entry.accessory.gst)
-          : 18;
+      const variantPrice = entry.selectedVariant
+        ? parseFiniteNonNegative(entry.selectedVariant.price)
+        : null;
+      const basePrice = parseFiniteNonNegative(entry.accessory.price) ?? 0;
+      const unitPrice = variantPrice !== null ? variantPrice : basePrice;
+      const installCharge = parseFiniteNonNegative(entry.accessory.install) ?? 0;
+      const defaultRate = parseFiniteNonNegative(entry.accessory.gst) ?? 18;
       const gstRate = overrideRate !== null ? overrideRate : defaultRate;
 
       const itemTotal = roundPaise(unitPrice * qty);
@@ -122,13 +123,20 @@ export function calculateEstimate(
   );
   const taxableAmount = roundPaise(partsSubtotal + labourSubtotal);
   const approvedDiscount = roundPaise(
-    Math.min(taxableAmount, clampNonNegative(Number(rawDiscount)))
+    Math.min(taxableAmount, parseFiniteNonNegative(rawDiscount) ?? 0)
   );
   const netTaxableAmount = roundPaise(Math.max(0, taxableAmount - approvedDiscount));
 
-  const lines: EstimateLineBreakdown[] = preDiscountLines.map((l) => {
-    const share = taxableAmount > 0 ? l.taxableAmount / taxableAmount : 0;
-    const allocatedDiscount = roundPaise(approvedDiscount * share);
+  let remainingDiscount = approvedDiscount;
+  const lines: EstimateLineBreakdown[] = preDiscountLines.map((l, idx) => {
+    const isLast = idx === preDiscountLines.length - 1;
+    const allocatedDiscount =
+      taxableAmount > 0
+        ? isLast
+          ? roundPaise(Math.min(l.taxableAmount, Math.max(0, remainingDiscount)))
+          : roundPaise(Math.min(l.taxableAmount, approvedDiscount * (l.taxableAmount / taxableAmount)))
+        : 0;
+    remainingDiscount = roundPaise(Math.max(0, remainingDiscount - allocatedDiscount));
     const lineNetTaxable = roundPaise(Math.max(0, l.taxableAmount - allocatedDiscount));
     const gstAmount = roundPaise((lineNetTaxable * l.gstRate) / 100);
     const lineTotal = roundPaise(lineNetTaxable + gstAmount);
@@ -146,7 +154,9 @@ export function calculateEstimate(
   const cgstTotal = taxMode === "intrastate" ? roundPaise(gstTotal / 2) : 0;
   const sgstTotal = taxMode === "intrastate" ? roundPaise(gstTotal - cgstTotal) : 0;
   const igstTotal = taxMode === "interstate" ? gstTotal : 0;
-  const grandTotal = Math.round(netTaxableAmount + gstTotal);
+  const exactTotal = roundPaise(netTaxableAmount + gstTotal);
+  const grandTotal = Math.round(exactTotal);
+  const roundOff = roundPaise(grandTotal - exactTotal);
 
   return {
     lines,
@@ -160,6 +170,7 @@ export function calculateEstimate(
     cgstTotal,
     sgstTotal,
     igstTotal,
+    roundOff,
     grandTotal
   };
 }

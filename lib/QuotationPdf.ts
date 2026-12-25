@@ -7,6 +7,33 @@ export function formatINR(val: number): string {
   return "₹" + Math.round(val).toLocaleString("en-IN");
 }
 
+function formatINRExact(val: number): string {
+  const num = Number.isFinite(val) ? val : 0;
+  const hasPaise = Math.abs(num - Math.round(num)) >= 0.005;
+  return "₹" + num.toLocaleString("en-IN", {
+    minimumFractionDigits: hasPaise ? 2 : 0,
+    maximumFractionDigits: hasPaise ? 2 : 0
+  });
+}
+
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeImageUrl(raw?: string): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (/^(https?:\/\/|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(trimmed)) {
+    return escapeHtml(trimmed);
+  }
+  return "";
+}
+
 export function generateQuotationHtml({
   customerName,
   phone,
@@ -15,6 +42,7 @@ export function generateQuotationHtml({
   selectedAccessories,
   subtotal,
   labourTotal,
+  discountTotal = 0,
   gstTotal,
   grandTotal,
   quoteId,
@@ -31,9 +59,10 @@ export function generateQuotationHtml({
   phone: string;
   email?: string;
   vehicle: Vehicle;
-  selectedAccessories: Accessory[];
+  selectedAccessories: (Accessory & { quantity?: number; selectedVariantLabel?: string; selectedVariantSku?: string })[];
   subtotal: number;
   labourTotal: number;
+  discountTotal?: number;
   gstTotal: number;
   grandTotal: number;
   quoteId: string;
@@ -47,40 +76,46 @@ export function generateQuotationHtml({
   igstTotal?: number;
 }): string {
   const rows = selectedAccessories
-    .map(
-      (acc, index) => `
+    .map((acc, index) => {
+      const qty = Math.max(1, Math.floor(Number(acc.quantity) || 1));
+      const lineBase = (Number(acc.price) + Number(acc.install)) * qty;
+      const gstRate = Number.isFinite(Number(acc.gst)) ? Number(acc.gst) : 18;
+      const lineIncGst = lineBase * (1 + gstRate / 100);
+      const safeImg = safeImageUrl(acc.imageUrl);
+      const skuText = acc.selectedVariantSku || acc.code;
+      return `
     <tr>
       <td style="text-align:center;color:#64748B;">${index + 1}</td>
       <td>
         <div class="acc-row-cell">
-          ${
-            acc.imageUrl
-              ? `<img src="${acc.imageUrl}" alt="${acc.name}" class="acc-thumb" />`
-              : ""
-          }
+          ${safeImg ? `<img src="${safeImg}" alt="${escapeHtml(acc.name)}" class="acc-thumb" />` : ""}
           <div>
-            <strong style="color:#0F172A;font-size:14px;">${acc.name}</strong><br/>
-            <span style="color:#64748B;font-size:12px;">SKU: ${acc.code} | Category: ${acc.category}</span>
+            <strong style="color:#0F172A;font-size:14px;">${escapeHtml(acc.name)}${acc.selectedVariantLabel ? ` (${escapeHtml(acc.selectedVariantLabel)})` : ""}</strong><br/>
+            <span style="color:#64748B;font-size:12px;">SKU: ${escapeHtml(skuText)} | Category: ${escapeHtml(acc.category)}</span>
           </div>
         </div>
       </td>
+      <td style="text-align:center;color:#0F172A;font-weight:600;">${qty}</td>
       <td style="text-align:right;">${formatINR(acc.price)}</td>
       <td style="text-align:right;">${acc.install > 0 ? formatINR(acc.install) : '<span style="color:#059669;">FREE</span>'}</td>
-      <td style="text-align:center;color:#64748B;">${acc.gst}%</td>
+      <td style="text-align:center;color:#64748B;">${gstRate}%</td>
       <td style="text-align:right;font-weight:700;color:#0F172A;">
-        ${formatINR(Math.round((acc.price + acc.install) * (1 + acc.gst / 100)))}
+        ${formatINRExact(lineIncGst)}
       </td>
     </tr>
-  `
-    )
+  `;
+    })
     .join("");
+
+  const resolvedCgst = cgstTotal ?? Math.round((gstTotal / 2) * 100) / 100;
+  const resolvedSgst = sgstTotal ?? Math.round((gstTotal - resolvedCgst) * 100) / 100;
 
   return `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8"/>
-  <title>Accessories Quotation - ${customerName} - Autobahn Mahindra</title>
+  <title>Accessories Quotation - ${escapeHtml(customerName)} - Autobahn Mahindra</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -279,30 +314,29 @@ export function generateQuotationHtml({
       <h1 class="brand-title">AUTOBAHN MAHINDRA</h1>
       <div class="brand-subtitle">Official Genuine Accessories Department</div>
       <div class="dealership-info">
-        <strong>${branchName}</strong><br/>
-        Authorised Mahindra & Mahindra Sales & Service<br/>
-        GSTIN: 27AABCA1234F1ZX | Helpdesk: +91 98200 11223
+        <strong>${escapeHtml(branchName)}</strong><br/>
+        Authorised Mahindra &amp; Mahindra Sales &amp; Service
       </div>
     </div>
     <div class="quote-meta">
       <div class="quote-badge">OFFICIAL ESTIMATE</div>
-      <div class="quote-id">#${quoteId}</div>
-      <div class="quote-date">Date: ${dateString}</div>
-      <div class="quote-date">Sales Rep: ${salesRepName}</div>
+      <div class="quote-id">#${escapeHtml(quoteId)}</div>
+      <div class="quote-date">Date: ${escapeHtml(dateString)}</div>
+      <div class="quote-date">Sales Rep: ${escapeHtml(salesRepName)}</div>
     </div>
   </div>
 
   <div class="info-grid">
     <div class="info-block">
       <h4>Customer Details</h4>
-      <p>${customerName}</p>
-      <span>Phone: ${phone}</span>
-      ${email ? `<span>Email: ${email}</span>` : ""}
+      <p>${escapeHtml(customerName)}</p>
+      <span>Phone: ${escapeHtml(phone)}</span>
+      ${email ? `<span>Email: ${escapeHtml(email)}</span>` : ""}
     </div>
     <div class="info-block">
       <h4>Vehicle Details</h4>
-      <p>${vehicle.model} - ${vehicle.variant}</p>
-      <span>Model Year: ${vehicle.year} ${vehicle.fuel ? `• ${vehicle.fuel}` : ""} ${vehicle.transmission ? `• ${vehicle.transmission}` : ""}</span>
+      <p>${escapeHtml(vehicle.model)} - ${escapeHtml(vehicle.variant)}</p>
+      <span>Model Year: ${escapeHtml(vehicle.year)} ${vehicle.fuel ? `• ${escapeHtml(vehicle.fuel)}` : ""} ${vehicle.transmission ? `• ${escapeHtml(vehicle.transmission)}` : ""}</span>
       <span>Compatibility Verified: Genuine Fitment</span>
     </div>
   </div>
@@ -312,6 +346,7 @@ export function generateQuotationHtml({
       <tr>
         <th style="width:36px;text-align:center;">#</th>
         <th style="text-align:left;">Accessory Description</th>
+        <th style="width:46px;text-align:center;">Qty</th>
         <th style="text-align:right;">Part Price</th>
         <th style="text-align:right;">Installation</th>
         <th style="width:60px;text-align:center;">GST</th>
@@ -327,25 +362,33 @@ export function generateQuotationHtml({
     <div class="totals-box">
       <div class="total-line">
         <span>Parts Subtotal:</span>
-        <strong style="color:#0F172A;">${formatINR(subtotal)}</strong>
+        <strong style="color:#0F172A;">${formatINRExact(subtotal)}</strong>
       </div>
       <div class="total-line">
         <span>Labour / Fitment:</span>
-        <strong style="color:#0F172A;">${formatINR(labourTotal)}</strong>
+        <strong style="color:#0F172A;">${formatINRExact(labourTotal)}</strong>
       </div>
+      ${
+        discountTotal > 0
+          ? `<div class="total-line">
+        <span>Approved Discount:</span>
+        <strong style="color:#059669;">-${formatINRExact(discountTotal)}</strong>
+      </div>`
+          : ""
+      }
       ${
         taxMode === "interstate"
           ? `<div class="total-line">
         <span>IGST (Interstate):</span>
-        <strong style="color:#0F172A;">${formatINR(igstTotal ?? gstTotal)}</strong>
+        <strong style="color:#0F172A;">${formatINRExact(igstTotal ?? gstTotal)}</strong>
       </div>`
           : `<div class="total-line">
         <span>CGST (Intrastate):</span>
-        <strong style="color:#0F172A;">${formatINR(cgstTotal ?? Math.round((gstTotal / 2) * 100) / 100)}</strong>
+        <strong style="color:#0F172A;">${formatINRExact(resolvedCgst)}</strong>
       </div>
       <div class="total-line">
         <span>SGST (Intrastate):</span>
-        <strong style="color:#0F172A;">${formatINR(sgstTotal ?? Math.round((gstTotal - (cgstTotal ?? gstTotal / 2)) * 100) / 100)}</strong>
+        <strong style="color:#0F172A;">${formatINRExact(resolvedSgst)}</strong>
       </div>`
       }
       <div class="total-line grand">
@@ -355,12 +398,12 @@ export function generateQuotationHtml({
     </div>
   </div>
 
-  ${notes ? `<div class="notes-box"><strong>Special Notes:</strong> ${notes}</div>` : ""}
+  ${notes ? `<div class="notes-box"><strong>Special Notes:</strong> ${escapeHtml(notes)}</div>` : ""}
 
   <div class="terms">
-    <strong>Terms & Conditions:</strong><br/>
+    <strong>Terms &amp; Conditions:</strong><br/>
     1. All accessories listed are 100% Mahindra Genuine Accessories backed by standard manufacturer warranty.<br/>
-    2. Prices are inclusive of GST @ 18% and applicable installation by certified technicians.<br/>
+    2. Prices are inclusive of applicable GST (as itemized per accessory above) and installation by certified technicians.<br/>
     3. Quotation is valid for 15 days from the date of issue.<br/>
     4. Fitment schedule will be confirmed upon vehicle allocation/PDI inspection.
   </div>

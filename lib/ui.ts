@@ -31,12 +31,12 @@ export const softShadow = Platform.select({
 
 export const cardGlow = Platform.select({
   web: {
-    boxShadow: "0 10px 25px -5px rgba(220, 38, 38, 0.12), 0 8px 10px -6px rgba(220, 38, 38, 0.08)"
+    boxShadow: "0 10px 25px -5px rgba(217, 107, 67, 0.16), 0 8px 10px -6px rgba(217, 107, 67, 0.10)"
   },
   default: {
     elevation: 4,
-    shadowColor: "#DC2626",
-    shadowOpacity: 0.15,
+    shadowColor: "#C25A34",
+    shadowOpacity: 0.18,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 }
   }

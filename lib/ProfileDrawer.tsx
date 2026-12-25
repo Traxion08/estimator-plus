@@ -13,7 +13,8 @@ import {
   Linking
 } from "react-native";
 import { router } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppUser, clearSession, Branch, loadBranches } from "../data/store";
 import { useTheme } from "./Theme";
 import { ThemeSwitch } from "./ThemeSwitch";
@@ -23,8 +24,9 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
   const [userBranch, setUserBranch] = useState<Branch | null>(null);
   const { colors, mode } = useTheme();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isDesktop = width >= 768;
-  const drawerWidth = Math.min(380, width * 0.88);
+  const drawerWidth = Math.min(400, width * 0.88);
   const slideX = useRef(new Animated.Value(drawerWidth)).current;
 
   useEffect(() => {
@@ -100,6 +102,7 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
   return (
     <>
       <Pressable
+        accessibilityRole="button"
         accessibilityLabel="Open user menu"
         style={({ pressed }) => [
           styles.profileButton,
@@ -117,14 +120,16 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
             <Text style={[styles.userNameShort, { color: colors.ink }]} numberOfLines={1}>
               {user?.name || "User"}
             </Text>
-            <Text style={[styles.userRoleShort, { color: colors.muted }]} numberOfLines={1}>
-              {roleLabel}
-            </Text>
+            {(user?.name || "").trim().toLowerCase() !== roleLabel.toLowerCase() && (
+              <Text style={[styles.userRoleShort, { color: colors.muted }]} numberOfLines={1}>
+                {roleLabel}
+              </Text>
+            )}
           </View>
         )}
       </Pressable>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={closeDrawer}>
+      <Modal visible={open} transparent statusBarTranslucent animationType="fade" onRequestClose={closeDrawer}>
         <View style={styles.overlay}>
           <Pressable style={styles.dismiss} onPress={closeDrawer} />
           <Animated.View
@@ -134,6 +139,9 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                 width: drawerWidth,
                 backgroundColor: colors.surface,
                 borderLeftColor: colors.border,
+                paddingTop: Math.max(24, insets.top + 12),
+                paddingBottom: Math.max(16, insets.bottom + 8),
+                paddingRight: Math.max(24, insets.right + 16),
                 transform: [{ translateX: slideX }]
               }
             ]}
@@ -151,7 +159,7 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                 </View>
                 {userBranch && (
                   <View style={styles.branchLocationRow}>
-                    <Ionicons name="location" size={12} color="#DC2626" />
+                    <Ionicons name="location" size={12} color={colors.primary} />
                     <Text style={[styles.branchLocationText, { color: colors.muted }]} numberOfLines={1}>
                       {userBranch.name} • {userBranch.city}
                     </Text>
@@ -159,6 +167,8 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                 )}
               </View>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close user menu"
                 onPress={closeDrawer}
                 style={[styles.closeBtn, { backgroundColor: colors.surfaceSubtle }]}
               >
