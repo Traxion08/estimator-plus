@@ -55,7 +55,7 @@ export function generateTransferVoucherHtml(params: {
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Stock Transfer Challan - ${params.reference}</title>
+  <title>Stock Transfer Challan - ${escapeVoucherHtml(params.reference)}</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -181,23 +181,23 @@ export function generateTransferVoucherHtml(params: {
   <div class="header">
     <div>
       <h1 class="brand">AUTOBAHN MAHINDRA</h1>
-      <div class="sub">Official Stock Transfer Challan & Physical Proof</div>
+      <div class="sub">Official Stock Transfer Challan &amp; Physical Proof</div>
     </div>
     <div style="text-align:right;">
-      <div class="badge">${modeLabel}</div>
-      <div style="font-size:16px;font-weight:800;margin-top:6px;">${params.reference}</div>
-      <div style="font-size:11px;color:#64748B;">Date: ${params.dateString} • ID: ${params.voucherId}</div>
+      <div class="badge">${escapeVoucherHtml(modeLabel)}</div>
+      <div style="font-size:16px;font-weight:800;margin-top:6px;">${escapeVoucherHtml(params.reference)}</div>
+      <div style="font-size:11px;color:#64748B;">Date: ${escapeVoucherHtml(params.dateString)} • ID: ${escapeVoucherHtml(params.voucherId)}</div>
     </div>
   </div>
 
   <div class="meta-grid">
     <div>
       <h4>Destination (${params.transferMode === "dealer" ? "Dealer" : "Branch"})</h4>
-      <p>${params.destination}</p>
+      <p>${escapeVoucherHtml(params.destination)}</p>
     </div>
     <div>
-      <h4>Authorized & Issued By</h4>
-      <p>${params.authorizedBy}</p>
+      <h4>Authorized &amp; Issued By</h4>
+      <p>${escapeVoucherHtml(params.authorizedBy)}</p>
     </div>
   </div>
 
@@ -211,24 +211,24 @@ export function generateTransferVoucherHtml(params: {
     </thead>
     <tbody>
       <tr>
-        <td><strong>${params.accessoryName}</strong></td>
-        <td>${params.accessoryCode || "—"}</td>
-        <td style="text-align:right;font-weight:800;">${params.quantity} Units</td>
+        <td><strong>${escapeVoucherHtml(params.accessoryName)}</strong></td>
+        <td>${escapeVoucherHtml(params.accessoryCode || "—")}</td>
+        <td style="text-align:right;font-weight:800;">${escapeVoucherHtml(params.quantity)} Units</td>
       </tr>
     </tbody>
   </table>
 
   <div class="remarks-box">
     <strong style="font-size:11px;text-transform:uppercase;color:#92400E;">Transfer Remarks / Dispatch Notes</strong>
-    <p style="margin:6px 0 0 0;color:#0F172A;">${params.remarks || "No remarks specified."}</p>
+    <p style="margin:6px 0 0 0;color:#0F172A;">${escapeVoucherHtml(params.remarks || "No remarks specified.")}</p>
   </div>
 
   ${
-    params.proofImageUrl
+    safeVoucherImageUrl(params.proofImageUrl)
       ? `
   <div class="proof-box">
     <div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;">Attached Physical Copy / Gate Pass Proof</div>
-    <img src="${params.proofImageUrl}" alt="Physical Transfer Proof" />
+    <img src="${safeVoucherImageUrl(params.proofImageUrl)}" alt="Physical Transfer Proof" />
   </div>`
       : ""
   }
@@ -236,10 +236,28 @@ export function generateTransferVoucherHtml(params: {
   <div class="signatures">
     <div class="sig-line">Issued By (Warehouse)</div>
     <div class="sig-line">Carried By (Driver / Courier)</div>
-    <div class="sig-line">Received By (${params.destination})</div>
+    <div class="sig-line">Received By (${escapeVoucherHtml(params.destination)})</div>
   </div>
 </body>
 </html>`;
+}
+
+function escapeVoucherHtml(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeVoucherImageUrl(raw?: string): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (/^(https?:\/\/|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(trimmed)) {
+    return escapeVoucherHtml(trimmed);
+  }
+  return "";
 }
 
 export async function printStockTransferVoucher(

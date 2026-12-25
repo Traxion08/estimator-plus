@@ -16,6 +16,7 @@ import {
   Branch,
   CustomerEnquiry,
   StockRecord,
+  clearSession,
   loadBranches,
   loadEnquiries,
   loadSession,
@@ -28,6 +29,7 @@ import { LoadingScreen } from "../lib/LoadingScreen";
 import { formatINR } from "../lib/QuotationPdf";
 import { playClickSound } from "../lib/feedback";
 import { useTheme } from "../lib/Theme";
+import { customAlert } from "../lib/CustomAlert";
 
 type HoDTab = "dashboard" | "enquiries" | "inventory" | "branches" | "transactions";
 
@@ -120,7 +122,7 @@ export default function HoDDashboard() {
       bMap.set(key, {
         enquiries: prev.enquiries + 1,
         sales: prev.sales + (isSale ? 1 : 0),
-        value: prev.value + (Number(e.total) || 0),
+        value: prev.value + (isSale ? Number(e.total) || 0 : 0),
       });
     });
 
@@ -145,12 +147,16 @@ export default function HoDDashboard() {
   }, [enquiries, stock]);
 
   const exportBranchesCsv = () => {
-    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    if (Platform.OS !== "web" || typeof document === "undefined") {
+      customAlert("Web Export Only", "CSV download is currently available on the web dashboard.", undefined, "info");
+      return;
+    }
     playClickSound();
+    const escCsv = (val: string) => `"${String(val).replace(/"/g, '""')}"`;
     const lines = [
       ["Branch", "Enquiries", "Sales", "Conversion %", "Total Value (INR)"].join(","),
       ...stats.branchRows.map((b) =>
-        [`"${b.name}"`, b.enquiries, b.sales, b.conv, b.value].join(",")
+        [escCsv(b.name), b.enquiries, b.sales, b.conv, b.value].join(",")
       ),
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
@@ -158,8 +164,10 @@ export default function HoDDashboard() {
     const a = document.createElement("a");
     a.href = url;
     a.download = `autobahn-hod-branches-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   if (loading) return <LoadingScreen message="Loading HoD Dashboard..." />;
@@ -279,7 +287,10 @@ export default function HoDDashboard() {
 
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.replace("/login")}
+            onPress={async () => {
+              await clearSession();
+              router.replace("/login");
+            }}
             style={[styles.logoutBtn, { borderTopColor: colors.border }]}
           >
             <Ionicons name="log-out-outline" size={16} color={colors.muted} />

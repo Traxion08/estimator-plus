@@ -26,6 +26,7 @@ import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { customAlert } from "../lib/CustomAlert";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR } from "../lib/QuotationPdf";
+import { calculateEstimate, TaxMode } from "../services/pricing/estimateCalculator";
 
 export default function Enquiry() {
   const { colors, mode } = useTheme();
@@ -35,7 +36,10 @@ export default function Enquiry() {
     vehicle?: string;
     accessories?: string;
     quantities?: string;
+    variants?: string;
     discount?: string;
+    taxMode?: string;
+    gstRateOverride?: string;
     customerName?: string;
     phone?: string;
     email?: string;
@@ -112,15 +116,44 @@ export default function Enquiry() {
     return map;
   }, [params.quantities]);
 
+  const variantMap = useMemo(() => {
+    const rawV = Array.isArray(params.variants) ? params.variants.join(",") : params.variants || "";
+    const map: Record<string, string> = {};
+    rawV.split(",").filter(Boolean).forEach(pair => {
+      const idx = pair.indexOf(":");
+      if (idx > 0) map[String(pair.slice(0, idx))] = pair.slice(idx + 1);
+    });
+    return map;
+  }, [params.variants]);
+
+  const taxMode: TaxMode =
+    (Array.isArray(params.taxMode) ? params.taxMode[0] : params.taxMode) === "interstate"
+      ? "interstate"
+      : "intrastate";
+
+  const gstRateOverride = useMemo(() => {
+    const raw = Array.isArray(params.gstRateOverride) ? params.gstRateOverride[0] : params.gstRateOverride;
+    if (!raw || raw.trim() === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }, [params.gstRateOverride]);
+
   const getQty = (id: string | number) => qtyMap[String(id)] || 1;
 
-  const partsSubtotal = chosenAccessories.reduce((sum, a) => sum + a.price * getQty(a.id), 0);
-  const labourSubtotal = chosenAccessories.reduce((sum, a) => sum + a.install * getQty(a.id), 0);
-  const taxable = Math.max(0, partsSubtotal + labourSubtotal - discountVal);
-  const gst = chosenAccessories.reduce((sum, a) => {
-    return sum + ((a.price + a.install) * getQty(a.id) * (a.gst || 18)) / 100;
-  }, 0);
-  const grandTotal = Math.round(taxable + gst);
+  const estimateResult = useMemo(() => {
+    const lineInputs = chosenAccessories.map(a => {
+      const sku = variantMap[String(a.id)];
+      const selectedVariant = sku ? a.variants?.find(v => v.sku === sku) : undefined;
+      return { accessory: a, quantity: getQty(a.id), selectedVariant };
+    });
+    return calculateEstimate(lineInputs, discountVal, { taxMode, gstRateOverride });
+  }, [chosenAccessories, qtyMap, variantMap, discountVal, taxMode, gstRateOverride]);
+
+  const partsSubtotal = estimateResult.partsSubtotal;
+  const labourSubtotal = estimateResult.labourSubtotal;
+  const appliedDiscount = estimateResult.approvedDiscount;
+  const gst = estimateResult.gstTotal;
+  const grandTotal = estimateResult.grandTotal;
 
   const toggleAccessory = (id: string | number) => {
     const key = String(id);
@@ -132,6 +165,11 @@ export default function Enquiry() {
   const submit = async () => {
     if (!customerName.trim() || !phone.trim()) {
       customAlert("Required Information", "Please enter the customer name and contact phone number.", undefined, "warning");
+      return;
+    }
+    const phoneDigits = phone.replace(/\D/g, "");
+    if (phoneDigits.length < 10) {
+      customAlert("Invalid Phone Number", "Please enter a valid phone number (at least 10 digits).", undefined, "warning");
       return;
     }
 
@@ -226,7 +264,7 @@ export default function Enquiry() {
         await saveEnquiry(enquiry);
         customAlert(
           "Enquiry Saved",
-          `Enquiry for ${customerName.trim()} (VIN: ${cleanVin}) has been saved.`,
+          `Enquiry for ${customerName.trim()}${cleanVin ? ` (VIN: ${cleanVin})` : ""} has been saved.`,
           [
             {
               text: "View Enquiries",
@@ -661,8 +699,16 @@ export default function Enquiry() {
                   <Text style={[styles.finLabel, { color: colors.muted }]}>Fitment / Labour:</Text>
                   <Text style={[styles.finVal, { color: colors.ink }]}>{formatINR(labourSubtotal)}</Text>
                 </View>
+                {appliedDiscount > 0 && (
+                  <View style={styles.finRow}>
+                    <Text style={[styles.finLabel, { color: colors.muted }]}>Approved Discount:</Text>
+                    <Text style={[styles.finVal, { color: colors.success }]}>-{formatINR(appliedDiscount)}</Text>
+                  </View>
+                )}
                 <View style={styles.finRow}>
-                  <Text style={[styles.finLabel, { color: colors.muted }]}>GST (18% Total):</Text>
+                  <Text style={[styles.finLabel, { color: colors.muted }]}>
+                    {taxMode === "interstate" ? "IGST (Interstate):" : "GST (CGST + SGST):"}
+                  </Text>
                   <Text style={[styles.finVal, { color: colors.ink }]}>{formatINR(gst)}</Text>
                 </View>
                 <View style={[styles.finGrandRow, { borderTopColor: colors.border }]}>

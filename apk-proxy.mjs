@@ -2,7 +2,9 @@ import http from "node:http";
 import { Readable } from "node:stream";
 
 const APK_URL =
+  process.env.APK_URL ||
   "https://expo.dev/artifacts/eas/sFJzcB-oLorGiRbzdgxdIVXh6GK2Js3mEe0-scqeRQo.apk";
+const APK_PROXY_PORT = Number(process.env.APK_PROXY_PORT) || 8081;
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -51,6 +53,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(8080, "127.0.0.1", () => {
-  console.log("APK proxy listening on 127.0.0.1:8080");
+server.listen(APK_PROXY_PORT, "127.0.0.1", () => {
+  console.log(`APK proxy listening on 127.0.0.1:${APK_PROXY_PORT}`);
 });
