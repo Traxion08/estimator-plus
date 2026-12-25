@@ -172,9 +172,6 @@ export default function Admin() {
               </View>
               <View style={styles.cardInfo}>
                 <Text style={[styles.moduleTitle, { color: colors.ink }]}>Control Portal & System Health</Text>
-                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Next.js infrastructure telemetry, Supabase database clusters, and online user presence
-                </Text>
               </View>
               <View style={[styles.countTag, { backgroundColor: colors.softPrimary }]}>
                 <Text style={[styles.countTagText, { color: colors.primary, fontWeight: "700" }]}>Portal ↗</Text>
@@ -197,9 +194,6 @@ export default function Admin() {
               </View>
               <View style={styles.cardInfo}>
                 <Text style={[styles.moduleTitle, { color: colors.ink }]}>Vehicle Master</Text>
-                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Manage Mahindra models, variants, fuel, and transmission compatibility
-                </Text>
               </View>
               <View style={styles.countTag}>
                 <Text style={[styles.countTagText, { color: colors.info }]}>{vehicleCount} Models</Text>
@@ -222,9 +216,6 @@ export default function Admin() {
               </View>
               <View style={styles.cardInfo}>
                 <Text style={[styles.moduleTitle, { color: colors.ink }]}>Accessory Master</Text>
-                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Edit selling prices, fitment charges, GST %, and category tags
-                </Text>
               </View>
               <View style={styles.countTag}>
                 <Text style={[styles.countTagText, { color: colors.primary }]}>
@@ -249,9 +240,6 @@ export default function Admin() {
               </View>
               <View style={styles.cardInfo}>
                 <Text style={[styles.moduleTitle, { color: colors.ink }]}>Stock & Inventory</Text>
-                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Log received supplier shipments, track stock levels, and CSV inward
-                </Text>
               </View>
               <View style={styles.countTag}>
                 <Text style={[styles.countTagText, { color: colors.warning }]}>
@@ -276,9 +264,6 @@ export default function Admin() {
               </View>
               <View style={styles.cardInfo}>
                 <Text style={[styles.moduleTitle, { color: colors.ink }]}>Asset & Stock Master</Text>
-                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Manage Passenger, Commercial fleet, EV stock, X-MART parts, and quick movements
-                </Text>
               </View>
               <View style={styles.countTag}>
                 <Text style={[styles.countTagText, { color: "#3B82F6" }]}>
@@ -303,9 +288,6 @@ export default function Admin() {
               </View>
               <View style={styles.cardInfo}>
                 <Text style={[styles.moduleTitle, { color: colors.ink }]}>Customer Enquiries</Text>
-                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Review quotations, follow-up calls, print invoices, and WhatsApp quotes
-                </Text>
               </View>
               <View style={styles.countTag}>
                 <Text style={[styles.countTagText, { color: colors.success }]}>
@@ -330,9 +312,6 @@ export default function Admin() {
               </View>
               <View style={styles.cardInfo}>
                 <Text style={[styles.moduleTitle, { color: colors.ink }]}>Users & Showroom Locations</Text>
-                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Configure staff logins, password reset, role matrix, and branch location assignments
-                </Text>
               </View>
               <View style={styles.countTag}>
                 <Text style={[styles.countTagText, { color: "#7C3AED" }]}>{userCount} Accounts</Text>
@@ -355,9 +334,6 @@ export default function Admin() {
               </View>
               <View style={styles.cardInfo}>
                 <Text style={[styles.moduleTitle, { color: colors.ink }]}>Dealership Branches & Locations</Text>
-                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Add and configure showroom branches, service centres, and phone numbers
-                </Text>
               </View>
               <View style={styles.countTag}>
                 <Text style={[styles.countTagText, { color: "#0284C7" }]}>
@@ -382,9 +358,6 @@ export default function Admin() {
               </View>
               <View style={styles.cardInfo}>
                 <Text style={[styles.moduleTitle, { color: colors.ink }]}>Analytics & Reports</Text>
-                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Sales representative performance, pipeline metrics, and conversion rates
-                </Text>
               </View>
               <View style={styles.countTag}>
                 <Text style={[styles.countTagText, { color: "#DB2777" }]}>Analytics</Text>
@@ -407,9 +380,6 @@ export default function Admin() {
               </View>
               <View style={styles.cardInfo}>
                 <Text style={[styles.moduleTitle, { color: colors.ink }]}>Mobile App (.APK)</Text>
-                <Text style={[styles.moduleDesc, { color: colors.muted }]}>
-                  Distribute Android APK download link and QR code to dealership sales executives
-                </Text>
               </View>
               <View style={styles.countTag}>
                 <Text style={[styles.countTagText, { color: "#10B981" }]}>Direct Install</Text>

@@ -27,6 +27,7 @@ import { BottomBar } from "../lib/BottomBar";
 import { LoadingScreen } from "../lib/LoadingScreen";
 import { formatINR } from "../lib/QuotationPdf";
 import { playClickSound } from "../lib/feedback";
+import { useTheme } from "../lib/Theme";
 
 type HoDTab = "dashboard" | "enquiries" | "inventory" | "branches" | "transactions";
 
@@ -42,8 +43,25 @@ const NAV_ITEMS: {
   { key: "transactions", label: "Transactions", icon: "swap-horizontal-outline" },
 ];
 
+const SHORTCUT_ITEMS: { label: string; route: string; color: string }[] = [
+  { label: "Approvals", route: "/parts-edit", color: "#F59E0B" },
+  { label: "Targets", route: "/targets", color: "#10B981" },
+  { label: "Reports", route: "/admin-reports", color: "#60A5FA" },
+  { label: "Team", route: "/branch-team", color: "#A78BFA" },
+];
+
+function getStatusBadge(status?: string) {
+  const s = String(status || "new").toLowerCase();
+  if (s === "billed" || s === "closed") return { label: s === "billed" ? "Billed" : "Closed", bg: "rgba(16,185,129,0.16)", fg: "#10B981" };
+  if (s === "reverted") return { label: "Reverted", bg: "rgba(239,68,68,0.16)", fg: "#EF4444" };
+  if (s === "follow_up" || s === "pending_billing") return { label: s === "follow_up" ? "Follow Up" : "Pending Billing", bg: "rgba(245,158,11,0.16)", fg: "#F59E0B" };
+  if (s === "contacted") return { label: "Contacted", bg: "rgba(59,130,246,0.16)", fg: "#3B82F6" };
+  return { label: s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()), bg: "rgba(217,107,67,0.16)", fg: "#D96B43" };
+}
+
 export default function HoDDashboard() {
   const { width } = useWindowDimensions();
+  const { colors, mode, toggle } = useTheme();
   const insets = useSafeAreaInsets();
   const isDesktop = width >= 900;
   const sidebarWidth = width < 1080 ? 208 : 230;
@@ -147,55 +165,59 @@ export default function HoDDashboard() {
   if (loading) return <LoadingScreen message="Loading HoD Dashboard..." />;
 
   return (
-    <View style={[styles.root, isDesktop && { flexDirection: "row" }]}>
-      {/* Left Sidebar (Admin-style dark shell — ONLY the 5 HoD modules) */}
+    <View style={[styles.root, { backgroundColor: colors.background }, isDesktop && { flexDirection: "row" }]}>
+      {/* Left Sidebar (theme-aware shell) */}
       {isDesktop && (
         <View
           style={[
             styles.sidebar,
             {
               width: sidebarWidth,
+              backgroundColor: colors.surface,
+              borderRightColor: colors.border,
               paddingTop: Math.max(16, insets.top + 8),
               paddingBottom: Math.max(16, insets.bottom + 8),
               paddingLeft: Math.max(16, insets.left + 8),
             },
           ]}
         >
-          <View style={styles.brand}>
+          <View style={[styles.brand, { borderBottomColor: colors.border }]}>
             <View style={styles.logoBox}>
               <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
             </View>
             <View>
-              <Text style={styles.brandTitle}>AUTOBAHN</Text>
+              <Text style={[styles.brandTitle, { color: colors.ink }]}>AUTOBAHN</Text>
               <Text style={styles.brandSub}>HOD CONSOLE</Text>
             </View>
           </View>
 
-          <Text style={styles.navSection}>MAIN MENU</Text>
+          <Text style={[styles.navSection, { color: colors.muted }]}>MAIN MENU</Text>
           <View style={{ gap: 4, flex: 1 }}>
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.key;
               return (
                 <Pressable
                   key={item.key}
+                  accessibilityRole="button"
                   onPress={() => {
                     playClickSound();
                     setActiveTab(item.key);
                   }}
-                  style={[styles.navItem, active && styles.navItemActive]}
+                  style={[styles.navItem, active && { backgroundColor: colors.softPrimary }]}
                 >
                   <Ionicons
                     name={item.icon}
                     size={17}
-                    color={active ? "#D96B43" : "#9CA3AF"}
+                    color={active ? colors.primary : colors.muted}
                   />
-                  <Text style={[styles.navText, active && { color: "#FFFFFF", fontWeight: "700" }]}>
+                  <Text style={[styles.navText, { color: active ? colors.ink : colors.inkSecondary }, active && { fontWeight: "700" }]}>
                     {item.label}
                   </Text>
                 </Pressable>
               );
             })}
             <Pressable
+              accessibilityRole="button"
               onPress={() => {
                 playClickSound();
                 router.push("/parts-edit");
@@ -203,9 +225,10 @@ export default function HoDDashboard() {
               style={styles.navItem}
             >
               <Ionicons name="checkmark-done-outline" size={17} color="#F59E0B" />
-              <Text style={styles.navText}>Parts Edit Approvals</Text>
+              <Text style={[styles.navText, { color: colors.inkSecondary }]}>Parts Edit Approvals</Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               onPress={() => {
                 playClickSound();
                 router.push("/targets");
@@ -213,9 +236,10 @@ export default function HoDDashboard() {
               style={styles.navItem}
             >
               <Ionicons name="trophy-outline" size={17} color="#10B981" />
-              <Text style={styles.navText}>Sales Targets</Text>
+              <Text style={[styles.navText, { color: colors.inkSecondary }]}>Sales Targets</Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               onPress={() => {
                 playClickSound();
                 router.push("/admin-reports");
@@ -223,38 +247,43 @@ export default function HoDDashboard() {
               style={styles.navItem}
             >
               <Ionicons name="bar-chart-outline" size={17} color="#60A5FA" />
-              <Text style={styles.navText}>Analytics &amp; Reports</Text>
+              <Text style={[styles.navText, { color: colors.inkSecondary }]}>Analytics &amp; Reports</Text>
             </Pressable>
+            {Platform.OS === "web" && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  playClickSound();
+                  if (typeof window !== "undefined") {
+                    window.location.href = "/admin";
+                  }
+                }}
+                style={styles.navItem}
+              >
+                <Ionicons name="desktop-outline" size={17} color={colors.primary} />
+                <Text style={[styles.navText, { color: colors.inkSecondary }]}>Full Web Dashboard</Text>
+              </Pressable>
+            )}
             <Pressable
-              onPress={() => {
-                playClickSound();
-                if (typeof window !== "undefined") {
-                  window.location.href = "/admin";
-                }
-              }}
-              style={styles.navItem}
-            >
-              <Ionicons name="desktop-outline" size={17} color="#D96B43" />
-              <Text style={styles.navText}>Full Web Dashboard</Text>
-            </Pressable>
-            <Pressable
+              accessibilityRole="button"
               onPress={() => {
                 playClickSound();
                 router.push("/branch-team");
               }}
               style={styles.navItem}
             >
-              <Ionicons name="people-outline" size={17} color="#9CA3AF" />
-              <Text style={styles.navText}>Branch &amp; Team</Text>
+              <Ionicons name="people-outline" size={17} color={colors.muted} />
+              <Text style={[styles.navText, { color: colors.inkSecondary }]}>Branch &amp; Team</Text>
             </Pressable>
           </View>
 
           <Pressable
+            accessibilityRole="button"
             onPress={() => router.replace("/login")}
-            style={styles.logoutBtn}
+            style={[styles.logoutBtn, { borderTopColor: colors.border }]}
           >
-            <Ionicons name="log-out-outline" size={16} color="#9CA3AF" />
-            <Text style={{ color: "#9CA3AF", fontSize: 12.5, fontWeight: "600" }}>
+            <Ionicons name="log-out-outline" size={16} color={colors.muted} />
+            <Text style={{ color: colors.inkSecondary, fontSize: 12.5, fontWeight: "600" }}>
               Switch Account
             </Text>
           </Pressable>
@@ -268,6 +297,8 @@ export default function HoDDashboard() {
           style={[
             styles.topBar,
             {
+              backgroundColor: colors.surface,
+              borderBottomColor: colors.border,
               paddingTop: Math.max(14, insets.top + 8),
               paddingRight: Math.max(20, insets.right + 12),
               paddingLeft: isDesktop ? 20 : Math.max(20, insets.left + 12),
@@ -275,31 +306,47 @@ export default function HoDDashboard() {
           ]}
         >
           <View style={{ flexShrink: 1 }}>
-            <Text style={styles.topTitle}>
+            <Text style={[styles.topTitle, { color: colors.ink }]}>
               HoD Dashboard &mdash; {NAV_ITEMS.find((n) => n.key === activeTab)?.label}
             </Text>
-            <Text style={styles.topSub}>
+            <Text style={[styles.topSub, { color: colors.muted }]}>
               {user?.name || "HoD"} &bull; {branches.length} Branches &bull; {users.length} Staff
             </Text>
           </View>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Pressable onPress={exportBranchesCsv} style={styles.actionBtn}>
-              <Ionicons name="download-outline" size={14} color="#E5E7EB" />
-              <Text style={styles.actionText}>Export CSV</Text>
+          <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Switch to ${mode === "dark" ? "light" : "dark"} mode`}
+              onPress={toggle}
+              style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+            >
+              <Ionicons name={mode === "dark" ? "sunny-outline" : "moon-outline"} size={15} color={mode === "dark" ? "#F59E0B" : colors.ink} />
             </Pressable>
-            <Pressable onPress={loadAll} style={styles.actionBtn}>
-              <Ionicons name="refresh" size={14} color="#E5E7EB" />
-              <Text style={styles.actionText}>Refresh</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={exportBranchesCsv}
+              style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+            >
+              <Ionicons name="download-outline" size={14} color={colors.ink} />
+              <Text style={[styles.actionText, { color: colors.ink }]}>Export CSV</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={loadAll}
+              style={[styles.actionBtn, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+            >
+              <Ionicons name="refresh" size={14} color={colors.ink} />
+              <Text style={[styles.actionText, { color: colors.ink }]}>Refresh</Text>
             </Pressable>
           </View>
         </View>
 
-        {/* Mobile Tab Strip */}
+        {/* Mobile / Portrait Tablet Tab + Shortcuts Strip */}
         {!isDesktop && (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            style={{ maxHeight: 48, borderBottomWidth: 1, borderBottomColor: "#1F2937" }}
+            style={{ maxHeight: 50, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface }}
             contentContainerStyle={{
               paddingLeft: Math.max(12, insets.left + 8),
               paddingRight: Math.max(12, insets.right + 8),
@@ -312,15 +359,35 @@ export default function HoDDashboard() {
               return (
                 <Pressable
                   key={item.key}
+                  accessibilityRole="button"
                   onPress={() => setActiveTab(item.key)}
-                  style={[styles.mobileTab, active && styles.mobileTabActive]}
+                  style={[
+                    styles.mobileTab,
+                    { backgroundColor: active ? colors.primaryDark : colors.surfaceSubtle }
+                  ]}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: "700", color: active ? "#FFFFFF" : "#9CA3AF" }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: active ? "#FFFFFF" : colors.inkSecondary }}>
                     {item.label}
                   </Text>
                 </Pressable>
               );
             })}
+            <View style={{ width: 1, height: 22, backgroundColor: colors.border, marginHorizontal: 4 }} />
+            {SHORTCUT_ITEMS.map((sc) => (
+              <Pressable
+                key={sc.route}
+                accessibilityRole="button"
+                onPress={() => {
+                  playClickSound();
+                  router.push(sc.route as any);
+                }}
+                style={[styles.mobileTab, { backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.border }]}
+              >
+                <Text style={{ fontSize: 12, fontWeight: "700", color: sc.color }}>
+                  {sc.label} ↗
+                </Text>
+              </Pressable>
+            ))}
           </ScrollView>
         )}
 
@@ -339,30 +406,30 @@ export default function HoDDashboard() {
             <>
               <View style={styles.kpiGrid}>
                 {[
-                  { label: "TOTAL ENQUIRIES", value: String(stats.totalEnquiries), color: "#60A5FA" },
-                  { label: "CLOSED / BILLED", value: String(stats.closedCount), color: "#34D399" },
-                  { label: "CONVERSION RATE", value: `${stats.conv}%`, color: "#FBBF24" },
-                  { label: "CLOSED SALES", value: formatINR(stats.salesVal), color: "#D96B43" },
+                  { label: "TOTAL ENQUIRIES", value: String(stats.totalEnquiries), color: "#3B82F6" },
+                  { label: "CLOSED / BILLED", value: String(stats.closedCount), color: "#10B981" },
+                  { label: "CONVERSION RATE", value: `${stats.conv}%`, color: "#F59E0B" },
+                  { label: "CLOSED SALES", value: formatINR(stats.salesVal), color: colors.primary },
                 ].map((k) => (
-                  <View key={k.label} style={styles.kpiCard}>
-                    <Text style={styles.kpiLabel}>{k.label}</Text>
+                  <View key={k.label} style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    <Text style={[styles.kpiLabel, { color: colors.muted }]}>{k.label}</Text>
                     <Text style={[styles.kpiValue, { color: k.color }]}>{k.value}</Text>
                   </View>
                 ))}
               </View>
 
-              <View style={styles.panel}>
-                <Text style={styles.panelTitle}>Sales by Branch</Text>
+              <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Text style={[styles.panelTitle, { color: colors.ink }]}>Sales by Branch</Text>
                 {stats.branchRows.length === 0 ? (
-                  <Text style={styles.empty}>No branch sales data yet.</Text>
+                  <Text style={[styles.empty, { color: colors.muted }]}>No branch sales data yet.</Text>
                 ) : (
                   stats.branchRows.map((b) => (
-                    <View key={b.name} style={styles.row}>
-                      <Text style={styles.rowMain}>{b.name}</Text>
-                      <Text style={styles.rowMeta}>{b.enquiries} enq</Text>
-                      <Text style={[styles.rowMeta, { color: "#34D399" }]}>{b.sales} sold</Text>
-                      <Text style={[styles.rowMeta, { color: "#FBBF24" }]}>{b.conv}%</Text>
-                      <Text style={styles.rowVal}>{formatINR(b.value)}</Text>
+                    <View key={b.name} style={[styles.row, { borderTopColor: colors.border }]}>
+                      <Text style={[styles.rowMain, { color: colors.ink }]}>{b.name}</Text>
+                      <Text style={[styles.rowMeta, { color: colors.muted }]}>{b.enquiries} enq</Text>
+                      <Text style={[styles.rowMeta, { color: "#10B981" }]}>{b.sales} sold</Text>
+                      <Text style={[styles.rowMeta, { color: "#F59E0B" }]}>{b.conv}%</Text>
+                      <Text style={[styles.rowVal, { color: colors.ink }]}>{formatINR(b.value)}</Text>
                     </View>
                   ))
                 )}
@@ -371,100 +438,121 @@ export default function HoDDashboard() {
           )}
 
           {activeTab === "enquiries" && (
-            <View style={styles.panel}>
+            <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <View style={styles.panelHead}>
-                <Text style={styles.panelTitle}>Enquiries ({enquiries.length})</Text>
-                <Pressable onPress={() => router.push("/enquiries")}>
-                  <Text style={styles.linkText}>Open Full View →</Text>
+                <Text style={[styles.panelTitle, { color: colors.ink }]}>Enquiries ({enquiries.length})</Text>
+                <Pressable accessibilityRole="button" onPress={() => router.push("/enquiries")}>
+                  <Text style={[styles.linkText, { color: colors.primary }]}>Open Full View →</Text>
                 </Pressable>
               </View>
-              {enquiries.map((e) => (
-                <Pressable
-                  key={e.id}
-                  onPress={() => router.push({ pathname: "/enquiry-review", params: { id: e.id } })}
-                  style={styles.row}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rowMain}>{e.customerName}</Text>
-                    <Text style={styles.rowSub}>
-                      {e.vehicleName || "Mahindra"} • {e.branchName || "Autobahn Q1"}
-                    </Text>
-                  </View>
-                  <Text style={styles.rowMeta}>{e.status}</Text>
-                  <Text style={styles.rowVal}>{formatINR(Number(e.total || 0))}</Text>
-                </Pressable>
-              ))}
+              {enquiries.length === 0 ? (
+                <Text style={[styles.empty, { color: colors.muted }]}>No enquiries found.</Text>
+              ) : (
+                enquiries.map((e) => {
+                  const badge = getStatusBadge(e.status);
+                  return (
+                    <Pressable
+                      key={e.id}
+                      accessibilityRole="button"
+                      onPress={() => router.push({ pathname: "/enquiry-review", params: { id: e.id } })}
+                      style={[styles.row, { borderTopColor: colors.border }]}
+                    >
+                      <View style={{ flex: 1, minWidth: 120 }}>
+                        <Text style={[styles.rowMain, { color: colors.ink }]}>{e.customerName}</Text>
+                        <Text style={[styles.rowSub, { color: colors.muted }]}>
+                          {e.vehicleName || "Mahindra"} • {e.branchName || "Autobahn Q1"}
+                        </Text>
+                      </View>
+                      <View style={{ backgroundColor: badge.bg, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}>
+                        <Text style={{ color: badge.fg, fontSize: 11, fontWeight: "700" }}>{badge.label}</Text>
+                      </View>
+                      <Text style={[styles.rowVal, { color: colors.ink }]}>{formatINR(Number(e.total || 0))}</Text>
+                    </Pressable>
+                  );
+                })
+              )}
             </View>
           )}
 
           {activeTab === "inventory" && (
-            <View style={styles.panel}>
+            <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <View style={styles.panelHead}>
-                <Text style={styles.panelTitle}>Inventory Summary ({stats.totalStock} Units)</Text>
-                <Pressable onPress={() => router.push("/admin-assets")}>
-                  <Text style={styles.linkText}>Open Stock &amp; Assets →</Text>
+                <Text style={[styles.panelTitle, { color: colors.ink }]}>Inventory Summary ({stats.totalStock} Units)</Text>
+                <Pressable accessibilityRole="button" onPress={() => router.push("/admin-assets")}>
+                  <Text style={[styles.linkText, { color: colors.primary }]}>Open Stock &amp; Assets →</Text>
                 </Pressable>
               </View>
-              {stock.slice(0, 25).map((s) => (
-                <View key={s.id} style={styles.row}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rowMain}>{s.accessoryName}</Text>
-                    <Text style={styles.rowSub}>{s.supplier} • {s.receivedAt}</Text>
+              {stock.length === 0 ? (
+                <Text style={[styles.empty, { color: colors.muted }]}>No stock movements recorded yet.</Text>
+              ) : (
+                stock.slice(0, 25).map((s) => (
+                  <View key={s.id} style={[styles.row, { borderTopColor: colors.border }]}>
+                    <View style={{ flex: 1, minWidth: 120 }}>
+                      <Text style={[styles.rowMain, { color: colors.ink }]}>{s.accessoryName}</Text>
+                      <Text style={[styles.rowSub, { color: colors.muted }]}>{s.supplier} • {s.receivedAt}</Text>
+                    </View>
+                    <Text style={[styles.rowVal, { color: s.quantity < 0 ? "#EF4444" : "#10B981" }]}>
+                      {s.quantity > 0 ? `+${s.quantity}` : s.quantity}
+                    </Text>
                   </View>
-                  <Text style={[styles.rowVal, { color: s.quantity < 0 ? "#F87171" : "#34D399" }]}>
-                    {s.quantity > 0 ? `+${s.quantity}` : s.quantity}
-                  </Text>
-                </View>
-              ))}
+                ))
+              )}
             </View>
           )}
 
           {activeTab === "branches" && (
-            <View style={styles.panel}>
+            <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <View style={styles.panelHead}>
-                <Text style={styles.panelTitle}>Branch Data ({branches.length})</Text>
-                <Pressable onPress={() => router.push("/branch-team")}>
-                  <Text style={styles.linkText}>View Full Hierarchy →</Text>
+                <Text style={[styles.panelTitle, { color: colors.ink }]}>Branch Data ({branches.length})</Text>
+                <Pressable accessibilityRole="button" onPress={() => router.push("/branch-team")}>
+                  <Text style={[styles.linkText, { color: colors.primary }]}>View Full Hierarchy →</Text>
                 </Pressable>
               </View>
-              {branches.map((b) => {
-                const mgrs = users.filter((u) => u.branchId === b.id && (u.role === "manager" || u.role === "admin"));
-                const staffCount = users.filter((u) => u.branchId === b.id).length;
-                return (
-                  <View key={b.id} style={styles.row}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rowMain}>{b.name}</Text>
-                      <Text style={styles.rowSub}>
-                        {b.city} • Managers: {mgrs.map((m) => m.name).join(", ") || "Unassigned"}
-                      </Text>
+              {branches.length === 0 ? (
+                <Text style={[styles.empty, { color: colors.muted }]}>No branches configured yet.</Text>
+              ) : (
+                branches.map((b) => {
+                  const mgrs = users.filter((u) => u.branchId === b.id && (u.role === "manager" || u.role === "admin"));
+                  const staffCount = users.filter((u) => u.branchId === b.id).length;
+                  return (
+                    <View key={b.id} style={[styles.row, { borderTopColor: colors.border }]}>
+                      <View style={{ flex: 1, minWidth: 120 }}>
+                        <Text style={[styles.rowMain, { color: colors.ink }]}>{b.name}</Text>
+                        <Text style={[styles.rowSub, { color: colors.muted }]}>
+                          {b.city} • Managers: {mgrs.map((m) => m.name).join(", ") || "Unassigned"}
+                        </Text>
+                      </View>
+                      <Text style={[styles.rowVal, { color: colors.ink }]}>{staffCount} staff</Text>
                     </View>
-                    <Text style={styles.rowVal}>{staffCount} staff</Text>
-                  </View>
-                );
-              })}
+                  );
+                })
+              )}
             </View>
           )}
 
           {activeTab === "transactions" && (
-            <View style={styles.panel}>
-              <Text style={styles.panelTitle}>Transactions &amp; Work Orders ({jobCards.length})</Text>
+            <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.panelTitle, { color: colors.ink }]}>Transactions &amp; Work Orders ({jobCards.length})</Text>
               {jobCards.length === 0 ? (
-                <Text style={styles.empty}>No work order transactions yet.</Text>
+                <Text style={[styles.empty, { color: colors.muted }]}>No work order transactions yet.</Text>
               ) : (
-                jobCards.map((jc) => (
-                  <View key={jc.id} style={styles.row}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rowMain}>{jc.customerName} • {jc.id}</Text>
-                      <Text style={styles.rowSub}>
-                        {jc.vehicleName} • {jc.branchName}
-                        {jc.billNumber ? ` • Bill #${jc.billNumber}` : ""}
-                      </Text>
+                jobCards.map((jc) => {
+                  const badge = getStatusBadge(jc.status);
+                  return (
+                    <View key={jc.id} style={[styles.row, { borderTopColor: colors.border }]}>
+                      <View style={{ flex: 1, minWidth: 120 }}>
+                        <Text style={[styles.rowMain, { color: colors.ink }]}>{jc.customerName} • {jc.id}</Text>
+                        <Text style={[styles.rowSub, { color: colors.muted }]}>
+                          {jc.vehicleName} • {jc.branchName}
+                          {jc.billNumber ? ` • Bill #${jc.billNumber}` : ""}
+                        </Text>
+                      </View>
+                      <View style={{ backgroundColor: badge.bg, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}>
+                        <Text style={{ color: badge.fg, fontSize: 11, fontWeight: "700" }}>{badge.label}</Text>
+                      </View>
                     </View>
-                    <Text style={[styles.rowMeta, { color: jc.status === "billed" ? "#34D399" : "#FBBF24", textTransform: "uppercase" }]}>
-                      {jc.status.replace("_", " ")}
-                    </Text>
-                  </View>
-                ))
+                  );
+                })
               )}
             </View>
           )}

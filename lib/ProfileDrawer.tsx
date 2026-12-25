@@ -102,6 +102,7 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
   return (
     <>
       <Pressable
+        accessibilityRole="button"
         accessibilityLabel="Open user menu"
         style={({ pressed }) => [
           styles.profileButton,
@@ -119,9 +120,11 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
             <Text style={[styles.userNameShort, { color: colors.ink }]} numberOfLines={1}>
               {user?.name || "User"}
             </Text>
-            <Text style={[styles.userRoleShort, { color: colors.muted }]} numberOfLines={1}>
-              {roleLabel}
-            </Text>
+            {(user?.name || "").trim().toLowerCase() !== roleLabel.toLowerCase() && (
+              <Text style={[styles.userRoleShort, { color: colors.muted }]} numberOfLines={1}>
+                {roleLabel}
+              </Text>
+            )}
           </View>
         )}
       </Pressable>
@@ -156,7 +159,7 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                 </View>
                 {userBranch && (
                   <View style={styles.branchLocationRow}>
-                    <Ionicons name="location" size={12} color="#DC2626" />
+                    <Ionicons name="location" size={12} color={colors.primary} />
                     <Text style={[styles.branchLocationText, { color: colors.muted }]} numberOfLines={1}>
                       {userBranch.name} • {userBranch.city}
                     </Text>
@@ -164,6 +167,8 @@ export function ProfileDrawer({ user }: { user: AppUser | null }) {
                 )}
               </View>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close user menu"
                 onPress={closeDrawer}
                 style={[styles.closeBtn, { backgroundColor: colors.surfaceSubtle }]}
               >

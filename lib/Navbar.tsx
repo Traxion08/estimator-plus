@@ -191,7 +191,8 @@ export function Navbar({
   // Desktop & wide tablet: clean full-width navigation bar
   if (isDesktop) {
     const isCompactDesktop = width < 1120;
-    const showBrandSub = width >= 1040;
+    const showBrandText = width >= 980;
+    const showBrandSub = width >= 1080;
     return (
       <View
         style={[
@@ -209,6 +210,7 @@ export function Navbar({
           {showBack ? (
             <View style={styles.desktopBackGroup}>
               <Pressable
+                accessibilityRole="button"
                 onPress={handleBack}
                 style={({ pressed }) => [
                   styles.iconBtn,
@@ -236,25 +238,32 @@ export function Navbar({
             </View>
           ) : (
             <View style={[styles.leftSection, isCompactDesktop && { gap: 8 }]}>
-              <Pressable onPress={() => router.replace("/")} style={styles.brandRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Go to Dashboard"
+                onPress={() => router.replace("/")}
+                style={styles.brandRow}
+              >
                 <BrandLogo compact lightMode={mode === "light"} />
-                <View style={styles.brandTextCol}>
-                  <Text
-                    style={[
-                      styles.brandTitle,
-                      { color: colors.ink },
-                      isCompactDesktop && { fontSize: 13.5, letterSpacing: 1.4 }
-                    ]}
-                    numberOfLines={1}
-                  >
-                    AUTOESTIMATOR
-                  </Text>
-                  {showBrandSub && (
-                    <Text style={[styles.brandSub, { color: colors.primary }]} numberOfLines={1}>
-                      MAHINDRA
+                {showBrandText && (
+                  <View style={styles.brandTextCol}>
+                    <Text
+                      style={[
+                        styles.brandTitle,
+                        { color: colors.ink },
+                        isCompactDesktop && { fontSize: 13.5, letterSpacing: 1.4 }
+                      ]}
+                      numberOfLines={1}
+                    >
+                      AUTOESTIMATOR
                     </Text>
-                  )}
-                </View>
+                    {showBrandSub && (
+                      <Text style={[styles.brandSub, { color: colors.primary }]} numberOfLines={1}>
+                        MAHINDRA
+                      </Text>
+                    )}
+                  </View>
+                )}
               </Pressable>
 
               <View style={[styles.desktopNav, isCompactDesktop && { gap: 4, marginLeft: 8 }]}>
@@ -266,6 +275,8 @@ export function Navbar({
                   return (
                     <Pressable
                       key={link.route}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isActive }}
                       onPress={() => router.push(link.route as any)}
                       style={[
                         styles.navLink,
@@ -300,6 +311,7 @@ export function Navbar({
 
             {user && user.role !== "qc" && (
               <Pressable
+                accessibilityRole="button"
                 onPress={() => router.push("/team-hub")}
                 style={({ pressed }) => [
                   styles.iconBtn,
@@ -337,6 +349,7 @@ export function Navbar({
             )}
 
             <Pressable
+              accessibilityRole="button"
               onPress={toggle}
               style={({ pressed }) => [
                 styles.iconBtn,
@@ -356,6 +369,7 @@ export function Navbar({
               <ProfileDrawer user={user} />
             ) : (
               <Pressable
+                accessibilityRole="button"
                 onPress={() => router.push("/login")}
                 style={({ pressed }) => [
                   styles.loginHeaderBtn,
@@ -374,26 +388,27 @@ export function Navbar({
     );
   }
 
-  // Mobile / Tablet: Sleek floating visual capsule centered below the selfie camera,
-  // smoothly fading out as the user scrolls down.
-  const animatedOpacity = scrollY
-    ? scrollY.interpolate({
+  // Mobile / Tablet: Sleek floating visual capsule centered below the selfie camera.
+  // Phones fade it out while scrolling for more canvas; portrait tablets keep it pinned for seamless rotation UX.
+  const fadeHeader = Boolean(scrollY && !isTablet);
+  const animatedOpacity = fadeHeader
+    ? scrollY!.interpolate({
         inputRange: [0, 14, 58],
         outputRange: [1, 0.72, 0],
         extrapolate: "clamp"
       })
     : 1;
 
-  const animatedTranslateY = scrollY
-    ? scrollY.interpolate({
+  const animatedTranslateY = fadeHeader
+    ? scrollY!.interpolate({
         inputRange: [0, 58],
         outputRange: [0, -16],
         extrapolate: "clamp"
       })
     : 0;
 
-  const animatedScale = scrollY
-    ? scrollY.interpolate({
+  const animatedScale = fadeHeader
+    ? scrollY!.interpolate({
         inputRange: [0, 58],
         outputRange: [1, 0.96],
         extrapolate: "clamp"
@@ -411,7 +426,7 @@ export function Navbar({
 
   return (
     <Animated.View
-      pointerEvents={fadedOut ? "none" : "box-none"}
+      pointerEvents={fadedOut && !isTablet ? "none" : "box-none"}
       style={[
         styles.mobileFloatingWrapper,
         {
@@ -441,6 +456,7 @@ export function Navbar({
           <View style={styles.pillSideLeft}>
             {showBack ? (
               <Pressable
+                accessibilityRole="button"
                 onPress={handleBack}
                 style={({ pressed }) => [
                   styles.pillCircleBtn,
@@ -454,6 +470,7 @@ export function Navbar({
               </Pressable>
             ) : (
               <Pressable
+                accessibilityRole="button"
                 onPress={toggle}
                 style={({ pressed }) => [
                   styles.pillCircleBtn,
@@ -622,10 +639,10 @@ const styles = StyleSheet.create({
     lineHeight: 18
   },
   brandSub: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: "700",
-    letterSpacing: 3.2,
-    lineHeight: 12,
+    letterSpacing: 3,
+    lineHeight: 13,
     textTransform: "uppercase" as const
   },
   desktopNav: {
@@ -638,6 +655,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    minHeight: 40,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,

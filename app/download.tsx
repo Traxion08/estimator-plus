@@ -18,21 +18,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { customAlert } from "../lib/CustomAlert";
 import { BrandLogo } from "../lib/BrandLogo";
 import { loadSession, AppUser } from "../data/store";
+import { useTheme } from "../lib/Theme";
 
 const CUSTOM_APK_URL_KEY = "autobahn_custom_apk_download_url";
 
 export default function DownloadPage() {
-  const colors = {
-    background: "#0A0A0B",
-    surface: "#141416",
-    surfaceSubtle: "#1C1C1F",
-    border: "#2A2A2E",
-    ink: "#F5F5F5",
-    muted: "#A1A1AA",
-    primary: "#E11D2E",
-    success: "#22C55E"
-  };
+  const { colors, mode, toggle } = useTheme();
   const { width } = useWindowDimensions();
+  const isPhone = width < 640;
+  const isTabletPortrait = width >= 640 && width < 1024;
   const isDesktop = width >= 900;
 
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
@@ -144,7 +138,7 @@ export default function DownloadPage() {
       step: "1",
       icon: "cloud-download-outline" as const,
       title: "Download the APK",
-      desc: "Click 'Download Android APK' or scan the QR code using your Android camera."
+      desc: "Tap 'Download Android APK' above, or use 'Share on WhatsApp' to send the link to your phone or tablet."
     },
     {
       step: "2",
@@ -156,12 +150,12 @@ export default function DownloadPage() {
       step: "3",
       icon: "checkmark-circle-outline" as const,
       title: "Tap Install & Open",
-      desc: "Tap Open -> Install. Once installed, launch the Autoestimator workspace."
+      desc: "Tap Open → Install. Once installed, launch the Autoestimator workspace."
     },
     {
       step: "4",
       icon: "sync-outline" as const,
-      title: "Real-Time Cloud Connected",
+      title: "Live Cloud Sync",
       desc: "Sign in with your dealership staff credentials. All branches, vehicles, and quotes sync live."
     }
   ];
@@ -180,22 +174,25 @@ export default function DownloadPage() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <StatusBar style="light" translucent backgroundColor="transparent" />
+      <StatusBar style={mode === "dark" ? "light" : "dark"} translucent backgroundColor="transparent" />
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          isDesktop && styles.desktopScrollContent
+      {/* Sticky Top Header Bar */}
+      <View
+        style={[
+          styles.stickyHeader,
+          {
+            backgroundColor: colors.surface,
+            borderBottomColor: colors.border
+          }
         ]}
-        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.standaloneTopBar}>
+        <View style={[styles.stickyHeaderInner, isDesktop && { maxWidth: 960, paddingHorizontal: 32 }]}>
           <Pressable
             onPress={handleBack}
             style={({ pressed }) => [
               styles.backBtn,
               {
-                backgroundColor: colors.surface,
+                backgroundColor: colors.surfaceSubtle,
                 borderColor: colors.border
               },
               pressed && { opacity: 0.78 }
@@ -205,15 +202,45 @@ export default function DownloadPage() {
           >
             <Ionicons name="arrow-back" size={19} color={colors.ink} />
           </Pressable>
+          <Text style={[styles.stickyTitle, { color: colors.ink }]} numberOfLines={1}>
+            App Download
+          </Text>
+          <Pressable
+            onPress={toggle}
+            style={({ pressed }) => [
+              styles.backBtn,
+              {
+                backgroundColor: colors.surfaceSubtle,
+                borderColor: colors.border
+              },
+              pressed && { opacity: 0.78 }
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Switch to ${mode === "dark" ? "light" : "dark"} mode`}
+          >
+            <Ionicons
+              name={mode === "dark" ? "sunny-outline" : "moon-outline"}
+              size={18}
+              color={mode === "dark" ? "#F59E0B" : colors.ink}
+            />
+          </Pressable>
         </View>
+      </View>
 
-        {/* Main Hero Card */}
-        <View style={styles.heroCard}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          isDesktop && styles.desktopScrollContent
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Main Hero Card — Option 1: Standalone APK */}
+        <View style={[styles.heroCard, { borderColor: colors.border }]}>
           <View style={styles.heroLogoSection}>
             <View style={styles.badgeRow}>
               <View style={styles.dealerBadge}>
                 <Ionicons name="logo-android" size={14} color="#10B981" />
-                <Text style={styles.dealerBadgeText}>OFFICIAL ANDROID ENTERPRISE BUILD</Text>
+                <Text style={styles.dealerBadgeText}>OPTION 1 • ANDROID APK (PHONE &amp; TABLET)</Text>
               </View>
             </View>
 
@@ -221,30 +248,36 @@ export default function DownloadPage() {
 
             <Text style={styles.heroTitle}>Autoestimator Mobile Suite</Text>
             <Text style={styles.heroSubtitle}>
-              Direct install for dealership tablets & sales executive smartphones with 24/7 cloud sync.
+              Direct install for dealership tablets &amp; sales executive smartphones with 24/7 cloud sync.
             </Text>
 
-            {/* Big Action Buttons */}
-            <View style={styles.actionBtnRow}>
+            {/* Equal-Height Action Buttons (Full-width stacked on phone) */}
+            <View style={[styles.actionBtnRow, isPhone && { flexDirection: "column" }]}>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Download Android APK"
                 style={({ pressed }) => [
                   styles.downloadBtn,
+                  isPhone && { width: "100%", minWidth: 0 },
                   pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }
                 ]}
                 onPress={handleDownload}
               >
-                <Ionicons name="download" size={24} color="#FFFFFF" />
+                <Ionicons name="download" size={22} color="#FFFFFF" />
                 <View style={styles.downloadBtnCol}>
                   <Text style={styles.downloadBtnMain}>
                     {downloading ? "Starting Download..." : "Download Android APK"}
                   </Text>
-                  <Text style={styles.downloadBtnSub}>v1.0.2 Enterprise • Autoestimator.apk</Text>
+                  <Text style={styles.downloadBtnSub}>v1.0.3 Enterprise • Autoestimator.apk</Text>
                 </View>
               </Pressable>
 
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Share download link on WhatsApp"
                 style={({ pressed }) => [
                   styles.whatsappBtn,
+                  isPhone && { width: "100%", justifyContent: "center" },
                   pressed && { opacity: 0.85 }
                 ]}
                 onPress={handleShareWhatsApp}
@@ -256,27 +289,29 @@ export default function DownloadPage() {
           </View>
         </View>
 
-        {/* Instant Mobile Install Section (PWA) */}
+        {/* Option 2: Instant Browser Install (PWA) */}
         <View style={[styles.pwaCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.pwaHeader}>
-            <View style={[styles.pwaBadge, { backgroundColor: "rgba(16, 185, 129, 0.15)" }]}>
-              <Ionicons name="sparkles" size={14} color="#10B981" />
-              <Text style={styles.pwaBadgeText}>RECOMMENDED • INSTANT INSTALL (NO PARSE ERRORS)</Text>
+            <View style={[styles.pwaBadge, { backgroundColor: colors.softPrimary }]}>
+              <Ionicons name="sparkles" size={14} color={colors.primary} />
+              <Text style={[styles.pwaBadgeText, { color: colors.primary }]}>
+                OPTION 2 • QUICK BROWSER INSTALL
+              </Text>
             </View>
             <Text style={[styles.pwaTitle, { color: colors.ink }]}>
-              Install Directly on Android Phone or Tablet
+              Add to Home Screen (No APK Download)
             </Text>
             <Text style={[styles.pwaDesc, { color: colors.muted }]}>
-              Avoid APK parsing errors. Install the official Autoestimator app directly to your phone's home screen with one tap from your mobile browser:
+              Prefer not to sideload an APK? Pin Autoestimator straight from Chrome or Samsung Internet:
             </Text>
           </View>
 
           <View style={styles.pwaStepsRow}>
             <View style={[styles.pwaStepBox, { backgroundColor: colors.surfaceSubtle }]}>
               <Text style={[styles.pwaStepNum, { color: colors.primary }]}>1</Text>
-              <Text style={[styles.pwaStepTitle, { color: colors.ink }]}>Open on Phone</Text>
+              <Text style={[styles.pwaStepTitle, { color: colors.ink }]}>Open in Browser</Text>
               <Text style={[styles.pwaStepSub, { color: colors.muted }]}>
-                Open this website in Chrome or Samsung Internet on your phone.
+                Visit this page in Chrome or Samsung Internet on your device.
               </Text>
             </View>
 
@@ -284,7 +319,7 @@ export default function DownloadPage() {
               <Text style={[styles.pwaStepNum, { color: colors.primary }]}>2</Text>
               <Text style={[styles.pwaStepTitle, { color: colors.ink }]}>Tap Menu (⋮)</Text>
               <Text style={[styles.pwaStepSub, { color: colors.muted }]}>
-                Tap the three dots (⋮) in the top-right corner of Chrome.
+                Tap the three dots (⋮) in the top-right corner of the browser.
               </Text>
             </View>
 
@@ -292,7 +327,7 @@ export default function DownloadPage() {
               <Text style={[styles.pwaStepNum, { color: colors.primary }]}>3</Text>
               <Text style={[styles.pwaStepTitle, { color: colors.ink }]}>Install App</Text>
               <Text style={[styles.pwaStepSub, { color: colors.muted }]}>
-                Select "Install App" or "Add to Home screen" to launch fullscreen!
+                Select "Install App" or "Add to Home screen" to launch fullscreen.
               </Text>
             </View>
           </View>
@@ -309,12 +344,17 @@ export default function DownloadPage() {
               key={s.step}
               style={[
                 styles.stepCard,
-                { backgroundColor: colors.surface, borderColor: colors.border }
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  width: isPhone ? "100%" : isTabletPortrait ? "48.6%" : "23.6%",
+                  minWidth: 0
+                }
               ]}
             >
               <View style={styles.stepHeader}>
-                <View style={styles.stepBadge}>
-                  <Text style={styles.stepBadgeText}>Step {s.step}</Text>
+                <View style={[styles.stepBadge, { backgroundColor: colors.softPrimary }]}>
+                  <Text style={[styles.stepBadgeText, { color: colors.primary }]}>Step {s.step}</Text>
                 </View>
                 <Ionicons name={s.icon} size={22} color={colors.primary} />
               </View>
@@ -341,6 +381,7 @@ export default function DownloadPage() {
             </View>
 
             <Pressable
+              accessibilityRole="button"
               style={[styles.easLinkBtn, { borderColor: colors.border, backgroundColor: colors.surfaceSubtle }]}
               onPress={() => Linking.openURL("https://expo.dev/accounts/traxion07/projects/accessory-estimator/builds")}
             >
@@ -373,10 +414,32 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1
   },
-  standaloneTopBar: {
+  stickyHeader: {
+    width: "100%",
+    borderBottomWidth: 1,
+    zIndex: 50,
+    ...Platform.select({
+      web: {
+        position: "sticky" as any,
+        top: 0
+      }
+    })
+  },
+  stickyHeaderInner: {
+    width: "100%",
+    alignSelf: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 16
+    justifyContent: "space-between",
+    gap: 12
+  },
+  stickyTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 15,
+    fontWeight: "800"
   },
   backBtn: {
     width: 40,
@@ -403,9 +466,9 @@ const styles = StyleSheet.create({
   heroCard: {
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#2A2A2E",
+    borderColor: "#27272E",
     overflow: "hidden",
-    marginBottom: 28,
+    marginBottom: 24,
     ...Platform.select({
       web: {
         boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.2)"
@@ -416,8 +479,8 @@ const styles = StyleSheet.create({
     })
   },
   heroLogoSection: {
-    backgroundColor: "#141416",
-    paddingVertical: 36,
+    backgroundColor: "#18181D",
+    paddingVertical: 32,
     paddingHorizontal: 24,
     alignItems: "center",
     gap: 12
@@ -438,12 +501,12 @@ const styles = StyleSheet.create({
   },
   dealerBadgeText: {
     color: "#10B981",
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: "900",
-    letterSpacing: 1.2
+    letterSpacing: 1
   },
   heroTitle: {
-    color: "#FFFFFF",
+    color: "#FAFAFA",
     fontSize: 22,
     fontWeight: "900",
     letterSpacing: -0.4,
@@ -451,10 +514,10 @@ const styles = StyleSheet.create({
     marginTop: 4
   },
   heroSubtitle: {
-    color: "#94A3B8",
-    fontSize: 13,
+    color: "#A1A1AA",
+    fontSize: 13.5,
     textAlign: "center",
-    lineHeight: 19,
+    lineHeight: 20,
     maxWidth: 520
   },
   actionBtnRow: {
@@ -470,10 +533,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#E11D2E",
-    paddingVertical: 14,
+    backgroundColor: "#C25A34",
+    height: 54,
     paddingHorizontal: 24,
-    borderRadius: 10,
+    borderRadius: 12,
     minWidth: 260,
     justifyContent: "center",
     ...Platform.select({
@@ -490,24 +553,24 @@ const styles = StyleSheet.create({
   },
   downloadBtnMain: {
     color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "900",
+    fontSize: 14.5,
+    fontWeight: "800",
     letterSpacing: 0.2
   },
   downloadBtnSub: {
-    color: "rgba(255, 255, 255, 0.8)",
+    color: "rgba(255, 255, 255, 0.85)",
     fontSize: 11,
-    fontWeight: "600",
-    marginTop: 1
+    fontWeight: "600"
   },
   whatsappBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#25D366",
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 14,
+    backgroundColor: "#15803D",
+    height: 54,
+    paddingHorizontal: 22,
+    borderRadius: 12,
+    justifyContent: "center",
     ...Platform.select({
       web: {
         cursor: "pointer" as any
@@ -688,12 +751,11 @@ const styles = StyleSheet.create({
   stepsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
+    justifyContent: "space-between",
     gap: 12,
     marginBottom: 24
   },
   stepCard: {
-    flex: 1,
-    minWidth: 200,
     padding: 18,
     borderRadius: 14,
     borderWidth: 1
@@ -705,13 +767,11 @@ const styles = StyleSheet.create({
     marginBottom: 12
   },
   stepBadge: {
-    backgroundColor: "rgba(220, 38, 38, 0.12)",
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 6
   },
   stepBadgeText: {
-    color: "#DC2626",
     fontSize: 11,
     fontWeight: "900"
   },

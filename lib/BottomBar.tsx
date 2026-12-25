@@ -386,8 +386,8 @@ export function BottomBar({ user, enquiriesBadge = 0 }: BottomBarProps) {
     return items;
   }, [user, isSuperAdmin, canAccessEnquiries, enquiriesBadge]);
 
-  // Hide on desktop since Navbar provides top navigation
-  if (width >= 900) return null;
+  // Hide on desktop (Navbar provides top nav) and when a role has <= 1 tab (e.g., QC)
+  if (width >= 900 || tabs.length <= 1) return null;
 
   const dockBg = mode === "dark" ? "#18181D" : "#121215";
   const dockBorder = mode === "dark" ? "rgba(255, 255, 255, 0.10)" : "rgba(255, 255, 255, 0.08)";
@@ -760,7 +760,7 @@ const styles = StyleSheet.create({
     justifyContent: "center"
   },
   iconPillWrapActive: {
-    backgroundColor: "rgba(239, 68, 68, 0.18)"
+    backgroundColor: "rgba(217, 107, 67, 0.18)"
   },
   label: {
     fontSize: 11,

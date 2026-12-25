@@ -153,9 +153,6 @@ export default function Home() {
               <Text style={[styles.greeting, { color: colors.ink }]}>
                 Welcome, {user?.name || "Dealership Executive"}
               </Text>
-              <Text style={[styles.subGreeting, { color: colors.muted }]}>
-                Create professional accessory estimates, print customer quotations, and track sales enquiries.
-              </Text>
             </View>
 
             <Pressable
@@ -179,6 +176,7 @@ export default function Home() {
         {/* Monthly Sales Targets Shortcut */}
         {user && (
           <Pressable
+            accessibilityRole="button"
             onPress={() => {
               playClickSound();
               router.push("/targets");
@@ -189,6 +187,7 @@ export default function Home() {
                 alignItems: "center",
                 gap: 12,
                 padding: 14,
+                marginBottom: 12,
                 borderRadius: 14,
                 borderWidth: 1,
                 borderColor: colors.border,
@@ -221,6 +220,7 @@ export default function Home() {
         {/* Manager / HoD / Super Admin Direct Branch & Team Shortcut */}
         {canAccessAdmin && (
           <Pressable
+            accessibilityRole="button"
             onPress={() => {
               playClickSound();
               router.push("/branch-team");
@@ -231,6 +231,7 @@ export default function Home() {
                 alignItems: "center",
                 gap: 12,
                 padding: 14,
+                marginBottom: 20,
                 borderRadius: 14,
                 borderWidth: 1,
                 borderColor: colors.border,
@@ -252,11 +253,8 @@ export default function Home() {
               <Ionicons name="git-network-outline" size={20} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: "800", color: colors.ink }}>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: colors.ink }}>
                 My Branch &amp; Team
-              </Text>
-              <Text style={{ fontSize: 11.5, color: colors.muted }}>
-                View assigned employees, enquiries, billings &amp; tasks
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
@@ -358,15 +356,12 @@ export default function Home() {
               <Ionicons name="calculator-outline" size={26} color="#FFFFFF" />
             </View>
             <View style={styles.actionCardBody}>
-              <View style={styles.actionHeaderRow}>
+              <View style={[styles.actionHeaderRow, { marginBottom: 0 }]}>
                 <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>Estimate Builder</Text>
                 <View style={[styles.miniBadge, { backgroundColor: colors.primaryLight }]}>
                   <Text style={[styles.miniBadgeText, { color: colors.primary }]}>CORE</Text>
                 </View>
               </View>
-              <Text style={[styles.actionCardDesc, { color: colors.muted }]}>
-                Select vehicle models, choose compatible genuine accessories with real-time GST calculation, and print PDF quotations.
-              </Text>
             </View>
             <Ionicons name="arrow-forward-circle-outline" size={24} color={colors.primary} />
           </Pressable>
@@ -386,7 +381,7 @@ export default function Home() {
                 <Ionicons name="folder-open-outline" size={26} color="#FFFFFF" />
               </View>
               <View style={styles.actionCardBody}>
-                <View style={styles.actionHeaderRow}>
+                <View style={[styles.actionHeaderRow, { marginBottom: 0 }]}>
                   <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>Customer Enquiries</Text>
                   <View style={[styles.miniBadge, { backgroundColor: colors.infoLight }]}>
                     <Text style={[styles.miniBadgeText, { color: colors.info }]}>
@@ -394,9 +389,6 @@ export default function Home() {
                     </Text>
                   </View>
                 </View>
-                <Text style={[styles.actionCardDesc, { color: colors.muted }]}>
-                  Review customer quote history, schedule telephone follow-up calls, share via WhatsApp, and export CSV files.
-                </Text>
               </View>
               <Ionicons name="arrow-forward-circle-outline" size={24} color={colors.info} />
             </Pressable>
@@ -417,7 +409,7 @@ export default function Home() {
                 <Ionicons name="cube-outline" size={26} color="#FFFFFF" />
               </View>
               <View style={styles.actionCardBody}>
-                <View style={styles.actionHeaderRow}>
+                <View style={[styles.actionHeaderRow, { marginBottom: 0 }]}>
                   <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>Stock & Inventory</Text>
                   <View style={[styles.miniBadge, { backgroundColor: colors.warningLight }]}>
                     <Text style={[styles.miniBadgeText, { color: colors.warning }]}>
@@ -425,9 +417,6 @@ export default function Home() {
                     </Text>
                   </View>
                 </View>
-                <Text style={[styles.actionCardDesc, { color: colors.muted }]}>
-                  Record accessory deliveries, monitor warehouse counts, flag out-of-stock items, and bulk import shipment logs.
-                </Text>
               </View>
               <Ionicons name="arrow-forward-circle-outline" size={24} color={colors.warning} />
             </Pressable>
@@ -448,7 +437,7 @@ export default function Home() {
                 <Ionicons name="shield-checkmark-outline" size={26} color="#FFFFFF" />
               </View>
               <View style={styles.actionCardBody}>
-                <View style={styles.actionHeaderRow}>
+                <View style={[styles.actionHeaderRow, { marginBottom: 0 }]}>
                   <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>
                     Super Admin Console
                   </Text>
@@ -456,9 +445,6 @@ export default function Home() {
                     <Text style={[styles.miniBadgeText, { color: colors.inkSecondary }]}>MASTER</Text>
                   </View>
                 </View>
-                <Text style={[styles.actionCardDesc, { color: colors.muted }]}>
-                  Manage vehicle catalog, accessory pricing matrix, staff roles, dealership branches, and sales performance reports.
-                </Text>
               </View>
               <Ionicons name="arrow-forward-circle-outline" size={24} color={colors.inkSecondary} />
             </Pressable>
@@ -485,15 +471,12 @@ export default function Home() {
                 <Ionicons name="hardware-chip-outline" size={26} color="#FFFFFF" />
               </View>
               <View style={styles.actionCardBody}>
-                <View style={styles.actionHeaderRow}>
+                <View style={[styles.actionHeaderRow, { marginBottom: 0 }]}>
                   <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>Web Admin & System Health</Text>
                   <View style={[styles.miniBadge, { backgroundColor: colors.primaryLight }]}>
                     <Text style={[styles.miniBadgeText, { color: colors.primary }]}>TELEMETRY ↗</Text>
                   </View>
                 </View>
-                <Text style={[styles.actionCardDesc, { color: colors.muted }]}>
-                  Inspect Next.js app router telemetry, live Supabase cloud database ping, and active staff presence.
-                </Text>
               </View>
               <Ionicons name="arrow-forward-circle-outline" size={24} color={colors.primary} />
             </Pressable>
@@ -505,7 +488,13 @@ export default function Home() {
           <View style={styles.recentSection}>
             <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: colors.ink }]}>Recent Quotations</Text>
-              <Pressable onPress={() => router.push("/enquiries")}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="View all customer quotations"
+                hitSlop={8}
+                style={{ paddingVertical: 8, paddingHorizontal: 10, minHeight: 36, justifyContent: "center" }}
+                onPress={() => router.push("/enquiries")}
+              >
                 <Text style={[styles.viewAllText, { color: colors.primary }]}>View All →</Text>
               </Pressable>
             </View>
