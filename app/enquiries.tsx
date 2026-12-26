@@ -576,6 +576,19 @@ export default function Enquiries() {
 
                     <Pressable
                       style={({ pressed }) => [
+                        styles.actionBtn,
+                        { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                        pressed && { opacity: 0.7 }
+                      ]}
+                      onPress={() => handlePrint(item)}
+                      accessibilityLabel="Download as PDF"
+                    >
+                      <Ionicons name="document-text-outline" size={16} color="#D96B43" />
+                      <Text style={[styles.actionBtnLabel, { color: "#D96B43" }]}>PDF</Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={({ pressed }) => [
                         styles.actionIconBtn,
                         { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
                         pressed && { opacity: 0.7 }
