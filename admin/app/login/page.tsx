@@ -119,9 +119,15 @@ export default function LoginPage() {
 
       <div className="w-full max-w-md relative z-10">
         {/* Brand Header */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-7">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gray-900 border border-gray-800 mb-3">
+            <span className="w-2 h-2 rounded-full bg-[#D96B43]" />
+            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gray-300">
+              Autoestimator
+            </span>
+          </div>
           <h1 className="text-2xl font-bold tracking-tight text-white">
-            Autoestimator dash View
+            Dash View
           </h1>
         </div>
 
