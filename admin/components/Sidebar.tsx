@@ -29,12 +29,12 @@ interface SidebarProps {
 const navItems = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Enquiries', href: '/enquiries', icon: MessageSquare },
+  { name: 'Accessories', href: '/accessories', icon: Wrench },
   { name: 'Users', href: '/users', icon: Users },
   { name: 'Branches', href: '/branches', icon: MapPin },
   { name: 'Locations', href: '/locations', icon: Warehouse },
   { name: 'Transactions', href: '/transactions', icon: ArrowLeftRight },
   { name: 'Vehicles', href: '/vehicles', icon: Car },
-  { name: 'Accessories', href: '/accessories', icon: Wrench },
   { name: 'System Health', href: '/system', icon: Activity },
   { name: 'Database', href: '/database', icon: Database },
 ]
@@ -53,8 +53,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const visibleNavItems = !role
     ? []
     : isHoD
-    ? navItems.filter(
-        (item) => !['/branches', '/users', '/system', '/database'].includes(item.href)
+    ? navItems.filter((item) =>
+        ['/', '/enquiries', '/accessories', '/transactions'].includes(item.href)
       )
     : navItems
 
