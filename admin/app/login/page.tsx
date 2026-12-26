@@ -128,16 +128,16 @@ export default function LoginPage() {
             <span className="text-red-500 font-extrabold">MAHINDRA</span>
           </h1>
           <p className="text-xs tracking-widest text-gray-400 uppercase font-semibold mt-1">
-            Super Admin Control Center
+            Autoestimator Portal
           </p>
         </div>
 
         {/* Card */}
         <div className="bg-gray-900/90 border border-gray-800 rounded-2xl p-7 shadow-2xl backdrop-blur-xl">
           <div className="mb-6">
-            <h2 className="text-lg font-semibold text-white">Sign In to Dashboard</h2>
+            <h2 className="text-lg font-semibold text-white">Sign in to workspace</h2>
             <p className="text-xs text-gray-400 mt-1">
-              Enter your super admin credentials to manage accessories, catalog, branches, and staff.
+              Enter your dealership credentials to continue.
             </p>
           </div>
 
@@ -151,7 +151,7 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-gray-300 mb-1.5">
-                Admin Email Address
+                Email Address
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
