@@ -67,7 +67,7 @@ export default function AdminAssets() {
   const [movementModal, setMovementModal] = useState(false);
   const [activeAsset, setActiveAsset] = useState<Asset | null>(null);
   const [movementType, setMovementType] = useState<"IN" | "OUT">("IN");
-  const [movementQty, setMovementQty] = useState("5");
+  const [movementQty, setMovementQty] = useState("");
   const [movementRef, setMovementRef] = useState("");
 
   const refreshData = async () => {
@@ -329,8 +329,8 @@ export default function AdminAssets() {
   const openMovement = (item: Asset, type: "IN" | "OUT") => {
     setActiveAsset(item);
     setMovementType(type);
-    setMovementQty("5");
-    setMovementRef(type === "IN" ? `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}` : `JC-${Math.floor(1000 + Math.random() * 9000)}`);
+    setMovementQty("");
+    setMovementRef("");
     setMovementModal(true);
   };
 
@@ -708,14 +708,7 @@ export default function AdminAssets() {
               value={movementQty}
               onChangeText={setMovementQty}
               keyboardType="number-pad"
-              style={[styles.input, { backgroundColor: colors.surfaceSubtle, color: colors.ink, borderColor: colors.border }]}
-            />
-
-            <Text style={[styles.fieldLabel, { color: colors.muted }]}>REFERENCE / DOCUMENT #</Text>
-            <TextInput
-              value={movementRef}
-              onChangeText={setMovementRef}
-              placeholder="e.g. PO-2026-092 or JobCard-410"
+              placeholder="Enter units..."
               placeholderTextColor={colors.muted}
               style={[styles.input, { backgroundColor: colors.surfaceSubtle, color: colors.ink, borderColor: colors.border }]}
             />
