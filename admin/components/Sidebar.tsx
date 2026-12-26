@@ -130,21 +130,17 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           <div className="px-3 pb-2 text-[10px] font-bold tracking-wider text-gray-400 uppercase">
             Main Menu
           </div>
-          {visibleNavItems.map((item) => {
+          {visibleNavItems.map((item: any) => {
             const active = isItemActive(item.href)
             const Icon = item.icon
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                onClick={onClose}
-                className={cn(
-                  'flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors group relative',
-                  active
-                    ? 'text-red-500 bg-red-600/10 font-semibold border-l-4 border-red-600 rounded-l-none'
-                    : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800/60'
-                )}
-              >
+            const linkClass = cn(
+              'flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors group relative',
+              active
+                ? 'text-red-500 bg-red-600/10 font-semibold border-l-4 border-red-600 rounded-l-none'
+                : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800/60'
+            )
+            const inner = (
+              <>
                 <Icon
                   className={cn(
                     'w-4 h-4 transition-colors',
@@ -152,6 +148,25 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                   )}
                 />
                 <span>{item.name}</span>
+              </>
+            )
+            return item.external ? (
+              <a
+                key={item.name}
+                href={item.href}
+                onClick={onClose}
+                className={linkClass}
+              >
+                {inner}
+              </a>
+            ) : (
+              <Link
+                key={item.name}
+                href={item.href}
+                onClick={onClose}
+                className={linkClass}
+              >
+                {inner}
               </Link>
             )
           })}
