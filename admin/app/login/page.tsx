@@ -119,17 +119,12 @@ export default function LoginPage() {
 
       <div className="w-full max-w-md relative z-10">
         {/* Brand Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-red-600 to-red-500 shadow-lg shadow-red-900/40 mb-4 border border-red-400/30">
-            <ShieldCheck className="w-9 h-9 text-white" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center justify-center gap-2">
-            <span>AUTOBAHN</span>
-            <span className="text-red-500 font-extrabold">MAHINDRA</span>
-          </h1>
-          <p className="text-xs tracking-widest text-gray-400 uppercase font-semibold mt-1">
-            Autoestimator Portal
-          </p>
+        <div className="text-center mb-8 flex justify-center">
+          <img
+            src="/admin/autobahn-logo-light.png"
+            alt="Autobahn Mahindra"
+            className="h-14 w-auto object-contain"
+          />
         </div>
 
         {/* Card */}
