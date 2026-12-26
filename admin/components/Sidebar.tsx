@@ -15,8 +15,12 @@ import {
   LogOut,
   X,
   ShieldCheck,
+  Boxes,
   Warehouse,
   ArrowLeftRight,
+  Trophy,
+  GitBranch,
+  CheckSquare,
 } from 'lucide-react'
 import { clearSession, getSession } from '@/lib/auth'
 import { cn } from '@/lib/utils'
@@ -34,6 +38,9 @@ const navItems = [
   { name: 'Branches', href: '/branches', icon: MapPin },
   { name: 'Locations', href: '/locations', icon: Warehouse },
   { name: 'Transactions', href: '/transactions', icon: ArrowLeftRight },
+  { name: 'Sales Targets', href: '/targets', icon: Trophy, external: true },
+  { name: 'Branch & Team', href: '/branch-team', icon: GitBranch, external: true },
+  { name: 'Parts Approvals', href: '/parts-edit', icon: CheckSquare, external: true },
   { name: 'Vehicles', href: '/vehicles', icon: Car },
   { name: 'System Health', href: '/system', icon: Activity },
   { name: 'Database', href: '/database', icon: Database },
@@ -54,7 +61,15 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     ? []
     : isHoD
     ? navItems.filter((item) =>
-        ['/', '/enquiries', '/accessories', '/transactions'].includes(item.href)
+        [
+          '/',
+          '/enquiries',
+          '/accessories',
+          '/transactions',
+          '/targets',
+          '/branch-team',
+          '/parts-edit',
+        ].includes(item.href)
       )
     : navItems
 
