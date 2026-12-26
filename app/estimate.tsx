@@ -1369,7 +1369,7 @@ export default function Estimate() {
                   disabled={selectedList.length === 0}
                 >
                   <Ionicons name="checkmark-done-circle-outline" size={19} color="#FFFFFF" />
-                  <Text style={styles.primarySaveBtnText}>Create Work Order (Send to QC &amp; Store)</Text>
+                  <Text style={styles.primarySaveBtnText}>Create Work Order</Text>
                 </Pressable>
 
                 <Pressable
