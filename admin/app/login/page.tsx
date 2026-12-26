@@ -119,12 +119,10 @@ export default function LoginPage() {
 
       <div className="w-full max-w-md relative z-10">
         {/* Brand Header */}
-        <div className="text-center mb-8 flex justify-center">
-          <img
-            src="/admin/autobahn-logo-light.png"
-            alt="Autobahn Mahindra"
-            className="h-14 w-auto object-contain"
-          />
+        <div className="text-center mb-8">
+          <h1 className="text-2xl font-bold tracking-tight text-white">
+            Autoestimator dash View
+          </h1>
         </div>
 
         {/* Card */}
