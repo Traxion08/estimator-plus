@@ -28,6 +28,7 @@ export default function StoreInChargeDashboard() {
   const [loading, setLoading] = useState(true);
   const [cards, setCards] = useState<JobCard[]>([]);
   const [billInputs, setBillInputs] = useState<Record<string, string>>({});
+  const [vinInputs, setVinInputs] = useState<Record<string, string>>({});
 
   const refresh = async () => {
     setCards(await loadJobCards());
@@ -60,8 +61,13 @@ export default function StoreInChargeDashboard() {
 
   const handleBillAndDeduct = async (card: JobCard) => {
     const billNo = (billInputs[card.id] || "").trim();
+    const vinNo = (vinInputs[card.id] || "").trim().toUpperCase();
     if (!billNo) {
       customAlert("Bill Number Required", "Please enter the bill number before submitting.", undefined, "warning");
+      return;
+    }
+    if (!vinNo) {
+      customAlert("VIN Number Required", "Please enter the VIN number of the billed vehicle before closing this work order.", undefined, "warning");
       return;
     }
 
@@ -185,6 +191,25 @@ export default function StoreInChargeDashboard() {
                   </Text>
                 )}
                 <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        flex: 1,
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border,
+                        color: colors.ink,
+                        marginBottom: 8,
+                      },
+                    ]}
+                    placeholder="Enter VIN Number (required)..."
+                    placeholderTextColor={colors.muted}
+                    autoCapitalize="characters"
+                    value={vinInputs[card.id] || ""}
+                    onChangeText={(v) => setVinInputs((p) => ({ ...p, [card.id]: v }))}
+                  />
+                </View>
+                <View style={{ flexDirection: "row", gap: 8 }}>
                   <TextInput
                     style={[
                       styles.input,

@@ -1369,7 +1369,7 @@ export default function Estimate() {
                   disabled={selectedList.length === 0}
                 >
                   <Ionicons name="checkmark-done-circle-outline" size={19} color="#FFFFFF" />
-                  <Text style={styles.primarySaveBtnText}>Finalize & Bill (Deduct Stock)</Text>
+                  <Text style={styles.primarySaveBtnText}>Create Work Order (Send to QC &amp; Store)</Text>
                 </Pressable>
 
                 <Pressable
@@ -1542,7 +1542,7 @@ export default function Estimate() {
             <View style={styles.modalHeaderRow}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Ionicons name="checkmark-done-circle" size={22} color="#059669" />
-                <Text style={[styles.modalTitle, { color: colors.ink }]}>Finalize & Bill Order</Text>
+                <Text style={[styles.modalTitle, { color: colors.ink }]}>Create Work Order</Text>
               </View>
               <Pressable onPress={() => setShowBillModal(false)} hitSlop={8}>
                 <Ionicons name="close" size={22} color={colors.muted} />
