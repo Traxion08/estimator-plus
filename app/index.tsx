@@ -498,6 +498,38 @@ export default function Home() {
               <Ionicons name="arrow-forward-circle-outline" size={24} color={colors.primary} />
             </Pressable>
           )}
+
+          {/* Web Dashboard Shortcut (HoD Only) */}
+          {user?.role === "hod" && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.actionCard,
+                isTablet ? styles.actionCardTablet : styles.actionCardMobile,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && { transform: [{ translateY: -2 }] }
+              ]}
+              onPress={() => {
+                if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                  window.location.href = '/admin';
+                } else {
+                  Linking.openURL('https://estimator-plus.vercel.app/admin');
+                }
+              }}
+            >
+              <View style={[styles.actionIconWrapper, { backgroundColor: colors.primary }]}>
+                <Ionicons name="desktop-outline" size={26} color="#FFFFFF" />
+              </View>
+              <View style={styles.actionCardBody}>
+                <View style={styles.actionHeaderRow}>
+                  <Text style={[styles.actionCardTitle, { color: colors.ink }]} numberOfLines={1}>Web Dashboard</Text>
+                  <View style={[styles.miniBadge, { backgroundColor: colors.primaryLight }]}>
+                    <Text style={[styles.miniBadgeText, { color: colors.primary }]}>OPEN ↗</Text>
+                  </View>
+                </View>
+              </View>
+              <Ionicons name="arrow-forward-circle-outline" size={24} color={colors.primary} />
+            </Pressable>
+          )}
         </View>
 
         {/* Recent Enquiries Section */}
