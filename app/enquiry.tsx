@@ -78,7 +78,17 @@ export default function Enquiry() {
   );
 
   useEffect(() => {
-    loadSession().then(setUser);
+    loadSession().then((session) => {
+      if (session?.role === "store_incharge") {
+        router.replace("/store-incharge");
+        return;
+      }
+      if (session?.role === "qc") {
+        router.replace("/qc");
+        return;
+      }
+      setUser(session);
+    });
     loadVehicles().then(items => {
       setVehiclesList(items);
       if (rawVehicle) setVehicleId(rawVehicle);
