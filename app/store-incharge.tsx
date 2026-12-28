@@ -31,9 +31,20 @@ export default function StoreInChargeDashboard() {
   const [billInputs, setBillInputs] = useState<Record<string, string>>({});
   const [vinInputs, setVinInputs] = useState<Record<string, string>>({});
 
-  const refresh = async () => {
+  const refresh = async (session?: AppUser | null) => {
+    const active = session ?? user;
     const [cList, sList] = await Promise.all([loadJobCards(), loadStock()]);
-    setCards(cList);
+    const isScoped =
+      Boolean(active?.branchId) &&
+      active?.role !== "hod" &&
+      active?.role !== "super_admin";
+    const scopedCards = isScoped
+      ? cList.filter(
+          (c) =>
+            String(c.branchId || "") === String(active?.branchId)
+        )
+      : cList;
+    setCards(scopedCards);
     setStockUnits(sList.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0));
   };
 
@@ -54,7 +65,7 @@ export default function StoreInChargeDashboard() {
         return;
       }
       setUser(s);
-      await refresh();
+      await refresh(s);
       setLoading(false);
     });
   }, []);
