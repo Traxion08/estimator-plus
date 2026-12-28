@@ -228,6 +228,41 @@ export default function StoreInChargeDashboard() {
 
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+            QC Work Order Progress
+          </Text>
+          {cards.filter((c) => c.status === "open" || c.status === "in_progress").length === 0 ? (
+            <Text style={{ color: colors.muted, fontSize: 13 }}>
+              No active work orders currently in QC.
+            </Text>
+          ) : (
+            cards
+              .filter((c) => c.status === "open" || c.status === "in_progress")
+              .map((card) => {
+                const totalItems = Math.max(1, card.items.length);
+                const doneItems = card.items.filter((it: any) => Boolean(it.done || it.completedAt)).length;
+                const pct = card.items.length === 0 ? 0 : Math.round((doneItems / totalItems) * 100);
+                return (
+                  <View
+                    key={`qc-prog-${card.id}`}
+                    style={[styles.orderCard, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: "800", color: colors.ink }}>
+                      {card.customerName} &bull; {card.id}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: colors.muted }}>
+                      {card.vehicleName} &bull; {doneItems}/{card.items.length} done ({pct}%)
+                    </Text>
+                    <View style={{ height: 8, borderRadius: 999, backgroundColor: colors.surface, overflow: "hidden", marginTop: 4 }}>
+                      <View style={{ height: "100%", width: `${pct}%`, backgroundColor: pct === 100 ? "#10B981" : colors.primary, borderRadius: 999 }} />
+                    </View>
+                  </View>
+                );
+              })
+          )}
+        </View>
+
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.sectionTitle, { color: colors.ink }]}>
             Finalized Work Orders &mdash; Pending Billing
           </Text>
           {pendingBilling.length === 0 ? (
