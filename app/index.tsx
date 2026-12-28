@@ -46,7 +46,17 @@ export default function Home() {
   const [branchesList, setBranchesList] = useState<Branch[]>([]);
 
   useEffect(() => {
-    loadSession().then(setUser);
+    loadSession().then((session) => {
+      if (session?.role === "store_incharge") {
+        router.replace("/store-incharge");
+        return;
+      }
+      if (session?.role === "qc") {
+        router.replace("/qc");
+        return;
+      }
+      setUser(session);
+    });
     loadEnquiries().then(setEnquiries);
     loadStock().then(items => setStockTotal(items.reduce((s, i) => s + i.quantity, 0)));
     loadVehicles().then(setVehicleList);
