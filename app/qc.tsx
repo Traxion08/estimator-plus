@@ -26,8 +26,18 @@ export default function QCDashboard() {
   const [cards, setCards] = useState<JobCard[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const refresh = async () => {
-    setCards(await loadJobCards());
+  const refresh = async (session?: AppUser | null) => {
+    const active = session ?? user;
+    const cList = await loadJobCards();
+    const isScoped =
+      Boolean(active?.branchId) &&
+      active?.role !== "hod" &&
+      active?.role !== "super_admin";
+    setCards(
+      isScoped
+        ? cList.filter((c) => String(c.branchId || "") === String(active?.branchId))
+        : cList
+    );
   };
 
   useEffect(() => {
@@ -47,7 +57,7 @@ export default function QCDashboard() {
         return;
       }
       setUser(s);
-      await refresh();
+      await refresh(s);
       setLoading(false);
     });
   }, []);
