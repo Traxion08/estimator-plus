@@ -157,6 +157,18 @@ export default function StoreInChargeDashboard() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, gap: 4 }]}>
+          <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.8, color: colors.primary, textTransform: "uppercase" }}>
+            Store In-Charge Dashboard
+          </Text>
+          <Text style={{ fontSize: 22, fontWeight: "800", color: colors.ink }}>
+            Welcome, {user?.name || "Store In-Charge"}
+          </Text>
+          <Text style={{ fontSize: 12.5, color: colors.muted }}>
+            Manage stock, review finalized work orders, and complete billing with VIN verification.
+          </Text>
+        </View>
+
         <View style={styles.kpiRow}>
           <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.kpiLabel, { color: colors.muted }]}>STOCK UNITS</Text>
