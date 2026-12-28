@@ -30,6 +30,7 @@ import { playClickSound } from "../lib/feedback";
 import { Navbar, useFloatingHeader } from "../lib/Navbar";
 import { BottomBar } from "../lib/BottomBar";
 import { formatINR } from "../lib/QuotationPdf";
+import { getCurrentMonthKey, loadTargets, SalesTarget } from "../data/targets";
 import { BrandLogo } from "../lib/BrandLogo";
 
 export default function Home() {
@@ -44,6 +45,7 @@ export default function Home() {
   const [vehicleList, setVehicleList] = useState<Vehicle[]>([]);
   const [accessoriesCount, setAccessoriesCount] = useState(0);
   const [branchesList, setBranchesList] = useState<Branch[]>([]);
+  const [monthTargets, setMonthTargets] = useState<SalesTarget[]>([]);
 
   useEffect(() => {
     loadSession().then((session) => {
@@ -62,6 +64,7 @@ export default function Home() {
     loadVehicles().then(setVehicleList);
     loadAccessories().then(items => setAccessoriesCount(items.length));
     loadBranches().then(setBranchesList);
+    loadTargets(getCurrentMonthKey()).then(setMonthTargets);
 
     // Live real-time sync across web & mobile devices
     const unsubscribe = subscribeToRealtime((table) => {
@@ -106,6 +109,27 @@ export default function Home() {
   );
 
   const totalPipelineValue = enquiries.reduce((sum, e) => sum + e.total, 0);
+  const canSeePipeline = Boolean(
+    user && (user.role === "super_admin" || user.role === "admin" || user.role === "hod" || user.role === "manager")
+  );
+  const currentMonthKey = getCurrentMonthKey();
+  const myTargetObj = monthTargets.find(
+    (t) =>
+      (t.scope === "executive" && String(t.userId) === String(user?.id)) ||
+      (t.scope === "branch" && String(t.branchId) === String(user?.branchId))
+  );
+  const myTargetAmount = myTargetObj?.targetAmount || 0;
+  const myAchievedAmount = enquiries
+    .filter((e) => {
+      const s = String(e.status || "").toLowerCase();
+      const isBilled = s === "billed" || s === "closed";
+      const inMonth = (e.updatedAt || e.createdAt || "").slice(0, 7) === currentMonthKey;
+      const isMine =
+        String((e as any).createdById || "") === String(user?.id || "") ||
+        String(e.createdBy || "").toLowerCase() === String(user?.name || "").toLowerCase();
+      return isBilled && inMonth && isMine;
+    })
+    .reduce((sum, e) => sum + (Number(e.total) || 0), 0);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -315,10 +339,12 @@ export default function Home() {
                 <Ionicons name="cash-outline" size={20} color={colors.success} />
               </View>
               <Text style={[styles.statValue, { color: colors.ink }]} numberOfLines={1} adjustsFontSizeToFit>
-                {formatINR(totalPipelineValue)}
+                {canSeePipeline
+                  ? formatINR(totalPipelineValue)
+                  : `${formatINR(myAchievedAmount)} / ${formatINR(myTargetAmount)}`}
               </Text>
               <Text style={[styles.statLabel, { color: colors.muted }]} numberOfLines={1}>
-                Pipeline Value
+                {canSeePipeline ? "Pipeline Value" : "Achieved / Target"}
               </Text>
             </View>
           </View>
