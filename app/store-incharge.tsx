@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { AppUser, loadEnquiries, loadSession, saveEnquiry, saveStock } from "../data/store";
+import { AppUser, loadEnquiries, loadSession, loadStock, saveEnquiry, saveStock } from "../data/store";
 import { generateId, loadAssets, recordTransaction } from "../data/stockManagement";
 import { JobCard, loadJobCards, saveJobCard } from "../data/jobCards";
 import { useTheme } from "../lib/Theme";
@@ -27,11 +27,14 @@ export default function StoreInChargeDashboard() {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [cards, setCards] = useState<JobCard[]>([]);
+  const [stockUnits, setStockUnits] = useState(0);
   const [billInputs, setBillInputs] = useState<Record<string, string>>({});
   const [vinInputs, setVinInputs] = useState<Record<string, string>>({});
 
   const refresh = async () => {
-    setCards(await loadJobCards());
+    const [cList, sList] = await Promise.all([loadJobCards(), loadStock()]);
+    setCards(cList);
+    setStockUnits(sList.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0));
   };
 
   useEffect(() => {
@@ -156,12 +159,58 @@ export default function StoreInChargeDashboard() {
       >
         <View style={styles.kpiRow}>
           <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.kpiLabel, { color: colors.muted }]}>STOCK UNITS</Text>
+            <Text style={[styles.kpiValue, { color: colors.primary }]}>{stockUnits}</Text>
+          </View>
+          <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.kpiLabel, { color: colors.muted }]}>WORK ORDERS</Text>
+            <Text style={[styles.kpiValue, { color: colors.ink }]}>{cards.length}</Text>
+          </View>
+        </View>
+        <View style={styles.kpiRow}>
+          <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.kpiLabel, { color: colors.muted }]}>PENDING FOR BILLING</Text>
             <Text style={[styles.kpiValue, { color: "#F59E0B" }]}>{pendingBilling.length}</Text>
           </View>
           <View style={[styles.kpiCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.kpiLabel, { color: colors.muted }]}>BILLED &amp; DEDUCTED</Text>
             <Text style={[styles.kpiValue, { color: "#10B981" }]}>{billedCards.length}</Text>
+          </View>
+        </View>
+
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.sectionTitle, { color: colors.ink }]}>Quick Access</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <Pressable
+              onPress={() => {
+                playClickSound();
+                router.push("/admin-assets");
+              }}
+              style={[styles.orderCard, { flex: 1, minWidth: 110, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, alignItems: "center", flexDirection: "row", gap: 8 }]}
+            >
+              <Ionicons name="cube-outline" size={18} color={colors.primary} />
+              <Text style={{ fontSize: 13, fontWeight: "700", color: colors.ink }}>Stock &amp; Assets</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                playClickSound();
+                router.push("/parts-edit");
+              }}
+              style={[styles.orderCard, { flex: 1, minWidth: 110, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, alignItems: "center", flexDirection: "row", gap: 8 }]}
+            >
+              <Ionicons name="create-outline" size={18} color="#F59E0B" />
+              <Text style={{ fontSize: 13, fontWeight: "700", color: colors.ink }}>Parts Edits</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                playClickSound();
+                router.push("/notifications");
+              }}
+              style={[styles.orderCard, { flex: 1, minWidth: 110, backgroundColor: colors.surfaceSubtle, borderColor: colors.border, alignItems: "center", flexDirection: "row", gap: 8 }]}
+            >
+              <Ionicons name="notifications-outline" size={18} color="#10B981" />
+              <Text style={{ fontSize: 13, fontWeight: "700", color: colors.ink }}>Alerts</Text>
+            </Pressable>
           </View>
         </View>
 
