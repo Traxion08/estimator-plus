@@ -15,6 +15,7 @@ export default function DashboardLayout({
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [authorized, setAuthorized] = useState(false)
+  const [role, setRole] = useState<string | null>(null)
   const router = useRouter()
   const pathname = usePathname()
 
@@ -24,6 +25,7 @@ export default function DashboardLayout({
       router.replace('/login')
       return
     }
+    setRole(session.role)
     if (session.role === 'hod') {
       const blocked = HOD_BLOCKED_PREFIXES.some((prefix) =>
         pathname.startsWith(prefix)
@@ -47,13 +49,21 @@ export default function DashboardLayout({
     )
   }
 
+  const isHoD = role === 'hod'
+
   return (
     <div className="min-h-screen bg-gray-950 flex flex-col lg:flex-row text-gray-100">
-      {/* Sidebar (fixed on desktop, drawer on mobile) */}
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      {/* Sidebar (fixed on desktop, drawer on mobile) — hidden for HoD */}
+      {!isHoD && (
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      )}
 
       {/* Main content wrapper */}
-      <div className="flex-1 flex flex-col min-w-0 w-full lg:pl-60 transition-all duration-300">
+      <div
+        className={`flex-1 flex flex-col min-w-0 w-full transition-all duration-300 ${
+          isHoD ? '' : 'lg:pl-60'
+        }`}
+      >
         <Header onToggleSidebar={() => setSidebarOpen(true)} />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 w-full max-w-7xl mx-auto space-y-6">
