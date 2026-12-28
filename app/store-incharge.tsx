@@ -190,6 +190,41 @@ export default function StoreInChargeDashboard() {
                     QC finalized {new Date(card.finalizedAt).toLocaleString("en-IN")} by {card.finalizedBy}
                   </Text>
                 )}
+                {card.items.length > 0 && (
+                  <View style={{ marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.border, gap: 3 }}>
+                    {card.items.map((it, idx) => (
+                      <Text key={`${card.id}-it-${idx}`} style={{ fontSize: 12, color: colors.inkSecondary }}>
+                        • {it.accessoryName} &times; {Math.max(1, Number(it.quantity) || 1)}
+                      </Text>
+                    ))}
+                  </View>
+                )}
+                {Boolean(card.enquiryId) && (
+                  <Pressable
+                    onPress={() => {
+                      playClickSound();
+                      router.push(`/enquiry-review?id=${encodeURIComponent(card.enquiryId)}`);
+                    }}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 6,
+                      paddingVertical: 8,
+                      paddingHorizontal: 12,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.surface,
+                      marginTop: 6,
+                    }}
+                  >
+                    <Ionicons name="document-text-outline" size={15} color={colors.primary} />
+                    <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.primary }}>
+                      View Full Quotation &amp; Bill Details
+                    </Text>
+                  </Pressable>
+                )}
                 <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
                   <TextInput
                     style={[
