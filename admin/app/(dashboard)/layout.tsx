@@ -49,21 +49,13 @@ export default function DashboardLayout({
     )
   }
 
-  const isHoD = role === 'hod'
-
   return (
     <div className="min-h-screen bg-gray-950 flex flex-col lg:flex-row text-gray-100">
-      {/* Sidebar (fixed on desktop, drawer on mobile) — hidden for HoD */}
-      {!isHoD && (
-        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      )}
+      {/* Sidebar (fixed on desktop, drawer on mobile) — filtered by role inside Sidebar */}
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       {/* Main content wrapper */}
-      <div
-        className={`flex-1 flex flex-col min-w-0 w-full transition-all duration-300 ${
-          isHoD ? '' : 'lg:pl-60'
-        }`}
-      >
+      <div className="flex-1 flex flex-col min-w-0 w-full lg:pl-60 transition-all duration-300">
         <Header onToggleSidebar={() => setSidebarOpen(true)} />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 w-full max-w-7xl mx-auto space-y-6">
